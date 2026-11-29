@@ -78,7 +78,8 @@ Linux 的 `deb` 需要维护者地址，默认写入 `Night Cruising <night-crui
 | 等待与轮询 | `wait.job.default` / `wait.job.max` | 30 秒 / 10 分钟 |
 | 等待与轮询 | `wait.agent.default` / `wait.agent.max` | 30 秒 / 1 小时 |
 | 等待与轮询 | `wait.session.default` | 30 秒 |
-| 工具执行 | `tool.call`、`tool.bash`、`tool.persistentBash`、`tool.worktree`、`web.fetch` | 0（不限制） |
+| 工具执行 | `tool.call` | 2 分钟（工具声明的执行预算通用上限；0 表示不封顶） |
+| 工具执行 | `tool.bash`、`tool.persistentBash`、`tool.worktree`、`web.fetch` | 0（不限制） |
 | 服务维护 | `lsp.shutdown` / `lsp.grace` | 10 秒 / 5 秒 |
 | 服务维护 | `mcp.operation` / `mcp.tool` | 0（不限制） |
 | 运行观测 | `job.status.afterMs` / `workflow.progress.interval` | 5 分钟 / 60 秒 |

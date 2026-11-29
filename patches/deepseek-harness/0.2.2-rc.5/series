@@ -5,3 +5,4 @@
 004-session-titles.patch
 005-test-infrastructure.patch
 006-vault-release-confirm.patch
+007-tool-call-default.patch

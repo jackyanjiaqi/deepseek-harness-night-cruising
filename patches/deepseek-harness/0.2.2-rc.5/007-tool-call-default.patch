@@ -1,0 +1,82 @@
+diff --git a/packages/bundle/web-app/src/night-timeouts.ts b/packages/bundle/web-app/src/night-timeouts.ts
+index 4fa989132805c5d5a373c910321f2f51a0cce068..b3a5d65cdb93247dc87272d64ace77f8bcef7bc5 100644
+--- a/packages/bundle/web-app/src/night-timeouts.ts
++++ b/packages/bundle/web-app/src/night-timeouts.ts
+@@ -87,7 +87,7 @@ const RAW_GROUPS: readonly TimeoutGroup[] = [
+     label: '工具执行',
+     hint: '0 表示不限制，只保留用户主动取消。',
+     entries: [
+-      { key: 'tool.call', label: '工具调用', hint: '工具声明的执行预算上限。', defaultMs: 0, minMs: 0, maxMs: DAY_MS },
++      { key: 'tool.call', label: '工具调用', hint: '工具声明的执行预算上限。', defaultMs: 120_000, minMs: 0, maxMs: DAY_MS },
+       { key: 'tool.bash', label: '命令执行', hint: '单条 Shell 命令的运行上限。', defaultMs: 0, minMs: 0, maxMs: DAY_MS },
+       { key: 'tool.persistentBash', label: '持久终端命令', hint: '持久 Bash/Pwsh 会话的单条命令上限。', defaultMs: 0, minMs: 0, maxMs: DAY_MS },
+       { key: 'tool.worktree', label: '工作树操作', hint: '创建、清理工作树的上限。', defaultMs: 0, minMs: 0, maxMs: DAY_MS },
+diff --git a/packages/bundle/web-app/tests/night-timeouts.spec.ts b/packages/bundle/web-app/tests/night-timeouts.spec.ts
+index 2ca0e5732598b6975f164876baba309279642e85..c82d142f140d3f110ca6eaf64d74c8f93d831170 100644
+--- a/packages/bundle/web-app/tests/night-timeouts.spec.ts
++++ b/packages/bundle/web-app/tests/night-timeouts.spec.ts
+@@ -76,6 +76,23 @@ describe('night timeout settings route', () => {
+     expect(Array.isArray((json as { groups?: unknown }).groups)).toBe(true)
+   })
+ 
++  it('restores tool.call to its 120s default after a longer save', async () => {
++    const saved = await request('PUT', { values: { 'tool.call': 300_000 } })
++    expect(saved.status).toBe(200)
++    expect(valueOf(saved.json, 'tool.call')).toBe(300_000)
++    // The footer's "恢复默认" refills each row from the catalog default the GET returns.
++    const { json } = await request('GET')
++    const catalog = (json as { groups?: { entries?: { key?: string; defaultMs?: number }[] }[] }).groups
++    const row = catalog?.flatMap(group => group.entries ?? []).find(entry => entry.key === 'tool.call')
++    expect(row?.defaultMs).toBe(120_000)
++    expect(NIGHT_TIMEOUT_DEFAULTS['tool.call']).toBe(120_000)
++    // Saving that default publishes 120s again, replacing the longer value.
++    const restored = await request('PUT', { values: { 'tool.call': 120_000 } })
++    expect(restored.status).toBe(200)
++    expect(timeoutSetting('tool.call', 0)).toBe(120_000)
++    expect(await readNightTimeouts()).toMatchObject({ 'tool.call': 120_000 })
++  })
++
+   it('persists a value and publishes it to the timeout library', async () => {
+     const { status, json } = await request('PUT', { values: { 'wait.job.default': 45_000, 'tool.bash': 120_000 } })
+     expect(status).toBe(200)
+@@ -88,10 +105,10 @@ describe('night timeout settings route', () => {
+   })
+ 
+   it('accepts an unchanged policy row while saving an editable one', async () => {
+-    const { status, json } = await request('PUT', { values: { 'tool.call': 120_000, 'llm.request': 0 } })
++    const { status, json } = await request('PUT', { values: { 'tool.call': 300_000, 'llm.request': 0 } })
+     expect(status).toBe(200)
+-    expect(valueOf(json, 'tool.call')).toBe(120_000)
+-    expect(await readNightTimeouts()).toMatchObject({ 'tool.call': 120_000 })
++    expect(valueOf(json, 'tool.call')).toBe(300_000)
++    expect(await readNightTimeouts()).toMatchObject({ 'tool.call': 300_000 })
+   })
+ 
+   it('rejects an out-of-range value and leaves the file at its defaults', async () => {
+diff --git a/packages/util/timeout/src/registry.ts b/packages/util/timeout/src/registry.ts
+index cc14fdee898e97d9371d96f11dc15e8e88fbacaf..09b8240248cee0aa6af07c3a8f0715a618805c65 100644
+--- a/packages/util/timeout/src/registry.ts
++++ b/packages/util/timeout/src/registry.ts
+@@ -89,7 +89,7 @@ export const TIMEOUT_RULES: readonly TimeoutRule[] = [
+   {
+     code: 'TOOL_TIMEOUT', key: 'tool.call', group: 'tools', mode: 'budget',
+     label: '工具调用', hint: '工具声明执行预算的通用上限；0 表示不额外封顶。',
+-    defaultMs: 0, minMs: 0, maxMs: MAX_TIMER_DELAY_MS, allowOff: true,
++    defaultMs: 120_000, minMs: 0, maxMs: MAX_TIMER_DELAY_MS, allowOff: true,
+   },
+   {
+     code: 'WORKTREE_TIMEOUT', key: 'tool.worktree', group: 'tools', mode: 'budget',
+diff --git a/packages/util/timeout/tests/registry.spec.ts b/packages/util/timeout/tests/registry.spec.ts
+index 9f0b0e21727afd6df82144e9755af49231ca2b40..217b40fd0b93663c28a975f2a54d772a485ea560 100644
+--- a/packages/util/timeout/tests/registry.spec.ts
++++ b/packages/util/timeout/tests/registry.spec.ts
+@@ -24,6 +24,9 @@ describe('timeout registry', () => {
+   it('uses the registry default when the key is unconfigured', () => {
+     expect(resolveTimeout('BASH_TIMEOUT')).toEqual({ ms: 120_000, mode: 'budget' })
+     expect(resolveTimeout('BASH_FOREGROUND_WAIT')).toEqual({ ms: 120_000, mode: 'wait' })
++    // The general tool-call budget caps every declared tool budget at 2 minutes.
++    expect(resolveTimeout('TOOL_TIMEOUT')).toEqual({ ms: 120_000, mode: 'budget' })
++    expect(resolveTimeout('TOOL_TIMEOUT', 600_000).ms).toBe(120_000)
+   })
+ 
+   it('lets a caller hint only tighten the configured budget', () => {
