@@ -1,10 +1,10 @@
 # 底部栏配置项
 
-配置项放在 deepseek-harness-night-cruising/bottom-settings.mjs 进行说明。
+如果工程目录是 deepseek-harness-night-cruising 配置项放在 deepseek-harness-night-cruising/bottom-settings.mjs 进行说明。
 
 # 打包前配置版本号
 
-每一次打包前将 package.json 的 version 新增序号或者改变日期，保证能看出来与旧包不同。
+每一次打包前将项目顶层的 package.json 的 version 新增序号或者改变日期，保证能看出来与旧包不同。
 
 # 涉及官方DSH改动优先查看官方文档避免破坏性修改
 
@@ -16,7 +16,7 @@
 
 # 插件命名规则
 
-插件命名规则有如下三种约定
+如果涉及到新建dsh插件，其命名规则有如下三种约定:
 
 ## dsh- 前缀
 
