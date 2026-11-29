@@ -1,0 +1,49 @@
+--------- beginning of main
+11-29 04:54:58.667 10673 10691 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 04:54:58.754 10673 10673 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 23ms 
+11-29 04:54:58.759 10673 10673 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 04:54:58.769 10673 10673 I flutter : [mesh] staticPeers 由 --dart-define 注入：[10.0.2.2:47833, 192.168.5.2:47833, 192.168.5.2:47832]
+11-29 04:54:58.771 10673 10673 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.16, 10.0.2.15]
+11-29 04:54:58.771 10673 10673 I flutter : [mesh] 已启动：deviceId=phone-LxeV7snlBqxva4CoQjLDBz port=47831 accountTag=(未知，announce 省略 tag)
+11-29 04:54:58.776 10673 10673 I flutter : [mesh] 发现 peer：192.168.5.2 (v2accept-lan-01) via lan 192.168.5.2:47832
+11-29 04:54:58.776 10673 10673 I flutter : [mesh] 发现 peer：P1 mock dsh host (macOS) (p1-mock-host) via lan 192.168.5.2:47833
+11-29 04:55:40.809 10673 10673 I flutter : [discovery] recv sig from 192.168.5.2:47833 bytes=933 dev/from=p1-mock-host kind=offer
+11-29 04:55:40.809 10673 10673 I flutter : [mesh] 收到信令 offer ← p1-mock-host（frag=0/1）
+11-29 04:55:40.810 10673 10673 I flutter : [discovery] recv sig from 192.168.5.2:47833 bytes=419 dev/from=p1-mock-host kind=ice
+11-29 04:55:40.810 10673 10673 I flutter : [mesh] 收到信令 ice ← p1-mock-host（frag=0/1）
+11-29 04:55:40.812 10673 10673 I flutter : [discovery] recv sig from 192.168.5.2:47833 bytes=406 dev/from=p1-mock-host kind=ice
+11-29 04:55:40.812 10673 10673 I flutter : [mesh] 收到信令 ice ← p1-mock-host（frag=0/1）
+11-29 04:55:40.813 10673 10673 I flutter : [discovery] recv sig from 192.168.5.2:47833 bytes=387 dev/from=p1-mock-host kind=ice
+11-29 04:55:40.813 10673 10673 I flutter : [mesh] 收到信令 ice ← p1-mock-host（frag=0/1）
+11-29 04:55:40.814 10673 10673 I flutter : [discovery] recv sig from 192.168.5.2:47833 bytes=391 dev/from=p1-mock-host kind=ice
+11-29 04:55:40.814 10673 10673 I flutter : [mesh] 收到信令 ice ← p1-mock-host（frag=0/1）
+11-29 04:55:40.838 10673 10673 I flutter : [mesh/webrtc] [webrtc] addRemoteCandidate ok（mid=0）
+11-29 04:55:40.838 10673 10673 I flutter : [mesh/webrtc] [webrtc] iceConnectionState=RTCIceConnectionState.RTCIceConnectionStateChecking
+11-29 04:55:40.838 10673 10673 I flutter : [mesh/webrtc] [webrtc] addRemoteCandidate ok（mid=0）
+11-29 04:55:40.839 10673 10673 I flutter : [mesh/webrtc] [webrtc] addRemoteCandidate ok（mid=0）
+11-29 04:55:40.839 10673 10673 I flutter : [mesh/webrtc] [webrtc] addRemoteCandidate ok（mid=0）
+11-29 04:55:40.842 10673 10673 I flutter : [mesh] 发送信令 answer → p1-mock-host（1 片，192.168.5.2:47833）
+11-29 04:55:40.851 10673 10673 I flutter : [mesh/webrtc] [webrtc] connectionState=RTCPeerConnectionState.RTCPeerConnectionStateConnecting
+11-29 04:55:40.853 10673 10673 I flutter : [mesh/webrtc] [webrtc] local candidate：candidate:1613319430 1 udp 2122260223 10.0.2.16 46277 typ host generation 0 ufrag J/5P network-id 3 network-cost 10
+11-29 04:55:40.854 10673 10673 I flutter : [mesh] 发送信令 ice → p1-mock-host（1 片，192.168.5.2:47833）
+11-29 04:55:40.855 10673 10673 I flutter : [mesh/webrtc] [webrtc] local candidate：candidate:358821902 1 udp 2122063615 127.0.0.1 54225 typ host generation 0 ufrag J/5P network-id 1
+11-29 04:55:40.857 10673 10673 I flutter : [mesh] 发送信令 ice → p1-mock-host（1 片，192.168.5.2:47833）
+11-29 04:55:40.857 10673 10673 I flutter : [mesh/webrtc] [webrtc] local candidate：candidate:3669933021 1 udp 2122187263 fec0::9e73:6fe:c818:bafb 38223 typ host generation 0 ufrag J/5P network-id 4 network-cost 10
+11-29 04:55:40.859 10673 10673 I flutter : [mesh] 发送信令 ice → p1-mock-host（1 片，192.168.5.2:47833）
+11-29 04:55:40.859 10673 10673 I flutter : [mesh/webrtc] [webrtc] local candidate：candidate:72295046 1 udp 2122136831 ::1 41372 typ host generation 0 ufrag J/5P network-id 2
+11-29 04:55:40.861 10673 10673 I flutter : [mesh] 发送信令 ice → p1-mock-host（1 片，192.168.5.2:47833）
+11-29 04:55:40.954 10673 10673 I flutter : [mesh/webrtc] [webrtc] local candidate：candidate:3955877018 1 tcp 1518083839 127.0.0.1 55931 typ host tcptype passive generation 0 ufrag J/5P network-id 1
+11-29 04:55:40.955 10673 10673 I flutter : [mesh] 发送信令 ice → p1-mock-host（1 片，192.168.5.2:47833）
+11-29 04:55:40.955 10673 10673 I flutter : [mesh/webrtc] [webrtc] local candidate：candidate:4209374738 1 tcp 1518157055 ::1 35697 typ host tcptype passive generation 0 ufrag J/5P network-id 2
+11-29 04:55:40.957 10673 10673 I flutter : [mesh] 发送信令 ice → p1-mock-host（1 片，192.168.5.2:47833）
+11-29 04:55:41.201 10673 10673 I flutter : [mesh/webrtc] [webrtc] connectionState=RTCPeerConnectionState.RTCPeerConnectionStateConnected
+11-29 04:55:41.202 10673 10673 I flutter : [mesh/webrtc] [webrtc] iceConnectionState=RTCIceConnectionState.RTCIceConnectionStateConnected
+11-29 04:55:41.204 10673 10673 I flutter : [mesh/webrtc] [webrtc] 收到通道：mesh-bin
+11-29 04:55:41.205 10673 10673 I flutter : [mesh/webrtc] [webrtc] 收到通道：mesh-ping
+11-29 04:55:41.206 10673 10673 I flutter : [mesh/webrtc] [webrtc] 收到通道：mesh-rpc
+11-29 04:55:41.207 10673 10673 I flutter : [mesh/webrtc] [webrtc] mesh-rpc 已打开
+11-29 04:55:41.209 10673 10673 I flutter : [mesh] 发送 hello 到 p1-mock-host（sent=true）
+11-29 04:55:41.210 10673 10673 I flutter : [mesh] 链路已认证：p1-mock-host（rtt 探测开始）
+11-29 04:55:41.214 10673 10673 I flutter : [mesh] 链路已认证：p1-mock-host（rtt 探测开始）
+11-29 04:55:41.214 10673 10673 I flutter : [mesh] dsh 已信任本机：p1-mock-host summary={device: p1-mock-host, name: P1 mock dsh host (macOS), version: 0.3.0-20261129v2, protocol: 1, workspaces: 1}
+11-29 04:56:09.410 10673 10673 I flutter : [vault] 已写容器 /storage/emulated/0/Documents/NightCruising/vault/p1-mock-host/session/e2e/runtime/workspace/bd1bd7ba33f7194601d79d7e6246bf868b868631.ncv2（gen=0 bytes=7777）

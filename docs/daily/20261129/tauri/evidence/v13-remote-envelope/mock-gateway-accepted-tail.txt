@@ -1,0 +1,5 @@
+2026-11-29T14:59:35 GET /?token=mock cookie=-
+2026-11-29T14:59:35 POST /api/account/getProfile cookie=dsh-auth-mock=mock-cookie-value body={"method":"account/getProfile","payload":{"args":{"client":{"locale":"zh","timezoneOffsetSeconds":0,"version":"0.2.2-v2-p0"}}},"rpcId":"XuDxg8W467QeJl7TNN0Zdg","type":"client-request"}
+2026-11-29T14:59:35 ACCEPT account/getProfile envelope=OK
+2026-11-29T14:59:35 POST /api/account/getState cookie=dsh-auth-mock=mock-cookie-value body={"method":"account/getState","payload":{"args":{}},"rpcId":"7pGbp4HgbvziEi3ImuQtsQ","type":"client-request"}
+2026-11-29T14:59:35 ACCEPT account/getState args={} envelope=OK

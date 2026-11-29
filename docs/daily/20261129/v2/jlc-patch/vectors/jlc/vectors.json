@@ -1,0 +1,135 @@
+{
+  "generatedAt": "2026-11-28T21:14:15.028Z",
+  "jlc": {
+    "input": "sample.jsonl",
+    "inputSha256": "4891d9f354db20b96e171dfd0be64b88d3fea99584413c2166a4b2ba714c41e3",
+    "archive": "sample.jlc",
+    "archiveSha256": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+    "archiveBytes": 5308,
+    "block0": {
+      "file": "sample.block0.bin",
+      "sha256": "400c94478727a54ea2ba64a8dc4ff9002fe10a9c11782e2a213f714958bfbcf6",
+      "bytes": 2264
+    },
+    "manifest": {
+      "version": 1,
+      "records": 1201,
+      "blocks": 3,
+      "uncompressed": 138386,
+      "archive": 5308,
+      "dictionary": 0,
+      "blocksDetail": [
+        {
+          "id": 0,
+          "prio": 1,
+          "firstRecord": 0,
+          "records": 512,
+          "uncompressed": 59203,
+          "compressed": 2204,
+          "firstSeq": 1,
+          "lastSeq": 511,
+          "progressCode": 426,
+          "offset": 275
+        },
+        {
+          "id": 1,
+          "prio": 1,
+          "firstRecord": 512,
+          "records": 512,
+          "uncompressed": 59474,
+          "compressed": 1862,
+          "firstSeq": 512,
+          "lastSeq": 1023,
+          "progressCode": 16778068,
+          "offset": 2539
+        },
+        {
+          "id": 2,
+          "prio": 1,
+          "firstRecord": 1024,
+          "records": 177,
+          "uncompressed": 20912,
+          "compressed": 787,
+          "firstSeq": 1024,
+          "lastSeq": 1200,
+          "progressCode": 33555432,
+          "offset": 4461
+        }
+      ]
+    },
+    "truncated": {
+      "file": "sample.truncated.jlc",
+      "sha256": "9717279d685ecb3317c7e408b4dde0731c1bf554f652284605e1b72123b30915",
+      "scan": {
+        "totalBlocks": 3,
+        "availableBlocks": 1,
+        "missingBlockIds": [
+          1,
+          2
+        ],
+        "tornBlock": 1,
+        "bytesPresent": 3184
+      }
+    }
+  },
+  "ncv2s": {
+    "product": "NCV2S",
+    "formatVersion": 3,
+    "rootKeyHex": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+    "peerId": "golden-peer-device-0001",
+    "sessionId": "golden-session-1",
+    "sessionCwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps",
+    "archiveSha": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+    "nodeContainer": {
+      "file": "ncv2s/node-single.ncv2",
+      "bytes": 7605,
+      "sha256": "adebf62b1099e92e041ccdf8afd09fd1660155dc85cb59a16a1f678c54efbdb8",
+      "depositId": "jmU4qcfxoDeyHJFnOYJKTg",
+      "k0": "rHO5W1hhI0RCqWS49f_JJM2w1IQfRk9dKBL7e3WbF48",
+      "k1": "iUlJXdax6A-l2J8qQ-hzCavyo3o4cc_NdWG1vJhW4JY",
+      "header": {
+        "magic": "NCV2",
+        "version": 3,
+        "gen": 1,
+        "kind": "session",
+        "variant": "dialog",
+        "priority": "dialog",
+        "objectIdHash": "bdc0daa4954fd9abd26d96f61f01aa603d10b985535ebdbc857462460d7f3d7c",
+        "depositId": "jmU4qcfxoDeyHJFnOYJKTg",
+        "archiveSha": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+        "wrap": "lDlTP95NBnsUCUgN935AFqTSZIKvfB8GzuS7IU7Ki5X41rY1neCYCGZpLIb5ce9UvWD2xZEFL51t7wzd",
+        "createdAt": 1795900455065
+      }
+    },
+    "rustContainer": {
+      "file": "ncv2s/rust-single.ncv2",
+      "bytes": 7398,
+      "sha256": "4d9fff01102877e3ddb0bbb30e66184d296228141bcb641e55f8c6b7ecbe8246",
+      "depositId": "W4WDPO2qYcXPmh7x_WWgTw",
+      "k0": "zhetxmmb5rzfMmXNKo9kPiMzDrlYQrXZZ8BZl7wouJI",
+      "header": {
+        "magic": "NCV2",
+        "version": 3,
+        "gen": 0,
+        "kind": "session",
+        "variant": "dialog",
+        "priority": "dialog",
+        "objectIdHash": "bdc0daa4954fd9abd26d96f61f01aa603d10b985535ebdbc857462460d7f3d7c",
+        "depositId": "W4WDPO2qYcXPmh7x_WWgTw",
+        "archiveSha": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+        "wrap": "YXCIERheW9PfB4jH3_SVd7_o4bM_--jQQTboySbAKlIA7b0InSacJJ1rWNG_z_2gfDgZgnGnunL29mLY",
+        "createdAt": 1795900455091
+      },
+      "projection": null
+    },
+    "rustContainerWithProjection": {
+      "file": "ncv2s/rust-single-projection.ncv2",
+      "bytes": 7557,
+      "sha256": "e4f9455c19ada437e8057b969ee7e7713552fc1ea1f7f87563e74756474456ee",
+      "depositId": "W4WDPO2qYcXPmh7x_WWgTw",
+      "k0": "zhetxmmb5rzfMmXNKo9kPiMzDrlYQrXZZ8BZl7wouJI",
+      "projectionGzipFile": "sample.projection.gz",
+      "projectionGzipSha256": "025794b1f011abb05f307b9130c4e6385997cf322620ec8dbf66bf5e5d53127c"
+    }
+  }
+}

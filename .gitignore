@@ -19,3 +19,20 @@ tutorial/
 /docs/AGENTS.md
 /docs/daily/YYYYMM月归档说明.md
 # END sync-agents
+
+# 文档/证据大文件产物（截图、构建产物、日志、FIFO 不入库；文档正文/源码保留）
+/docs/daily/**/screenshots/
+/docs/daily/**/logs/
+/docs/daily/**/*.png
+/docs/daily/**/*.jpg
+/docs/daily/**/*.jpeg
+/docs/daily/**/*.webp
+/docs/daily/**/v2/jlc-patch/staging/
+/docs/daily/**/*.so
+/docs/daily/**/*.a
+/docs/daily/**/*.dylib
+/docs/daily/**/*.debug
+/docs/daily/**/*.log
+/docs/daily/**/*.apk
+/docs/daily/**/*.aab
+*.fifo

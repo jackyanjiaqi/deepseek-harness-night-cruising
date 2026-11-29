@@ -1,0 +1,22 @@
+{
+  "version": 3,
+  "peers": [
+    {
+      "deviceId": "device-alpha",
+      "name": "192.168.5.2",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA0dPsvGFO+PPL392SSIWtldiWKGBOVXQAgVaZm1r6Kh4=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "9Qdpza0xDeXYNjYZE6IoWd",
+      "accountTag": "0iT9ezD0MyY3pXzjGorWXU",
+      "via": "manual",
+      "ticketId": null,
+      "expiresAt": null,
+      "deviceType": "desktop",
+      "trustedAt": 1795897989808,
+      "lastSeen": 1795897989808,
+      "address": null,
+      "port": null,
+      "revoked": false,
+      "revokedAt": null
+    }
+  ]
+}

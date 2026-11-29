@@ -1,0 +1,14 @@
+ plugins/account-mesh/README.md           |  11 +-
+ plugins/account-mesh/README.zh.md        |  11 +-
+ plugins/account-mesh/client.js           | 187 ++++++++++++++++++++++++++++++-
+ plugins/account-mesh/cordis.patch.yml    |  10 ++
+ plugins/account-mesh/docs/DETAIL.md      |  20 ++++
+ plugins/account-mesh/package.json        |   5 +-
+ plugins/account-mesh/spike/p0-client.mjs |  31 ++++-
+ plugins/account-mesh/src/discovery.js    |  28 ++++-
+ plugins/account-mesh/src/mesh.js         | 181 +++++++++++++++++++++++++++++-
+ plugins/account-mesh/src/permissions.js  |   1 +
+ plugins/account-mesh/src/routes.js       |  82 +++++++++++++-
+ plugins/account-mesh/src/signaling.js    |   7 +-
+ plugins/account-mesh/src/trust.js        |  35 +++++-
+ 13 files changed, 590 insertions(+), 19 deletions(-)

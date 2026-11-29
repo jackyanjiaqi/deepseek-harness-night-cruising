@@ -1,0 +1,20 @@
+v7 配对输入热修 · debug 验证摘要（emulator-5554，debug APK v6 + WebView CDP + adb）
+根因（复现并锁定）：
+ 1) 掉最后一位：v5「编辑中不重建 + 草稿」只在轮询 render 时 readDrafts；最后一次击键未即入草稿；
+    focusout 后 200ms 重建表单 → input value 被旧草稿覆盖（650365 → 65036），与用户实机现象一致。
+ 2) 点配对无反应：focusout/轮询重建在 click 前替换按钮 DOM（或 Android 首次点按只收 IME 关闭）→ page 级 click 收不到。
+ 3) 无法授予通知权限：未配对页只有「测试连通」，没有「允许通知」入口；申请失败也只写折叠日志区。
+红（修复前 debug v6，pre-fix 代码）pair-flow-e2e-red-v6c-*.json：
+ - B0-no-digit-loss-after-focusout-render: RED（before 650365 → after 65036）
+ - B1-action-executed-when-click-lost: RED（pointerdown 后按钮被重建 → 无任何动作/反馈）
+绿（修复后 debug v6，v7 修复代码）pair-flow-e2e-green-v7-*.json：全部 8 项 GREEN，ok=true
+ - B0 value 保持 650365；B1 fallback 执行（日志 source=fallback，错误框显示中文「配对码无效或已过期…」）
+ - A2 真实 touch 点「配对」：值不丢、动作有反馈
+回归：input-focus-e2e-v7-regression-*.json ok=true（5 个输入框 4.5s 不缩、可输入）——v5 输入法热修未回归
+真实实例 UI 配对成功证据：ui-real-pair-01-filled.png / ui-real-pair-02-paired.png
+ - owner cookie → bridge pairing.code/phone.listen → 在 UI 填 URL+配对码 → 点「配对」→ paired=true、
+   deviceId=ed25519:M4du2Bu-VRiG0kPPVYDst1、错误区显示「配对成功：已连接 dsh 手机审批通道，可接收审批通知。」
+通知权限验证（debug，targetSdk 36）：
+ - 未配对页新增「允许通知」按钮；点击后系统真实弹出 GrantPermissionsActivity 权限对话框（perm-probe-01.png）
+ - 点「Allow」→ dumpsys POST_NOTIFICATIONS: granted=true；UI 显示「通知权限已授予：审批请求可发系统通知。」（perm-probe-02-after-allow.png）
+ - 失败/拒绝路径：错误区显示中文指引（去 设置→应用→夜间巡航→通知 手动允许），审批卡片仍可用（fail-closed 不变）

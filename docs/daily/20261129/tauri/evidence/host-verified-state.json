@@ -1,0 +1,76 @@
+{
+  "source": "host node stdout JSON (our instance)",
+  "capturedTs": 1795897262968,
+  "hostDeviceId": "host-p0-mac",
+  "hostAccountTag": "V-l3LF…",
+  "peers": [
+    {
+      "deviceId": "phone-5Yv9qRVtJn7ROr_JwNS7PS",
+      "name": "Android · 夜间巡航 (Tauri)",
+      "source": "lan",
+      "address": "127.0.0.1",
+      "online": true,
+      "trusted": true,
+      "verified": true,
+      "link": "open",
+      "rttMs": 2,
+      "version": "0.2.2-v2-p0",
+      "pairCode": "206346",
+      "observed": {
+        "address": "127.0.0.1",
+        "port": 61745,
+        "at": 1795897142967,
+        "via": "announce"
+      },
+      "announced": {
+        "address": "127.0.0.1",
+        "port": 47831
+      }
+    },
+    {
+      "deviceId": "phone-probe-RtcvQ4",
+      "name": "UDP probe phone",
+      "source": "trusted",
+      "address": null,
+      "online": false,
+      "trusted": true,
+      "verified": false,
+      "link": "offline",
+      "rttMs": null,
+      "version": null,
+      "pairCode": "819349",
+      "observed": null,
+      "announced": null
+    }
+  ],
+  "channels": {
+    "lan": {
+      "announces": 25,
+      "replies": 44,
+      "lastAnnounceAt": 1795897258803,
+      "lastReplyAt": 1795897260531,
+      "peers": 1,
+      "multicastGroup": "239.255.42.99",
+      "broadcast": "255.255.255.255",
+      "localAddresses": [
+        "192.168.5.2"
+      ]
+    },
+    "tailnet": {
+      "probes": 20,
+      "replies": 0,
+      "lastProbeAt": 1795897258811,
+      "lastReplyAt": 0,
+      "peers": 0,
+      "available": true,
+      "peersKnown": 4,
+      "addresses": [
+        "100.115.19.15",
+        "100.64.72.19",
+        "100.107.112.25",
+        "100.71.160.71"
+      ]
+    },
+    "probes": []
+  }
+}

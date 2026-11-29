@@ -1,0 +1,12 @@
+{
+  "pingChannel": "mesh-ping",
+  "rpcChannel": "mesh-rpc",
+  "ping": {
+    "t": "ping",
+    "at": 1795896514000
+  },
+  "pong": {
+    "op": "pong",
+    "at": 1795896514000
+  }
+}

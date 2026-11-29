@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "baseUrl": "http://192.168.5.2:47920",
+  "paired": true,
+  "pairedAt": 1795900426462,
+  "cursor": 21,
+  "deviceId": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+  "server": {
+    "name": "dsh-phone-approval",
+    "serverTime": "2026-11-28T21:13:46.421Z",
+    "version": "0.1.0-rc.2"
+  },
+  "notified": []
+}

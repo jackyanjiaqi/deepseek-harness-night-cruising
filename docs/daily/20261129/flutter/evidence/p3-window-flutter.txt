@@ -1,0 +1,11 @@
+--------- beginning of main
+11-29 05:11:37.830 14141 14141 I flutter : [pa] 新审批 pending ra_b9ddfda5-181a-4bca-b8e7-4cd2cbcddd48 tool=bash synthetic=true
+11-29 05:11:50.981 14141 14141 I flutter : [pa] decision ra_b9ddfda5-181a-4bca-b8e7-4cd2cbcddd48 -> forwarded
+11-29 05:11:51.328 14141 14141 I flutter : [pa] ack ra_b9ddfda5-181a-4bca-b8e7-4cd2cbcddd48 result=applied
+11-29 05:11:58.500 14307 14325 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 05:11:58.616 14307 14307 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 32ms 
+11-29 05:11:58.622 14307 14307 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 05:11:58.637 14307 14307 I flutter : [mesh] staticPeers 由 --dart-define 注入：[10.0.2.2:47833, 192.168.5.2:47833, 192.168.5.2:47832]
+11-29 05:11:58.643 14307 14307 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.16, 10.0.2.15]
+11-29 05:11:58.643 14307 14307 I flutter : [mesh] 已启动：deviceId=phone-LxeV7snlBqxva4CoQjLDBz port=47831 accountTag=(未知，announce 省略 tag)
+11-29 05:11:58.645 14307 14307 I flutter : [mesh] 发现 peer：192.168.5.2 (v2accept-lan-01) via lan 192.168.5.2:47832

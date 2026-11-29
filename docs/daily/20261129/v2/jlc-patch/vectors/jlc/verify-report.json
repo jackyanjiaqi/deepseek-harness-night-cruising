@@ -1,0 +1,199 @@
+{
+  "generatedAt": "2026-11-28T21:14:15.028Z",
+  "tool": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/docs/daily/20261129/v2/jlc-patch/staging/host/jlc-ncv-tool",
+  "toolVersion": "jlc-ffi 0.1.0 jlc1 ncv3",
+  "workspace": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps",
+  "temp": "/var/folders/7c/nxzpf0dn2jx8c8mpfddrptf40000gn/T/jlc-verify-8eZ3a2",
+  "checks": [
+    {
+      "name": "JLC encode produces the archive the tool reports",
+      "pass": true,
+      "evidence": null
+    },
+    {
+      "name": "JLC decode is byte-exact",
+      "pass": true,
+      "evidence": {
+        "input": 138386,
+        "archive": 5308
+      }
+    },
+    {
+      "name": "JLC manifest offsets tile the archive",
+      "pass": true,
+      "evidence": {
+        "version": 1,
+        "records": 1201,
+        "blocks": 3,
+        "lastEnd": 5308,
+        "archive": 5308
+      }
+    },
+    {
+      "name": "JLC manifest carries per-block progress codes",
+      "pass": true,
+      "evidence": [
+        426,
+        16778068,
+        33555432
+      ]
+    },
+    {
+      "name": "JLC block(0) is the archive slice at manifest offset",
+      "pass": true,
+      "evidence": {
+        "block": 0,
+        "bytes": 2264,
+        "sha256": "400c94478727a54ea2ba64a8dc4ff9002fe10a9c11782e2a213f714958bfbcf6"
+      }
+    },
+    {
+      "name": "JLC truncated archive scans to complete blocks only",
+      "pass": true,
+      "evidence": {
+        "totalBlocks": 3,
+        "availableBlocks": 1,
+        "missingBlockIds": [
+          1,
+          2
+        ],
+        "tornBlock": 1,
+        "bytesPresent": 3184
+      }
+    },
+    {
+      "name": "JLC truncated archive cannot be fully decoded",
+      "pass": true,
+      "evidence": null
+    },
+    {
+      "name": "JLC corrupted block is rejected",
+      "pass": true,
+      "evidence": null
+    },
+    {
+      "name": "napi (dsh) encode of the same JSONL is byte-identical to the Rust tool",
+      "pass": true,
+      "evidence": {
+        "napiSha": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+        "rustSha": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+        "bytes": 5308
+      }
+    },
+    {
+      "name": "napi (dsh) decode of the Rust archive matches the input",
+      "pass": true,
+      "evidence": null
+    },
+    {
+      "name": "napi manifest and Rust tool manifest agree on block layout",
+      "pass": true,
+      "evidence": null
+    },
+    {
+      "name": "Node HostedVault initialised with the fixed root key",
+      "pass": true,
+      "evidence": null
+    },
+    {
+      "name": "K_g derivation matches vault2.js byte-for-byte",
+      "pass": true,
+      "evidence": {
+        "node": "rHO5W1hhI0RCqWS49f_JJM2w1IQfRk9dKBL7e3WbF48",
+        "rust": "rHO5W1hhI0RCqWS49f_JJM2w1IQfRk9dKBL7e3WbF48",
+        "prepareKey": "rHO5W1hhI0RCqWS49f_JJM2w1IQfRk9dKBL7e3WbF48"
+      }
+    },
+    {
+      "name": "K_1 differs from K_0",
+      "pass": true,
+      "evidence": {
+        "k0": "rHO5W1hhI0RCqWS49f_JJM2w1IQfRk9dKBL7e3WbF48",
+        "k1": "iUlJXdax6A-l2J8qQ-hzCavyo3o4cc_NdWG1vJhW4JY"
+      }
+    },
+    {
+      "name": "Node HostedVault.store wrote a single-file container",
+      "pass": true,
+      "evidence": {
+        "bytes": 7605,
+        "path": "/var/folders/7c/nxzpf0dn2jx8c8mpfddrptf40000gn/T/jlc-verify-8eZ3a2/phone-vault-root/.night-cruising/vault/golden-peer-device-0001/session/workspace/game-upscale-8k-engine/night-cruising-apps/0a2be821b0e5b7a2eb7939dd3802f3316611bb12.ncv2"
+      }
+    },
+    {
+      "name": "Rust parses the Node header",
+      "pass": true,
+      "evidence": {
+        "magic": "NCV2",
+        "version": 3,
+        "gen": 0,
+        "kind": "session",
+        "variant": "dialog",
+        "priority": "dialog",
+        "objectIdHash": "bdc0daa4954fd9abd26d96f61f01aa603d10b985535ebdbc857462460d7f3d7c",
+        "depositId": "jmU4qcfxoDeyHJFnOYJKTg",
+        "archiveSha": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+        "wrap": "YskUx4gk4z3Cu4K1ZpUnPVeEkXrnXMvs1CQIN0gDTN1x5zmSTqTKefMxjCB2S2JFFUllJ2A-PNFGAsLw",
+        "createdAt": 1795900455065
+      }
+    },
+    {
+      "name": "Rust opens the Node container with K_0",
+      "pass": true,
+      "evidence": {
+        "bytes": 5308,
+        "gen": 0
+      }
+    },
+    {
+      "name": "Rust decrypts the Node projection sidecar",
+      "pass": true,
+      "evidence": {
+        "raw": "{\"version\":1,\"archiveSha\":\"ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062\",\"items\":[{\"seq\":1,\"type\":\"user\",\"text\":\"hello f"
+      }
+    },
+    {
+      "name": "Node opens the Rust-rewrapped container with K_1",
+      "pass": true,
+      "evidence": {
+        "gen": 1
+      }
+    },
+    {
+      "name": "Node rejects the old generation key after Rust rewrap",
+      "pass": true,
+      "evidence": null
+    },
+    {
+      "name": "Node opens the Rust-written container (no projection)",
+      "pass": true,
+      "evidence": {
+        "headerBytes": 7398,
+        "writtenGen": 0,
+        "projectionAbsent": true
+      }
+    },
+    {
+      "name": "Node decrypts the Rust-written projection member",
+      "pass": true,
+      "evidence": {
+        "version": 1,
+        "archiveSha": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+        "items": [
+          {
+            "seq": 1
+          }
+        ],
+        "dialogItems": []
+      }
+    },
+    {
+      "name": "containers contain no plaintext session markers",
+      "pass": true,
+      "evidence": null
+    }
+  ],
+  "ok": true,
+  "passed": 23,
+  "failed": 0
+}

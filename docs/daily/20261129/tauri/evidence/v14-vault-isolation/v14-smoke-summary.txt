@@ -1,0 +1,16 @@
+v14 最终包 · release 冒烟摘要（emulator-5554，release 非 debuggable → adb UI + 截图 + 文件系统检查）
+版本：0.3.0-20261129v14 / 26112914（dumpsys 实测）
+1) vault_info / UI（v14-release-01-vault-root.png、04-final-vault.png）
+   - root = /storage/emulated/0/Documents/NightCruising/vault/tauri（rootSource=documents，可写，.nomedia）
+   - 页面显示「独立命名空间 vault/tauri，不会与 Flutter(vault/flutter) 冲突」
+   - 旧共享目录提示：为 v13 及以前遗留缓存（可能含 Flutter 数据），不自动迁移/删除，可手动清理；清空只影响 vault/tauri
+   - 调试 probe（debug v14 vault_info）：root=…/vault/tauri、appNamespace=tauri、legacySharedRoot=…/vault、legacySharedRootExists=true、rootIsLegacyShared=false、indexFile=…/vault/tauri/index.json
+2) 写入/列出新根（release）
+   - 预置 /…/vault/tauri/peer-test14/session/ws/a.ncv2 后，保险柜页列出 peer-test14 / 1 个容器（4 B）→ 读取/展示只走新根
+3) 清空隔离（release + 原生 confirm，v14-release-02/03 + v14-clear-isolation-fs.log）
+   - 确认文案：「清空保险柜（仅本 App 命名空间 vault/tauri）… 旧共享目录与 Flutter 数据不受影响」
+   - 清空后：vault/tauri 仅剩 .nomedia + 空 index.json（68B），peer-test14 容器已删
+   - 旧共享根 /…/vault 下 flutter/、host-p1-mac/、p1-mock-host/、index.json、legacy-test14/b.ncv2 均保留（未被清空）→ 只清理新根 ✓
+4) Rust 单测：59/59 passed（新增 public_root_uses_app_namespace / clear_only_affects_app_namespaced_root / clear_refuses_legacy_shared_root）
+5) 现有 e2e 回归（debug v14）：input-focus ok=true；ui-stability 54/54 GREEN；diag-export 21/21 GREEN
+结论：PASS（v14 命名空间生效；旧共享目录不动；清空只清新根；无回归）

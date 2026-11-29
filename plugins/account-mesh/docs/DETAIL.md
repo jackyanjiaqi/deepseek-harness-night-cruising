@@ -35,6 +35,7 @@ ai 侧可用的工具（本地 agent 调用，不会写远端）：
 
 - **原生 DSH**：强制 JSONL 传输，不加载 native 模块；设置页只显示 `[JSONL]`、说明和官网下载链接。`POST /api/codec` 返回 409 `edition-requires-night-cruising`。
 - **夜间巡航版**：启动时若 `codec=auto` 且 `native/` 或 `@dsh/jlc` 可加载，显示 `本地到远端 巡航加速中`；用户在设置页开启但当前进程未加载时显示 `本地到远端 重启即出发`，重启后生效。关闭立即回到 JSONL。
+- **rc.21 起：开关只管 dsh 本机/内部**。夜间巡航版**始终加载 peer native 模块**（`getPeerNative()`，与持久化意图无关），`active/desired/mode` 仍按意图反映 dsh 本地/展示路径；`transfer.native()` 先取本地句柄、否则取 peer 句柄。因此 `codec: off` 时手机（peer）仍走 JLC：`sessions/export/prepare` 返回 JLC manifest + `vault` 托管字段，并发起 hosted-vault deposit；不会出现 `jlc-unavailable`。标准 DSH 仍不加载、`getPeerNative()` 返回 null，非 NC 的 `jlc-unavailable` 语义不变。状态新增 `peerMode:'jlc'` / `peerAvailable` / `peerNativeVersion`。
 - **版本判定**：优先 `DSH_DISTRIBUTION=night-cruising`（夜间巡航 Host 注入），再回退环境变量、可执行路径和 `$DSH_HOME/night-cruising` 标记。原生 DSH 不设置该标记。
 - **设置持久化**：`$DSH_HOME/account-mesh/settings.json` 保存 `codec: auto|off`，不改写 profile。
 - **站点链接**：下载/插件精选的 `label`、`url`、`hint` 来自官网同源七牛 OSS 的 `data/account-mesh.json`，由 Host `/account-mesh/api/site-links` 代取并缓存；插件内置 `site-links.json` 作为离线快照，UI 不写死链接文案。
@@ -108,7 +109,7 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
     iceServers: []
     debug: true
     localSessionTest: false   # 测试端：无真实对端时用本机会话渲染远端工作区
-    codec: auto               # auto：夜巡启用 JLC；off：都用 JSONL；原生 DSH 始终 JSONL
+    codec: auto               # auto：夜巡启用 JLC（dsh 本地/展示）；off：dsh 本地/展示用 JSONL（手机 peer 仍固定 JLC）；原生 DSH 始终 JSONL
     distribution: auto        # auto | dsh | night-cruising（测试/强制运维用）
     siteBaseUrl: https://deepseek-harness.partyplay.top
     siteConfigPath: /data/account-mesh.json
@@ -138,15 +139,54 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 
 接入后可用 `mcp__account-mesh__mesh_session_summary` 按会话 id 读取远端会话全文并总结。
 
-状态与信任表保存在 `$DSH_HOME/account-mesh/`（`peers.json`、`identity.json`、`settings.json`、`mesh.log`，权限 0600）。`settings.json` 只保存 JLC 开关意图，不保存令牌或会话内容。
+状态与信任表保存在 `$DSH_HOME/account-mesh/`（`peers.json`、`identity.json`、`settings.json`、`mesh.log`，权限 0600）。`settings.json` 只保存 JLC 开关意图（仅影响 dsh 本机/内部；手机固定 JLC），不保存令牌或会话内容。
 
 ## 托管保险柜（rc.15）
 
 - `vaultMode: hosted` 默认：A 侧在用户选择的本地根目录保存 `<workspace相对路径>/<hash>.hdr` + `.dat`；B 侧只保存 `root.key` + `ledger.json`，按次发放代次钥匙。
 - NCV2：`.dat` 用随机 DEK 加密 archive + 投影 sidecar；`.hdr` 只保存 DEK 的 `K_g` 包裹、depositId、代次、archiveSha。换钥只重写 `.hdr`。
-- `sessions/export/prepare` 首次下发 `depositId/K_0`；再次打开走 `vault/open` 取 K_g/K_{g+1} → 本地重包 `.hdr` → `vault/commit`；失败回退完整 JLC。
+- `sessions/export/prepare` 首次下发 `depositId/K_0`；再次打开走 `vault/open` 取 K_g/K_{g+1} → 本地重包 `.hdr` → `vault/commit`；失败回退完整 JLC。rc.21 起该路径在夜间巡航版始终可用（与 `codec: off` 无关）。
+
+### rc.21：手机固定 JLC，开关不影响 peer（task-42）
+
+- 背景：用户澄清 + lead 读码确认「JLC/JSONL 只在 dsh 之间生效；与手机固定 JLC」。旧实现 `transfer.native()` 只走 `codec.getNative()`，`codec:"off"` → 手机 `sessions/export/prepare` 抛 `jlc-unavailable` → 无 `prepare.vault` → 手机保险柜 0B/重复重拉。
+- 实现：`CodecController.getPeerNative()/loadPeerNative()`（NC 版无条件加载，`active` 不变）；`TransferManager.native()` fallback；`/api/state.transfer` 增 `peerMode/peerAvailable/peerNativeVersion`；设置页传输卡注明「手机端固定 JLC，不受开关影响」。
+- 保险柜 0B/重复拉取排查（更正）：对端未提供托管字段（vault 未启用/Host 不支持 hostedVault）、本机保险柜目录不可写或未授权、托管写入失败、本机缓存已删除/首次拉取；**不再把 dsh 的 codec 开关列为原因**。
+- 证据：`night-cruising-apps/scripts/v2/dsh-acceptance/evidence/task42-*`（隔离实例 codec off 状态、spike `p0-peer-jlc` 15 PASS，prepare+ledger 实测）。
 - 本机（A）决定远端数据目录：`vault/host/root` 校验可写；默认目录失败/不可写时产生带倒计时的待确认项（`vault.approvalTimeout`），到期自动拒绝；`vault/host/open` 直接打开目录；`vault/host/delete` 删除内容后才允许更换目录。
 - 本机作为远端（B）可撤销某设备托管（`vault/revoke`），A 下次打开删除本地容器；B 的账本/根密钥保留。过期票据不会触发删除，容器留在本地。
 - 底栏“托管保险柜”入口在设置面板显示两个 scope：`远端在本机的托管`（目录/删除/待确认）和 `本机托管到远端的策略`（撤销/释放策略/钥匙 TTL 跳转超时设置）。`vault.approvalTimeout`、`vault.keyTtl` 在夜间巡航底栏“超时设置”中。
 - 已实现 X25519 每链路临时密钥和 `K_g/K_{g+1}` 的 linkKey AES-GCM 包裹；`vaultRelease: confirm` 的 releasePending/approve/deny 与底栏确认卡片均已接入。
 - `.dat` 成员当前为 archive + projection；未来电台/游戏可使用同对象格式的额外成员，设计见 `docs/托管保险柜与本地缓存.md` §17。
+
+## 连通速率与结构化设备类型（rc.18）
+
+- **面板连通速率（M1）**：设置页对端子行显示 `↓ {received}/s · ↑ {sent}/s`。面板每 2.5 s 轮询一次 `/account-mesh/api/state`，用两次快照的 `transfer.sentBytes/receivedBytes` 差分 ÷ 实际间隔计算；协议零改动。链路重建后计数器归零时该次采样按“未知”处理，不显示负速率；悬停详情同样显示速率。
+- **入站流量计数（A1）**：此前只有本机主动 `mesh.call()` 才累计 `transfer`，手机作为调用方时 Host 侧恒为 0。现在 `serve()` 成功回包时同样累计“收到请求字节 / 发出响应字节”，`peerViews[].transfer` 对双向都如实反映。
+- **结构化设备类型（M2）**：announce/query 增加可选字段 `dt: "phone" | "desktop"`；接收端写入 `peer.deviceType`，`peerViews[].deviceType` 透出，面板显示「手机 / 桌面」徽标。未带 `dt` 的老对端行为与之前完全一致（`deviceType: null`）。
+- **tag 缺失（S11）**：`requireAccountTag` 默认 `false`（P0 调试兼容，tagless 对端在状态里标 `tagless: true`）；P1 发布 profile 设为 `true`，缺失 tag 的报文按其它账号丢弃并计数。`state.policy` 暴露当前取值，`channels.tagless` 是放行计数。
+
+## 设备委派票与配对登记（rc.18，方案 C-2）
+
+信任来源扩展为「账号规则 / 人工确认 / 设备票」，握手仍以设备密钥 possession 为唯一认证，票只解决“谁授权这台设备进入”：
+
+- **票结构**（`src/ticket.js`）：`{v:1, kind:"dsh-mesh/device-ticket", id, host:{deviceId,fingerprint}, subject:{deviceId, publicKey, name, platform}, accountTag, iat, exp, sig}`。`sig` 用本机 mesh 身份私钥签 canonical JSON（键排序），验票复用 `verifyBytes`。票只含派生 `accountTag`，**不含明文账号 id、token**；30 天过期（`deviceTicketTtlDays`），只对签发它的 Host 有效。
+- **配对码通道**：`POST /account-mesh/api/enroll/pairing`（owner 会话）生成 6 位码，10 分钟、单次使用、错 5 次作废、按来源地址限速；手机 `POST /account-mesh/api/enroll {pairingCode, deviceId, publicKeyPem, name, platform}` 换票（该路由用配对码鉴权，不要求 owner Cookie）。
+- **owner 直发通道**：手机已是 owner Remote 客户端（方案 E）时可直接 `POST /account-mesh/api/enroll/direct {deviceId, publicKeyPem, name, platform}`，不需要配对码。
+- **自动信任**：对端 announce 后，若本机存在未过期、`accountTag` 匹配、`subject.deviceId`+`publicKey` 与 announce 完全一致的有效票 → `trust.upsert({via:'ticket', ticketId, expiresAt})`，不进入人工确认队列；hello 校验不变，老节点零影响。
+- **持久化**：`$DSH_HOME/account-mesh/tickets.json`（0600，tmp+rename）；`peers.json` 升级 `version: 3`，entry 增加 `via/ticketId/expiresAt/deviceType`，旧 v2 文件按 `via:'account'`、无过期读入，回写为 v3。
+- **撤销与过期**：`revoked` 仍是硬状态（账号规则与票都不会复活，只有面板显式「信任」可恢复）；撤销设备时同时删除它的全部票；票过期后 `isTrusted` 为 false（仍然显示该设备与到期时间，需重新配对/换票）；`POST /account-mesh/api/enroll/ticket/revoke {ticketId}` 删除单张票并撤销对应信任。
+- **状态暴露**：`state.enrollment = {enabled, pairingTtlMs, pairing:{code,createdAt,expiresAt,attemptsLeft}|null, tickets:[{id,deviceId,name,platform,issuedAt,expiresAt,expired,usedAt}], account:{status,ready}, ticketTtlDays}`，`state.policy.requireAccountTag`；`peerViews[]` 增加 `deviceType/tagless/via/ticketId/expiresAt`。
+- **记录**：信任、签票、撤销只写 `mesh.log` 一行摘要（设备 id、票 id、来源），不写公钥全文以外的敏感数据，不写配对码。
+
+## 手机登录扫码（rc.19）
+
+设置面板新增「手机登录」卡（方案 E owner 登录），并在 Host 侧提供 owner-only 的 URL 路由：
+
+- **路由**：`GET /account-mesh/api/phone-login`（与其它面板路由同一 owner 围栏，无 cookie 401）。返回 `{ok, url, origin, advertisedUrl, scheme, host, port, loopbackOnly, generatedAt, note}`。
+  - `origin = ctx.get('webServer').getOrigin()`；`url = ctx.get('connection').authenticatedUrl(ctx.get('webApp')?.getAdvertisedUrl() ?? origin)`，即优先使用配置的 `web-app.publicUrl`（反代/固定入口），否则用监听 origin。
+  - `webServer`/`connection` 服务缺失或监听尚未就绪 → `503` + 中文原因（`web-server-unavailable` / `connection-unavailable` / `web-server-not-listening` / `authenticated-url-failed`）；响应 `Cache-Control: no-store`（沿用 `json()` 助手）。
+  - **URL 与 token 绝不写日志**：该路由没有任何 log 调用；`url` 只在 owner-cookie 响应体里出现一次。dsh 自身的启动行仍会打印带 token 的 launch URL（核心行为，非本插件）。
+- **回环告警**：当 URL 的 host 是 `127.0.0.0/8`、`::1`、`localhost`、`0.0.0.0` 时返回 `loopbackOnly: true`，`note` 说明手机不可达及修复方式（绑定 LAN/Tailscale 地址，或配置 `web-app.publicUrl` + `connection.trustedHosts`）。桌面 App 当前以 `--host 127.0.0.1 --port 0` 启动，因此桌面默认只出「本机可用」链接；要在桌面场景让手机扫码可用，需要可远程访问的 Web 入口（LAN 绑定的 dsh web 实例 / publicUrl 反代）。
+- **面板卡**：「手机登录」卡显示 QR（内联 SVG）、URL 文本、复制链接、刷新按钮与安全说明；有 C-2 配对码时同卡显示配对码 + 复制 + 刷新配对码，没有时可一键生成。QR payload 为**纯 URL**（兼容手机端直接当作登录链接），二维码编码器为 vendored `qrcode-generator 1.4.4`（MIT，单文件内联在 `client.js`，无 npm 依赖；byte 模式 + ECC M + 自动版本）。
+- **自测**：`node spike/p0-phone-login.mjs`（QR SVG 结构 + 与 npm `qrcode` byte-mode 矩阵对拍（可选依赖）+ `phoneLoginInfo()` 的 200/503/loopback/publicUrl 分支 + 路由在 owner 围栏之后/不写日志的静态断言）；`spike/p0-client.mjs` 渲染卡片（QR SVG/URL/配对码/回环告警）。真实 HTTP 由 `scripts/v2/dsh-acceptance/smoke.sh` 覆盖（含 401、`token=` URL、no-store、URL 真换 cookie、token 不落 mesh.log）。

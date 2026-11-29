@@ -1,0 +1,13 @@
+{
+  "capturedAt": "2026-11-29T04:27:14.828174+08:00",
+  "phase": "revoked-after-forget",
+  "peer": {
+    "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+    "link": "idle",
+    "verified": false,
+    "trusted": false,
+    "revoked": true,
+    "revokedAt": null,
+    "pairCode": null
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "version": 3,
+  "peers": [
+    {
+      "deviceId": "phone-owner",
+      "name": "owner phone",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19A3OnD44RD34wx3ZspyPzDXiCd0UEOVNZ2lxr8CpOU=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "HeoDLT43aHngpMNEVisevr",
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "via": "ticket",
+      "ticketId": "dd8-KBfOme-uiX7M",
+      "expiresAt": 1798489989596,
+      "deviceType": "phone",
+      "trustedAt": 1795897989596,
+      "lastSeen": 1795897989596,
+      "address": null,
+      "port": null,
+      "revoked": false,
+      "revokedAt": null
+    },
+    {
+      "deviceId": "phone-b",
+      "name": "Pixel",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19A3OnD44RD34wx3ZspyPzDXiCd0UEOVNZ2lxr8CpOU=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "HeoDLT43aHngpMNEVisevr",
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "via": "ticket",
+      "ticketId": "4Q0gSEFpDOBpmRNU",
+      "expiresAt": 1798489989594,
+      "deviceType": "phone",
+      "trustedAt": 1795897989595,
+      "lastSeen": 1795897989595,
+      "address": null,
+      "port": null,
+      "revoked": true,
+      "revokedAt": 1795897989595
+    }
+  ]
+}

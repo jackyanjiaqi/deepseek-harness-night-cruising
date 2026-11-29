@@ -1,0 +1,27 @@
+# bridge / fence status codes (fresh instance)
+GET /phone-approval/api/state no-cookie    -> 401
+GET /phone-approval/api/state with-cookie  -> 200
+GET /account-mesh/api/state   no-cookie    -> 401
+GET /account-mesh/api/state   with-cookie  -> 200
+
+# phone channel / bridge state (with cookie)
+{"pending":[],"decisions":[],"cursor":0,"pairing":{"code":"336194","expiresAt":"2026-11-28T20:49:11.314Z","ttlMs":600000},"phone":{"listen":{"host":"100.103.126.56","port":47920},"disabled":false},"peers":[],"version":"0.1.0-rc.1"}
+
+# phone-approval startup line
+2026-11-28T20:34:43.634Z info starting dsh-phone-approval 0.1.0-rc.1 (data=/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-dsh-home/phone-approval)
+2026-11-28T20:34:43.818Z info phone channel listening on http://100.103.126.56:47920 (pairing required)
+2026-11-28T20:39:11.314Z info starting dsh-phone-approval 0.1.0-rc.1 (data=/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-dsh-home/phone-approval)
+
+# account-mesh enrollment log (pairing/enroll/revoke)
+2026-11-28T20:39:13.859Z warn account-mesh: pairing enrollment refused: pairing-expired
+2026-11-28T20:39:13.894Z info account-mesh: pairing code created (single use, expires in 10 min)
+2026-11-28T20:39:13.895Z warn account-mesh: pairing enrollment refused: pairing-incorrect
+2026-11-28T20:39:13.896Z warn account-mesh: pairing enrollment refused: bad-public-key
+2026-11-28T20:39:13.898Z info account-mesh: revoked trust for phone-v2…egw
+2026-11-28T20:39:13.931Z info account-mesh: pairing code created (single use, expires in 10 min)
+2026-11-28T20:39:13.932Z warn account-mesh: pairing enrollment refused: device-revoked
+2026-11-28T20:39:15.579Z info account-mesh: pairing code created (single use, expires in 10 min)
+2026-11-28T20:39:15.581Z info account-mesh: enrolled phone-v2accept-mx0viflp (android) via device ticket zuUssIHMfvAUFrpM
+2026-11-28T20:39:15.581Z info account-mesh: pairing enrollment accepted for phone-v2accept-mx0viflp
+2026-11-28T20:39:21.473Z info account-mesh: dropped 1 device ticket(s) for phone-v2…flp
+2026-11-28T20:39:21.473Z info account-mesh: revoked trust for phone-v2…flp

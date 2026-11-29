@@ -1,0 +1,39 @@
+timestamp: 2026-11-29 04:49:05 +0800
+parent HEAD: 5a90fbb feat: 托管保险柜的二期实现 fix: 六项安全收拢 doc: 证书门票子账号手机端保险柜归一化方案调研
+plugin version: 0.1.0-rc.2
+
+## git status --short (parent)
+ M plugins/account-mesh/README.md
+ M plugins/account-mesh/README.zh.md
+ M plugins/account-mesh/client.js
+ M plugins/account-mesh/cordis.patch.yml
+ M plugins/account-mesh/docs/DETAIL.md
+ M plugins/account-mesh/package.json
+ M plugins/account-mesh/spike/p0-client.mjs
+ M plugins/account-mesh/src/discovery.js
+ M plugins/account-mesh/src/mesh.js
+ M plugins/account-mesh/src/permissions.js
+ M plugins/account-mesh/src/routes.js
+ M plugins/account-mesh/src/signaling.js
+ M plugins/account-mesh/src/trust.js
+?? docs/daily/20261129/
+?? plugins/account-mesh/spike/p0-v2.mjs
+?? plugins/account-mesh/src/enroll.js
+?? plugins/account-mesh/src/ticket.js
+?? plugins/phone-approval/
+
+## phone-approval sha256 (after acceptance injection, rc.2)
+13921ecb8eb8710b718ae1b522e21027df8512f3dafc773f518415ede1371e97  ./README.md
+ad4502f6ab6d8e4f5ae26072d6e28388b7b107bbff3e76ae4df8721b40f45e50  ./client.js
+19beb5c07e72fc37a905f87aa23ae0d206086bf2da0d7771bb7b8979afd41cd5  ./cordis.patch.yml
+e46f92d1ff96745ad1e29b5305b8ff0e5d86b8fc3ab7d5b8bdd0a9b8c7c0b229  ./index.js
+cd33fb546dbd3ec06d9a55b4c8e70d2e51f39e9d10578650a3acbe6897d55537  ./package.json
+cdf8d01526cb95c5500edd207e5deb66f5bcddb40c5d36a2dbd8e30165cc939e  ./spike/p0-acceptance-injection.mjs
+55701430ea7ef37291c4a10306b907337007a7cc751fd13f7bcb6363a7faf78f  ./spike/p0-phone-approval.mjs
+56095642e4906dfe84319222d40ee8c2c80fdf85d3776ae47491bb602e5fb3fe  ./src/acceptance.js
+326e43688afa513375230281b5eb2431ab4223c9ccae5f25f1426c6342ef3bd9  ./src/bridge-routes.js
+9f28da7ad273c51ab97f5e70fb866fb731b1f41e94154ccea8e41ed829b0445e  ./src/log.js
+8ce61d6ec642da115ce379fc917dffbb07a2752b558c1c5386003c28546e0bd6  ./src/pairing.js
+9eb7eb555d05e822a52681696ac59dc370402e12b53e9d8814209cf672834f9c  ./src/phone-server.js
+8105580dcb39ec6efd84be183e8765de407198f95488e94a2c5f77c73f86936e  ./src/relay.js
+f2803c61cbb81161430d8085d0f957ea8a46244aaad396a4813be53223563ac2  ./src/util.js

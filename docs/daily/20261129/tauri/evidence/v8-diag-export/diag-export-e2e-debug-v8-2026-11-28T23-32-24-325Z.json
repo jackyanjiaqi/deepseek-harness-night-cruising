@@ -1,0 +1,25 @@
+{
+  "schema": "night-cruising-tauri/v8/diag-e2e",
+  "tag": "debug-v8",
+  "startedAt": "2026-11-28T23:32:28.503Z",
+  "appVersion": "0.3.0-20261129v8",
+  "checks": [
+    {
+      "name": "approval-export-clicked",
+      "ok": true,
+      "clicked": "clicked"
+    },
+    {
+      "name": "approval-export-returned-path",
+      "ok": true,
+      "path": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261128-233230-0.3.0-20261129v8-core.json#source=download",
+      "text": "已导出：/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261128-233230-0.3.0-20261129v8-core.json\n请把该文件发回给开发者（文件管理器 → Download/NightCruising-logs/）。"
+    }
+  ],
+  "exports": [],
+  "ok": false,
+  "errors": [
+    "Command failed: bash -lc adb pull \"/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261128-233230-0.3.0-20261129v8-core.json#source=download\" \"/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/docs/daily/20261129/tauri/evidence/v8-diag-export/approval-page-debug-v8-2026-11-28T23-32-24-325Z.json\" >/dev/null 2>&1"
+  ],
+  "finishedAt": "2026-11-28T23:32:31.290Z"
+}

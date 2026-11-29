@@ -1,0 +1,281 @@
+{
+  "appVersion": "0.3.0-20261129v2",
+  "errors": [],
+  "fetch": {
+    "archiveBytes": 113096,
+    "archiveSha256": "3f70176514b5ec1a7eac3855ad3a1fe24b9bb383ddf0b430d065ed192a8c40cc",
+    "dialogReady": true,
+    "dialogReadyAt": 31,
+    "elapsedMs": 112.70000000018626,
+    "error": null,
+    "itemsCount": 14885,
+    "mode": "jlc",
+    "phase": "done",
+    "prio0Blocks": 29,
+    "rawBytes": 7426816,
+    "receivedBlocks": 31,
+    "receivedBytes": 113096,
+    "sessionId": "p1-session-big",
+    "totalBlocks": 31,
+    "totalBytes": 113096,
+    "wallMs": 2754.5999999996275
+  },
+  "finishedAt": "2026-11-28T20:49:28.285Z",
+  "hotOpen": {
+    "bytes": 113096,
+    "elapsedMs": 329.20000000018626,
+    "header": {
+      "archiveSha": "3f70176514b5ec1a7eac3855ad3a1fe24b9bb383ddf0b430d065ed192a8c40cc",
+      "createdAt": 1795898964112,
+      "depositId": "ZLiEntvuJpaHvzTE9OAtPQ",
+      "gen": 0,
+      "kind": "session",
+      "magic": "NCV2",
+      "objectIdHash": "3644b31f577a19e2977f527bbff5653537ee38e2c9001fa12609b5979df20018",
+      "priority": "dialog",
+      "variant": "dialog",
+      "version": 3,
+      "wrap": "Vl54cEKa4jFdSD6An77mZ4ymmGnAXkKFi93898lm9O6F2p3g4fFtLZaG8LdSZOpPE8Gy1dKf4alPhO4J"
+    },
+    "hit": true,
+    "mode": "vault",
+    "nextGen": 1,
+    "wallMs": 564.1000000000931
+  },
+  "hotOpen2": {
+    "bytes": 113096,
+    "elapsedMs": 1714.6000000000931,
+    "header": {
+      "archiveSha": "3f70176514b5ec1a7eac3855ad3a1fe24b9bb383ddf0b430d065ed192a8c40cc",
+      "createdAt": 1795898964112,
+      "depositId": "ZLiEntvuJpaHvzTE9OAtPQ",
+      "gen": 1,
+      "kind": "session",
+      "magic": "NCV2",
+      "objectIdHash": "3644b31f577a19e2977f527bbff5653537ee38e2c9001fa12609b5979df20018",
+      "priority": "dialog",
+      "variant": "dialog",
+      "version": 3,
+      "wrap": "Gv_q5QY92dq1wmSrDTkFye5qzaFH3Hyr-ATWew1jhP-9jBTKjsSGpMGuZdTI5CChaHVuh9saEobzumUb"
+    },
+    "hit": true,
+    "mode": "vault",
+    "nextGen": 2
+  },
+  "identity": {
+    "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+    "accountTagSource": "debug-override",
+    "createdAt": 1795898959031,
+    "deviceId": "phone-jxIlGAlMiDpkrEcRuWN2lt",
+    "fingerprint": "jxIlGAlMiDpkrEcRuWN2lt",
+    "identityFile": "/data/user/0/com.nightcruising.tauri/identity.json",
+    "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQUxqbUhaVEFtMVJXK1E3bld1U2l4RmpKZ3puMlUwNlVhUEp4ZXVoT3AvdGs9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+    "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEALjmHZTAm1RW+Q7nWuSixFjJgzn2U06UaPJxeuhOp/tk=\n-----END PUBLIC KEY-----\n",
+    "securityLevel": "P0: seed 明文 0600（Android Keystore 信封加密为 P2）"
+  },
+  "jlcSelfTest": {
+    "archiveBytes": 894,
+    "archiveSha256": "7a5355798b67c4ea3a3ad596ffbe73a9aa5732b0f605b71677863fc21bbba616",
+    "blocks": 3,
+    "inputBytes": 533,
+    "jlcAbi": "0.1.0+jlc1+ncv3",
+    "ncvAbi": "NCV2S/3",
+    "ok": true,
+    "priorities": [
+      0,
+      1,
+      2
+    ],
+    "roundtripOk": true
+  },
+  "link": {
+    "open": true,
+    "rttMs": null,
+    "waitedMs": 1201.2000000001865
+  },
+  "ok": true,
+  "p2p": {
+    "boundPort": 47831,
+    "peers": [
+      {
+        "deviceId": "host-p1-mac",
+        "link": "idle",
+        "name": "P1 dsh host (macOS)",
+        "rttMs": null,
+        "source": "lan",
+        "trusted": true,
+        "verified": false
+      }
+    ],
+    "status": true
+  },
+  "schema": "night-cruising-tauri/v2-p1/e2e",
+  "sessions": {
+    "count": 3,
+    "items": [
+      {
+        "createdAt": 1764000100000,
+        "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/alpha/night-cruising-apps",
+        "id": "p1-session-big",
+        "live": false,
+        "title": "P1 big session (~7MB)"
+      },
+      {
+        "createdAt": 1764000000000,
+        "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/alpha/night-cruising-apps",
+        "id": "p1-session-small",
+        "live": true,
+        "title": "P1 small session"
+      },
+      {
+        "createdAt": 1763999000000,
+        "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/beta/game-upscale-8k-engine",
+        "id": "p1-session-beta",
+        "live": false,
+        "title": "P1 beta workspace session"
+      }
+    ]
+  },
+  "startedAt": "2026-11-28T20:49:20.499Z",
+  "steps": [
+    {
+      "archiveBytes": 894,
+      "archiveSha256": "7a5355798b67c4ea3a3ad596ffbe73a9aa5732b0f605b71677863fc21bbba616",
+      "at": "2026-11-28T20:49:20.504Z",
+      "name": "jlc_selftest",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T20:49:20.505Z",
+      "name": "peer_selected",
+      "peerDeviceId": "host-p1-mac",
+      "trusted": true
+    },
+    {
+      "at": "2026-11-28T20:49:21.706Z",
+      "name": "link_open",
+      "rttMs": null,
+      "waitedMs": 1201.2000000001865
+    },
+    {
+      "at": "2026-11-28T20:49:21.709Z",
+      "name": "tree_loaded",
+      "sessions": 3,
+      "workspaces": 2
+    },
+    {
+      "at": "2026-11-28T20:49:24.464Z",
+      "blocks": 31,
+      "bytes": 113096,
+      "dialogReady": true,
+      "dialogReadyAt": 31,
+      "elapsedMs": 112.70000000018626,
+      "name": "jlc_fetch",
+      "ok": true,
+      "prio0Blocks": 29,
+      "rawBytes": 7426816
+    },
+    {
+      "at": "2026-11-28T20:49:25.795Z",
+      "bytes": 115186,
+      "count": 1,
+      "name": "vault_store",
+      "ok": true,
+      "root": "/storage/emulated/0/Documents/NightCruising/vault",
+      "rootSource": "documents",
+      "writable": true
+    },
+    {
+      "archiveBytes": 113096,
+      "at": "2026-11-28T20:49:26.359Z",
+      "elapsedMs": 329.20000000018626,
+      "name": "vault_hot_open",
+      "nextGen": 1,
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T20:49:28.285Z",
+      "elapsedMs": 1714.6000000000931,
+      "name": "vault_hot_open_2",
+      "nextGen": 2,
+      "ok": true
+    }
+  ],
+  "vault": {
+    "containers": [
+      {
+        "archiveBytes": 113096,
+        "archiveSha": "3f70176514b5ec1a7eac3855ad3a1fe24b9bb383ddf0b430d065ed192a8c40cc",
+        "bytes": 115186,
+        "depositId": "ZLiEntvuJpaHvzTE9OAtPQ",
+        "device": "host-p1-mac",
+        "file": "host-p1-mac/session/workspaces/alpha/night-cruising-apps/d5ee667b5be2a333bd7fc87c4ec9e967ac1da351.ncv2",
+        "fileHash": "d5ee667b5be2a333bd7fc87c4ec9e967ac1da351.ncv2",
+        "gen": 0,
+        "kind": "session",
+        "lastUsedAt": 1795898964274,
+        "mtime": 1795898964140,
+        "peerId": "host-p1-mac",
+        "sessionId": "p1-session-big",
+        "variant": "dialog",
+        "workspace": "workspaces/alpha/night-cruising-apps"
+      }
+    ],
+    "info": {
+      "androidPublicRoot": "/storage/emulated/0/Documents/NightCruising/vault",
+      "autoStore": true,
+      "configuredRoot": "",
+      "documentsVisible": true,
+      "fallbackReason": null,
+      "indexFile": "/storage/emulated/0/Documents/NightCruising/vault/index.json",
+      "nomedia": true,
+      "permissionHint": "已可写公共 Documents 目录（Android 11+ 需「所有文件访问权限」，本包为侧载版）",
+      "root": "/storage/emulated/0/Documents/NightCruising/vault",
+      "rootSource": "documents",
+      "storagePermission": "MANAGE_EXTERNAL_STORAGE",
+      "usage": {
+        "bytes": 115186,
+        "containers": 1,
+        "devices": 1,
+        "indexEntries": 1,
+        "workspaces": 1
+      },
+      "writable": true
+    },
+    "stored": {
+      "hasContainer": true,
+      "header": {
+        "archiveSha": "3f70176514b5ec1a7eac3855ad3a1fe24b9bb383ddf0b430d065ed192a8c40cc",
+        "createdAt": 1795898964112,
+        "depositId": "ZLiEntvuJpaHvzTE9OAtPQ",
+        "gen": 0,
+        "kind": "session",
+        "magic": "NCV2",
+        "objectIdHash": "3644b31f577a19e2977f527bbff5653537ee38e2c9001fa12609b5979df20018",
+        "priority": "dialog",
+        "variant": "dialog",
+        "version": 3,
+        "wrap": "Vl54cEKa4jFdSD6An77mZ4ymmGnAXkKFi93898lm9O6F2p3g4fFtLZaG8LdSZOpPE8Gy1dKf4alPhO4J"
+      },
+      "path": "/storage/emulated/0/Documents/NightCruising/vault/host-p1-mac/session/workspaces/alpha/night-cruising-apps/d5ee667b5be2a333bd7fc87c4ec9e967ac1da351.ncv2",
+      "rel": "host-p1-mac/session/workspaces/alpha/night-cruising-apps/d5ee667b5be2a333bd7fc87c4ec9e967ac1da351.ncv2",
+      "stored": true
+    }
+  },
+  "workspaces": {
+    "count": 2,
+    "elapsedMs": 2.7000000001862645,
+    "items": [
+      {
+        "id": "p1-ws-alpha",
+        "path": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/alpha/night-cruising-apps",
+        "title": "alpha/night-cruising-apps"
+      },
+      {
+        "id": "p1-ws-beta",
+        "path": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/beta/game-upscale-8k-engine",
+        "title": "beta/game-upscale-8k-engine"
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+      AppSettings: com.nightcruising.tauri (10217) importance=DEFAULT userSet=false
+        NotificationChannel{mId='approval', mName=审批请求, mDescription=hasDescription , mImportance=4, mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=false, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, mImportanceLockedDefaultApp=false, mOriginalImp=4, mParent=null, mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=1795899926745}
+        NotificationChannel{mId='default', mName=Default, mDescription=hasDescription , mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=false, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0}
+      AppSettings: com.android.internal.systemui.navbar.gestural (10033)
+      AppSettings: com.android.cellbroadcastreceiver (10098)
+      AppSettings: com.android.systemui.emulation.pixel_9 (10004)
+      AppSettings: com.android.calllogbackup (10094)
+--
+    2026-11-29T04:49:16.299965 - config: com.nightcruising.tauri|removeAutomaticZenRules (ORIGIN_SYSTEM) no changes
+    2026-11-29T04:49:16.300659 - set_zen_mode: off,com.nightcruising.tauri|removeAutomaticZenRules
+    2026-11-29T04:49:16.300672 - set_zen_mode: off,updated setting
+    2026-11-29T05:01:41.616986 - config: com.nightcruising.tauri|removeAutomaticZenRules (ORIGIN_SYSTEM) no changes
+    2026-11-29T05:01:41.617072 - set_zen_mode: off,com.nightcruising.tauri|removeAutomaticZenRules
+    2026-11-29T05:01:41.617080 - set_zen_mode: off,updated setting
+    2026-11-29T05:04:56.892316 - config: com.nightcruising.tauri|removeAutomaticZenRules (ORIGIN_SYSTEM) no changes
+    2026-11-29T05:04:56.892416 - set_zen_mode: off,com.nightcruising.tauri|removeAutomaticZenRules
+    2026-11-29T05:04:56.892429 - set_zen_mode: off,updated setting
+
+  Condition providers:
+    Allowed condition providers:
+      com.google.android.apps.diagnosticstool:com.google.android.apps.safetyhub:com.google.intelligence.sense:com.google.android.apps.wellbeing:com.google.android.dialer:com.google.android.gms:com.google.android.settings.intelligence:com.google.android.GoogleCamera (user: 0 isPrimary: true)
+      com.google.android.as:com.google.android.apps.nexuslauncher (user: 0 isPrimary: false)
+--
+      key='com.nightcruising.tauri',
+      numEnqueuedByApp=3,
+      numPostedByApp=3,
+      numUpdatedByApp=0,
+      numRemovedByApp=3,
+      numPeopleCacheHit=3,
+      numWithStaredPeople=0,

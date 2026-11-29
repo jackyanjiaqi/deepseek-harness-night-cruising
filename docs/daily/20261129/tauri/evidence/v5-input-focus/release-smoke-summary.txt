@@ -1,0 +1,6 @@
+v5 release APK 设备冒烟（emulator-5554, Android 16 / API36, release universal, 非 debuggable）
+- 安装：uninstall debug → install release v5；versionName=0.3.0-20261129v5 / versionCode=26112905
+- 冷启动 → 抽屉 → 通知审批页（release-smoke-01/02/03*.png）
+- 点「手机通道地址」输入框：mInputShown=true；等 5s：mInputShown=true；`input text zz9` 后 value 含 zz9、键盘仍在（release-smoke-04/05*.png）
+- 点「6 位配对码」输入框：mInputShown=true；等 5s：mInputShown=true；`input text 123456` 后数字键盘仍在且值保留，URL 值 zz9 同时保留（release-smoke-06*.png）
+- 结论：PASS（修复前同操作约 2s 内键盘缩回）

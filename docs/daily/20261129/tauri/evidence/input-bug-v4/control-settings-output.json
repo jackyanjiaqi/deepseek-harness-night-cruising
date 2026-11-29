@@ -1,0 +1,8 @@
+{
+  "page": "settings",
+  "selector": "#set-base-url",
+  "activeNow": "set-base-url",
+  "imeNow": "mInputShown=true",
+  "activeLater": "set-base-url",
+  "imeLater": "mInputShown=true"
+}

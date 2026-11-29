@@ -1,0 +1,17 @@
+# v12 Flutter release 最终 APK 元数据（task-44 移除模拟器默认地址 + task-46 诊断导出/连接诊断/announce 回执，2026-11-29 09:24:57）
+
+APK: apps/flutter/dist/night-cruising-flutter-0.3.0-20261129v12.apk
+bytes: 111106301
+sha256: 17cad58f340cda20d9795d36aedd79aa9d62c3124e6661308e3dadee9d83e4ab
+versionName: 0.3.0-20261129v12 / versionCode: 26112912 / applicationId: com.nightcruising.flutter
+minSdk/targetSdk/compileSdk: 24 / 36 / 36
+ABI: arm64-v8a, armeabi-v7a, x86_64
+权限: CAMERA（feature required=false）、POST_NOTIFICATIONS、MANAGE_EXTERNAL_STORAGE + 既有网络/组播
+签名: debug keystore（apksigner verify OK；logs/apk-verify-0.3.0-20261129v12.log）
+
+libjlc.so 与 staging 对账：
+arm64-v8a MATCH a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98
+armeabi-v7a MATCH 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2
+x86_64 MATCH 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74
+
+v12 变更：① 发布默认 staticPeers=空、账号 baseUrl=空（10.0.2.2 仅 --dart-define=NC_EMULATOR_DEFAULTS=1 联调包可用；UI 示例改 LAN/Tailscale）；② 诊断日志环形缓冲(800)+脱敏+导出 Download/NightCruising-logs/flutter-diagnostics-<ts>.json（含设备/网络/身份/mesh/账号/审批/日志）；③ 网络页连接诊断面板 + 设置页诊断与日志卡；④ discovery 对 announce 单播回执（new peer/tailnet，remote 5s 限流）。

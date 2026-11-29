@@ -1,0 +1,60 @@
+{
+  "source": "host node stdout (release E2E)",
+  "capturedTs": 1795898032630,
+  "hostDeviceId": "host-p0-mac",
+  "peers": [
+    {
+      "deviceId": "phone-5Yv9qRVtJn7ROr_JwNS7PS",
+      "name": "Android · 夜间巡航 (Tauri)",
+      "source": "lan",
+      "address": "127.0.0.1",
+      "online": true,
+      "trusted": true,
+      "verified": true,
+      "link": "open",
+      "rttMs": 4,
+      "version": "0.2.2-v2-p0",
+      "pairCode": "206346",
+      "observed": {
+        "address": "127.0.0.1",
+        "port": 61745,
+        "at": 1795898018639,
+        "via": "announce"
+      },
+      "announced": {
+        "address": "127.0.0.1",
+        "port": 47831
+      }
+    },
+    {
+      "deviceId": "phone-probe-RtcvQ4",
+      "name": "UDP probe phone",
+      "source": "trusted",
+      "address": null,
+      "online": false,
+      "trusted": true,
+      "verified": false,
+      "link": "offline",
+      "rttMs": null,
+      "version": null,
+      "pairCode": "819349",
+      "observed": null,
+      "announced": null
+    },
+    {
+      "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+      "name": "夜间巡航手机·Android",
+      "source": "trusted",
+      "address": null,
+      "online": false,
+      "trusted": true,
+      "verified": false,
+      "link": "offline",
+      "rttMs": null,
+      "version": null,
+      "pairCode": "167546",
+      "observed": null,
+      "announced": null
+    }
+  ]
+}

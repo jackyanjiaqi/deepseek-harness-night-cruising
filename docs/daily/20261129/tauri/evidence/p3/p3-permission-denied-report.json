@@ -1,0 +1,29 @@
+{
+  "errors": [],
+  "finishedAt": "2026-11-28T21:14:34.839Z",
+  "ok": true,
+  "schema": "night-cruising-tauri/v2-p3/permission-denied",
+  "startedAt": "2026-11-28T21:14:31.800Z",
+  "steps": [
+    {
+      "at": "2026-11-28T21:14:31.824Z",
+      "name": "state_readable",
+      "ok": true,
+      "paired": true,
+      "pending": 0
+    },
+    {
+      "at": "2026-11-28T21:14:31.824Z",
+      "name": "permission",
+      "ok": true,
+      "permission": "prompt"
+    },
+    {
+      "at": "2026-11-28T21:14:34.348Z",
+      "decision": "forwarded",
+      "name": "decide_without_notification_permission",
+      "ok": true,
+      "outcome": "rejected"
+    }
+  ]
+}

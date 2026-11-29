@@ -1,0 +1,55 @@
+{
+  "capturedAt": "2026-11-29T04:32:45.794084+08:00",
+  "phase": "window-end",
+  "note": "窗口结束快照：host 已 pair（trusted=true），但 App 侧因模拟器 UDP NAT 入站映射失效未能自动重连（host→guest 包到不了 App；guest→host 可达）。该限制属 emulator NAT，不影响真实 LAN/Tailscale 路径。",
+  "host": {
+    "deviceId": "host-p0-mac",
+    "discoveryPort": 47833
+  },
+  "peer": {
+    "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+    "link": "connecting",
+    "verified": false,
+    "trusted": true,
+    "revoked": false,
+    "pairCode": "167546",
+    "observed": {
+      "address": "127.0.0.1",
+      "port": 61745,
+      "at": 1795897929467,
+      "via": "query"
+    }
+  },
+  "channels": {
+    "lan": {
+      "announces": 9,
+      "replies": 2,
+      "lastAnnounceAt": 1795897965041,
+      "lastReplyAt": 1795897949470,
+      "peers": 1,
+      "multicastGroup": "239.255.42.99",
+      "broadcast": "255.255.255.255",
+      "localAddresses": [
+        "192.168.5.2"
+      ]
+    },
+    "tailnet": {
+      "probes": 8,
+      "replies": 0,
+      "lastProbeAt": 1795897955070,
+      "lastReplyAt": 0,
+      "peers": 0,
+      "available": true,
+      "peersKnown": 4,
+      "addresses": [
+        "100.115.19.15",
+        "100.64.72.19",
+        "100.107.112.25",
+        "100.71.160.71"
+      ]
+    },
+    "probes": [],
+    "tagless": 2,
+    "requireAccountTag": false
+  }
+}

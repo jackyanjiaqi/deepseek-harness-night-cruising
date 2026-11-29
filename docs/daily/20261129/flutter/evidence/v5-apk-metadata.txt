@@ -1,0 +1,18 @@
+# v5 Flutter APK 元数据（2026-11-29 06:06:37）
+
+APK: apps/flutter/dist/night-cruising-flutter-0.3.0-20261129v5.apk
+bytes: 94315912
+sha256: ea04fc867d14557004fcbc7d28bd42dc101e35965d5b1582a89d0139a8b44275
+versionName: 0.3.0-20261129v5 / versionCode: 26112905 / applicationId: com.nightcruising.flutter
+minSdk/targetSdk/compileSdk: 24 / 36 / 36
+ABI: arm64-v8a, armeabi-v7a, x86_64
+POST_NOTIFICATIONS: 已声明
+构建: bash apps/flutter/tool/build_apk.sh（版本唯一来源=根 package.json v5；日志 logs/v5-build.log）
+签名: debug keystore（apksigner verify OK；logs/apk-verify-0.3.0-20261129v5.log）
+
+libjlc.so 与 staging 对账：
+arm64-v8a MATCH a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98
+armeabi-v7a MATCH 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2
+x86_64 MATCH 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74
+
+输入框失焦加固：5 个 TextField 稳定 ValueKey（approval.baseUrlField/codeField、connection.baseUrlField/launchUrlField/staticPeersField）

@@ -1,0 +1,18 @@
+# v10 Flutter release APK 元数据（v10 布局规范，2026-11-29 08:35:07，构建脚本 tool/build_apk.sh）
+
+APK: apps/flutter/dist/night-cruising-flutter-0.3.0-20261129v10.apk
+bytes: 110925681（约 110.9MB，含 mobile_scanner bundled ML Kit 条码扫描）
+sha256: 02a534691925c34674ce8ff64dfc934b095a806d09e622fae321076651134713
+versionName: 0.3.0-20261129v10 / versionCode: 26112910 / applicationId: com.nightcruising.flutter
+minSdk/targetSdk/compileSdk: 24 / 36 / 36
+ABI: arm64-v8a, armeabi-v7a, x86_64
+权限: CAMERA（feature required=false）、POST_NOTIFICATIONS、MANAGE_EXTERNAL_STORAGE + 既有网络/组播
+签名: debug keystore（apksigner verify OK；logs/apk-verify-0.3.0-20261129v10.log）
+
+libjlc.so 与 staging 对账：
+arm64-v8a MATCH a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98
+armeabi-v7a MATCH 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2
+x86_64 MATCH 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74
+
+v10 变更：配置/日志页去 flex 外壳改整页流式滚动（NcFlowPage=SingleChildScrollView+Column）；日志/对话/列表类固定高度内滚（NcScrollBox 180-340）；窄屏 Wrap/Expanded 适配（360dp 无横向溢出）；radio/game 沉浸页未改动。
+v8→v10 功能不回归：扫码登录/输入焦点 ValueKey/Tailscale 提示/JLC/保险柜/审批全部保留（117 tests passed）。

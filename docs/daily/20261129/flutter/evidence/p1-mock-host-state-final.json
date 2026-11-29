@@ -1,0 +1,67 @@
+{
+  "status": "ready",
+  "protocol": 1,
+  "version": "0.3.0-20261129v2",
+  "deviceId": "p1-mock-host",
+  "accountTag": "8tKMWmjGhKEYWNUEkBugrA",
+  "account": {
+    "status": "ready",
+    "tag": "8tKMWm…"
+  },
+  "discovery": {
+    "port": 47833,
+    "addresses": []
+  },
+  "jlc": "napi",
+  "vault": "hosted",
+  "peers": [
+    {
+      "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+      "name": "夜间巡航手机·Android",
+      "address": "192.168.5.2",
+      "port": 47831,
+      "source": "lan",
+      "online": true,
+      "link": "idle",
+      "verified": false,
+      "trusted": true,
+      "revoked": false,
+      "rttMs": null,
+      "pairCode": null,
+      "version": "0.2.2-rc.5-20261129v2",
+      "transfer": null
+    }
+  ],
+  "signalEndpoint": "auto",
+  "observedEndpoints": {
+    "phone-LxeV7snlBqxva4CoQjLDBz": {
+      "address": "192.168.5.2",
+      "port": 61745,
+      "at": 1795899469231,
+      "via": "query"
+    }
+  },
+  "transfers": [],
+  "sessions": [
+    {
+      "id": "mock-session-1",
+      "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/docs/daily/20261129/flutter/e2e/runtime/workspace",
+      "live": false
+    },
+    {
+      "id": "mock-session-2",
+      "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps",
+      "live": true
+    },
+    {
+      "id": "mock-session-3",
+      "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps",
+      "live": false
+    },
+    {
+      "id": "mock-session-4",
+      "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps",
+      "live": false
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+containerBytes: 115186
+headerLen: 407
+header: {
+  "magic": "NCV2",
+  "version": 3,
+  "gen": 2,
+  "kind": "session",
+  "variant": "dialog",
+  "priority": "dialog",
+  "objectIdHash": "3644b31f577a19e2977f527bbff5653537ee38e2c9001fa12609b5979df20018",
+  "depositId": "ZLiEntvuJpaHvzTE9OAtPQ",
+  "archiveSha": "3f70176514b5ec1a7eac3855ad3a1fe24b9bb383ddf0b430d065ed192a8c40cc",
+  "wrap": "UxtfpWJ1sjQ6EATerVGcrHi1VOmH840MpeLb8LjetODfFPTd0IhhH0Ew6_SJweBfjL2D3GFg3I4OgDMA",
+  "createdAt": 1795898964112
+}
+headerRegionHex(0..64): 000001977b226d61676963223a224e435632222c2276657273696f6e223a332c2267656e223a322c226b696e64223a2273657373696f6e222c2276617269616e
+dataMagic: NCV2D
+dataVersion: 3
+plaintextMarkersFound: []

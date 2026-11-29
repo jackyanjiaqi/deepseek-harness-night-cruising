@@ -1,0 +1,38 @@
+{
+  "_comment": "所有样本的固定输入（三端单测都用这份）",
+  "fixture": {
+    "protocol": 1,
+    "product": "dsh-account-mesh",
+    "testUserId": "p2p-vectors-user-1",
+    "hostDeviceId": "host-vectors-01",
+    "phoneDeviceId": "phone-vectors-01",
+    "hostName": "Vectors dsh host",
+    "phoneName": "Vectors phone",
+    "hostVersion": "0.1.0-vectors-host",
+    "phoneVersion": "phone-vectors-1",
+    "hostPort": 47831,
+    "phonePort": 47831,
+    "nonce": "ABEiM0RVZneImaq7zN3u_wARIjNEVWZ3",
+    "signalId": "SigVec000001",
+    "announceTag": true,
+    "offerSdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=msid-semantic:WMS *\r\na=ice-options:trickle\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=ice-ufrag:vecU\r\na=ice-pwd:vecPwdVecPwdVecPwdVecPwd\r\na=fingerprint:sha-256 AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB\r\na=setup:actpass\r\na=mid:0\r\na=sctp-port:5000\r\na=max-message-size:262144\r\na=sendrecv\r\n[padding xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]"
+  },
+  "accountTag": "1ZsJq0_BuRY-LvJFPO6tlF",
+  "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+  "helloContext": "dsh-account-mesh/v1/hello",
+  "ed25519": {
+    "hostFingerprint": "NJa4Q_zJn2LqAr8DcATCCl",
+    "phoneFingerprint": "lP0CuRWioCZCl7PR0A0OVM",
+    "pairCode": "709025"
+  },
+  "x25519": {
+    "phoneXpk": "MCowBQYDK2VuAyEAUu91-2pTjlwSy9DCLjzfcUHZhBYuTFw5cbDU24MAaj8",
+    "hostXpk": "MCowBQYDK2VuAyEAqnYn-DCX7-LFvZdzkmth718rO0Xb80hUr3__FZrtHTM"
+  },
+  "fragmenting": {
+    "chunkBytes": 700,
+    "maxFragments": 96,
+    "offerPayloadBytes": 1600,
+    "offerFrameCount": 3
+  }
+}

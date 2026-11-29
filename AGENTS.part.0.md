@@ -13,3 +13,19 @@
 - [开发](https://deepseek-harness.github.io/deepseek-harness/develop/basic/)
 
 - [参考](https://deepseek-harness.github.io/deepseek-harness/reference/cookbook/adding-a-package)
+
+# 插件命名规则
+
+插件命名规则有如下三种约定
+
+## dsh- 前缀
+
+插件必须能独立在 dsh 原版上跑通
+
+## dsh-nc- 前缀
+
+无法独立在 dsh 原版上跑通，只能在 deepseek-harness-night-cruising 异化版本跑通
+
+## dsh-account-mesh- 前缀
+
+依赖 dsh-account-mesh 插件的安装，否则无法跑通

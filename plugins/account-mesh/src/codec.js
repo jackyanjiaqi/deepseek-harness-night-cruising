@@ -2,10 +2,14 @@
  * Transfer codec controller: edition gate, persisted intent, optional JLC native
  * module and the site-supplied download / featured links.
  *
- * The plugin never hot-loads the native module. Enabling JLC only persists the
- * intent (`settings.json`) and reports `pendingRestart`; the next Host start
- * loads the module when the edition is Night Cruising and the intent is `auto`.
- * Standard DSH never loads the native module and refuses the switch.
+ * Codec intent vs peer transfer: the persisted intent only selects the
+ * dsh-local / display path (JSONL vs JLC). The phone side ALWAYS transfers JLC
+ * in Night Cruising, so the native module is loaded for peers even when the
+ * intent is `off` (`getPeerNative()`); `active` keeps reflecting the local
+ * intent and stays false when off. Standard DSH never loads the native module
+ * and refuses the switch. The plugin never hot-loads the module: enabling JLC
+ * persists the intent and reports `pendingRestart`, and the next Host start
+ * loads the native module.
  *
  * Nothing here throws into the caller: a missing module, a corrupt settings
  * file or an unreachable site configuration all degrade to JSONL plus a reason
@@ -53,6 +57,14 @@ export class CodecController {
     this.pendingRestart = false
     this.native = null
     this.nativeVersion = null
+    /**
+     * Night Cruising loads a second handle for peer (phone) transfers so the
+     * phone is fixed to JLC regardless of the dsh-local codec intent. `native`
+     * remains the local/display path; `peerNative` is what `getPeerNative()`
+     * returns and is null on standard DSH.
+     */
+    this.peerNative = null
+    this.peerNativeVersion = null
     /** `missing` when every candidate path was absent, `failed` for a real load error. */
     this.loadFailure = null
 
@@ -91,6 +103,11 @@ export class CodecController {
       pendingRestart: this.pendingRestart === true,
       reason: this.reason(),
       nativeVersion: this.nativeVersion ?? null,
+      // Peer (phone) transfer is fixed to JLC on Night Cruising and is not
+      // affected by the dsh-local codec intent above.
+      peerMode: night ? 'jlc' : null,
+      peerAvailable: this.peerNative !== null,
+      peerNativeVersion: this.peerNativeVersion ?? null,
       links: {
         download: night ? null : this.links.download,
         featured: night ? this.links.featured : null,
@@ -121,10 +138,15 @@ export class CodecController {
     this.active = false
     if (this.edition === EDITION_NIGHT_CRUISING) {
       if (this.desired === 'on') this.loadNative()
-      // With the intent off we never load the module, but the panel still needs
-      // to distinguish "disabled" from "component missing"; resolving the
-      // candidate specifiers is a presence probe, not a load.
-      else this.available = this.probeNativeAvailability()
+      // The phone side is fixed to JLC even when the local intent is off, so
+      // the peer handle is loaded regardless of `desired`. `active` stays false
+      // for the local/display path; `peerAvailable` reports the peer handle.
+      if (this.peerNative === null) this.loadPeerNative()
+      if (this.desired === 'off') {
+        // Keep the panel able to distinguish "disabled" from "component
+        // missing" without turning the local path on.
+        this.available = this.peerNative !== null || this.probeNativeAvailability()
+      }
     }
     // Use the build-time OSS snapshot immediately, then refresh in the
     // background. The snapshot keeps the download/featured link available on a
@@ -154,9 +176,62 @@ export class CodecController {
     this.active = false
   }
 
-  /** The loaded native module, or null. */
+  /** The loaded native module for the dsh-local/display path, or null. */
   getNative() {
     return this.native ?? null
+  }
+
+  /**
+   * The native module for peer (phone) transfers: always JLC on Night Cruising,
+   * loaded even when the local intent is `off`. Standard DSH returns null.
+   * @returns {object | null}
+   */
+  getPeerNative() {
+    if (this.peerNative !== null) return this.peerNative
+    if (this.edition !== EDITION_NIGHT_CRUISING) return null
+    this.loadPeerNative()
+    return this.peerNative
+  }
+
+  /**
+   * Load the peer-transfer handle. This is deliberately separate from
+   * {@link loadNative}: it never flips `active`/`desired`, so the local/display
+   * mode still follows the persisted codec intent.
+   */
+  loadPeerNative() {
+    if (this.edition !== EDITION_NIGHT_CRUISING) return false
+    if (this.peerNative !== null) return true
+    if (this.native !== null) {
+      this.peerNative = this.native
+      this.peerNativeVersion = this.nativeVersion
+      return true
+    }
+    const require = createRequire(import.meta.url)
+    const errors = []
+    for (const candidate of this.nativeCandidates()) {
+      try {
+        const module = require(candidate)
+        if (!module || (typeof module !== 'object' && typeof module !== 'function')) {
+          throw Object.assign(new Error(`native module ${candidate} exports nothing usable`), { code: 'ERR_JLC_EXPORT' })
+        }
+        if (typeof module.encode !== 'function' || typeof module.decode !== 'function') {
+          throw Object.assign(new Error(`native module ${candidate} lacks encode/decode`), { code: 'ERR_JLC_EXPORT' })
+        }
+        this.peerNative = module
+        this.peerNativeVersion = readNativeVersion(module)
+        this.available = true
+        this.loadFailure = null
+        this.info(`JLC peer native module loaded from ${candidate} (phone transfer is always JLC)`)
+        return true
+      } catch (error) {
+        errors.push(error)
+      }
+    }
+    this.peerNative = null
+    this.peerNativeVersion = null
+    this.loadFailure = errors.length > 0 && errors.every(isMissingModule) ? 'missing' : 'failed'
+    this.warn(`JLC peer native module unavailable: ${errors.map(error => error.message).join('; ') || 'no candidates'}`)
+    return false
   }
 
   /**
@@ -344,6 +419,8 @@ export class CodecController {
         this.available = true
         this.active = true
         this.nativeVersion = readNativeVersion(module)
+        this.peerNative = module
+        this.peerNativeVersion = this.nativeVersion
         this.loadFailure = null
         this.info(`JLC native module loaded from ${candidate}`)
         return true

@@ -1,0 +1,28 @@
+{
+  "_comment": "手机 → dsh；sig 原文见 signedBytes；helloWithLinkKey 是带 X25519 可选字段的版本",
+  "message": {
+    "op": "hello",
+    "params": {
+      "nonce": "ABEiM0RVZneImaq7zN3u_wARIjNEVWZ3",
+      "dev": "phone-vectors-01",
+      "name": "Vectors phone",
+      "v": "phone-vectors-1",
+      "pk": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQWlHcHVkdmNMZzJBMnVZenl2MkkzWmhIWTJUbjZZN1ZtZTd1eVZxckg5dkE9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+      "sig": "xrQOcYCTRB8UroA2LC1iw5U2ZpG1cvNFIaoE09Cf-_5VwvC-qcNPOQy9i7NP9P06uqtFNKHM4UfUrh9RmHhlDQ"
+    }
+  },
+  "signedBytes": "dsh-account-mesh/v1/hello|ABEiM0RVZneImaq7zN3u_wARIjNEVWZ3|phone-vectors-01",
+  "helloWithLinkKey": {
+    "op": "hello",
+    "params": {
+      "nonce": "ABEiM0RVZneImaq7zN3u_wARIjNEVWZ3",
+      "dev": "phone-vectors-01",
+      "name": "Vectors phone",
+      "v": "phone-vectors-1",
+      "pk": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQWlHcHVkdmNMZzJBMnVZenl2MkkzWmhIWTJUbjZZN1ZtZTd1eVZxckg5dkE9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+      "sig": "xrQOcYCTRB8UroA2LC1iw5U2ZpG1cvNFIaoE09Cf-_5VwvC-qcNPOQy9i7NP9P06uqtFNKHM4UfUrh9RmHhlDQ",
+      "xpk": "MCowBQYDK2VuAyEAUu91-2pTjlwSy9DCLjzfcUHZhBYuTFw5cbDU24MAaj8",
+      "xsig": "ZLxAzT1ps-3dfzi3tOZQhZKbAvO8I2irhY465_M8sovHREODHciP3D8Q92slkcZM9IyxwneHbuTC8UG3N75RBw"
+    }
+  }
+}

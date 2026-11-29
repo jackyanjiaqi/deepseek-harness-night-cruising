@@ -1,0 +1,134 @@
+{
+  "status": "ready",
+  "protocol": 1,
+  "version": "p2p-p0-host",
+  "account": {
+    "status": "ready",
+    "tag": "V-l3LF…"
+  },
+  "device": {
+    "id": "host-p0-mac",
+    "name": "P0 dsh host (macOS)",
+    "fingerprint": "dqeJ9v8asZ1U5xjvK5_l-_",
+    "directory": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p2p/dsh-home-host/account-mesh"
+  },
+  "discovery": {
+    "port": 47833,
+    "addresses": [
+      {
+        "address": "192.168.5.2",
+        "tailnet": false
+      },
+      {
+        "address": "100.103.126.56",
+        "tailnet": true
+      }
+    ],
+    "tailscale": {
+      "available": true,
+      "peers": 4
+    },
+    "otherAccounts": 0
+  },
+  "channels": {
+    "lan": {
+      "announces": 55,
+      "replies": 2,
+      "lastAnnounceAt": 1795897243825,
+      "lastReplyAt": 1795897203548,
+      "peers": 1,
+      "multicastGroup": "239.255.42.99",
+      "broadcast": "255.255.255.255",
+      "localAddresses": [
+        "192.168.5.2"
+      ]
+    },
+    "tailnet": {
+      "probes": 40,
+      "replies": 0,
+      "lastProbeAt": 1795897243794,
+      "lastReplyAt": 0,
+      "peers": 0,
+      "available": true,
+      "peersKnown": 4,
+      "addresses": [
+        "100.115.19.15",
+        "100.64.72.19",
+        "100.107.112.25",
+        "100.71.160.71"
+      ]
+    },
+    "probes": []
+  },
+  "peers": [
+    {
+      "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+      "shortId": "phone-Lx…DBz",
+      "name": "夜间巡航手机·Android",
+      "source": "lan",
+      "address": "127.0.0.1",
+      "online": true,
+      "trusted": true,
+      "revoked": false,
+      "pendingTrust": false,
+      "verified": false,
+      "link": "closed",
+      "rttMs": null,
+      "fingerprint": "LxeV7snlBqxva4CoQjLDBz",
+      "pairCode": "167546",
+      "version": null,
+      "transfer": null,
+      "trustedAt": 1795897204185,
+      "lastSeenAt": 1795897204185,
+      "announced": {
+        "address": "127.0.0.1",
+        "port": 37281
+      },
+      "observed": {
+        "address": "127.0.0.1",
+        "port": 58692,
+        "at": 1795897203537,
+        "via": "query"
+      }
+    },
+    {
+      "deviceId": "phone-probe-RtcvQ4",
+      "shortId": "phone-pr…vQ4",
+      "name": "UDP probe phone",
+      "source": "trusted",
+      "address": null,
+      "online": false,
+      "trusted": true,
+      "revoked": false,
+      "pendingTrust": false,
+      "verified": false,
+      "link": "offline",
+      "rttMs": null,
+      "fingerprint": "RtcvQ4kuzPO0zj1n0Nj5HH",
+      "pairCode": "819349",
+      "version": null,
+      "transfer": null,
+      "trustedAt": 1795896855612,
+      "lastSeenAt": 1795896855612,
+      "announced": null,
+      "observed": null
+    }
+  ],
+  "pendingTrust": [],
+  "transferTotals": {
+    "calls": 0,
+    "sentBytes": 0,
+    "receivedBytes": 0,
+    "peers": 0
+  },
+  "lastError": null,
+  "signalEndpoint": "auto",
+  "observedEndpoints": {
+    "phone-LxeV7snlBqxva4CoQjLDBz": {
+      "address": "127.0.0.1",
+      "port": 58692,
+      "at": 1795897203537,
+      "via": "query"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "_comment": "dsh 侧 announce（手机解析用）",
+  "device": "host",
+  "message": {
+    "v": 1,
+    "t": "announce",
+    "product": "dsh-account-mesh",
+    "tag": "1ZsJq0_BuRY-LvJFPO6tlF",
+    "dev": "host-vectors-01",
+    "name": "Vectors dsh host",
+    "port": 47831,
+    "addrs": [
+      "192.168.5.2"
+    ],
+    "pk": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQW5ZSUlKRnFEKzFxZXhTdGtJVnJnT01oVEtUa1BXZGxydk82cFlXQXJGWTQ9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+    "ver": "0.1.0-vectors-host"
+  }
+}

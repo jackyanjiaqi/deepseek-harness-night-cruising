@@ -1,0 +1,35 @@
+{
+  "containerBytes": 115186,
+  "headerLen": 407,
+  "headerRegionBytes": 2048,
+  "dataRegionOffset": 2048,
+  "dataMagic": "NCV2D",
+  "dataVersion": 3,
+  "archiveBoxLen": 113124,
+  "archiveBoxOverhead": 28,
+  "archiveCipherBytes": 113096,
+  "archiveBytesFromReport": 113096,
+  "projectionBoxLen": 0,
+  "sha256Container": "76c5b6e4d2956ded301d1ae0a77a40724015f8337c5bdf733a9a4e312ac340b2",
+  "headerFields": {
+    "magic": "NCV2",
+    "version": 3,
+    "gen": 2,
+    "kind": "session",
+    "variant": "dialog",
+    "priority": "dialog",
+    "depositId": "ZLiEntvuJpaHvzTE9OAtPQ",
+    "archiveSha": "3f70176514b5ec1a7eac3855ad3a1fe24b9bb383ddf0b430d065ed192a8c40cc"
+  },
+  "plaintextMarkers": {
+    "assistant": 0,
+    "user/message": 0,
+    "p1-session-big": 0,
+    "\"seq\"": 0
+  },
+  "notes": [
+    "文件管理器可见大小/日期；内容为 AES-256-GCM 密文（archiveBox=nonce12|tag16|cipher）。",
+    "projectionBoxLen=0：v1 简化不存投影 sidecar，冷开柜时 Rust jlc_decode 重建（dsh 读端容错）。",
+    "头区 2048B 为 JSON 明文（magic/version/gen/kind/depositId/archiveSha/wrap），不含会话标题/内容。"
+  ]
+}

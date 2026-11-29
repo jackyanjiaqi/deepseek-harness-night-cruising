@@ -1,0 +1,9 @@
+v6 最终包 · release APK 设备冒烟（emulator-5554，Android 16 / API36；release universal，非 debuggable → adb 坐标 + dumpsys + 截图）
+- 安装：卸载旧包 → 安装 night-cruising-tauri-0.3.0-20261129v6.apk；dumpsys 实测 versionName=0.3.0-20261129v6 / versionCode=26112906
+- 冷启动正常，首页 header 显示「NIGHT CRUISING · 0.3.0-20261129V6」（v6-smoke-01-home.png）
+- ☰ 抽屉 7 项可打开（v6-smoke-02-drawer.png）
+- 通知审批页：配对表单可见（v6-smoke-03-approvals.png）
+- 「手机通道地址」输入框：点击后 mInputShown=true；等 5s mInputShown=true；`adb shell input text zz9` 成功、值保留、键盘未缩（v6-smoke-04-url-focus-5s.png / 05-url-typed.png）
+- 「6 位配对码」输入框：点击后 mInputShown=true；等 5s mInputShown=true；`input text 123456` 成功、数字键盘保持、URL 的 zz9 同时保留（v6-smoke-06-code-typed.png）
+- 页面回归：网络页（header v6 + P2P UDP 0.0.0.0:47831 / deviceId，v6-smoke-07-network.png）、保险柜页（header v6 + Documents/NightCruising/vault 可写 + .nomedia，v6-smoke-08-vault.png）、电台页（header v6，v6-smoke-09-radio.png）、设置页（应用版本 0.3.0-20261129v6，v6-smoke-11-settings.png）
+- 结论：PASS（输入法热修随 v6 包生效；v1/v2 页面与版本号正常）

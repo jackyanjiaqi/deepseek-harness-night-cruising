@@ -1,0 +1,21 @@
+# P1 APK 元数据与 libjlc.so 对账（v3 最终，2026-11-29 04:58:20）
+
+APK: apps/flutter/dist/night-cruising-flutter-0.3.0-20261129v3.apk
+bytes: 93678798
+sha256: 422e5d698210e3b3f7097ca49e74cd4c81390ab8ede3ad505cb04f72303f79f6
+versionName: 0.3.0-20261129v3 / versionCode: 26112903 / applicationId: com.nightcruising.flutter
+ABI: arm64-v8a, armeabi-v7a, x86_64（Flutter 3.50 无 32 位 x86 目标；x86 的 libjlc.so 已构建但未打包）
+
+ABI | APK 内 sha256 | staging sha256 | 结果
+arm64-v8a | a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98 | a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98 | MATCH
+armeabi-v7a | 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2 | 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2 | MATCH
+x86_64 | 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74 | 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74 | MATCH
+
+黄金向量 assets（随 APK 打包，供启动自检）：
+     5308  01-01-1981 01:01   assets/flutter_assets/assets/jlc/sample.jlc
+   138386  01-01-1981 01:01   assets/flutter_assets/assets/jlc/sample.jsonl
+
+签名：debug keystore（侧载验证；apksigner verify OK，日志 docs/daily/20261129/flutter/logs/apk-verify-0.3.0-20261129v3.log）
+构建：flutter build apk --release --dart-define=NC_STATIC_PEERS=10.0.2.2:47833,192.168.5.2:47833,192.168.5.2:47832（v3b，日志 docs/daily/20261129/flutter/logs/p1-build-v3b.log）
+
+安装：adb install -r → Success；emulator-5554（API 36, arm64-v8a, 1080x2400）；appops MANAGE_EXTERNAL_STORAGE=allow

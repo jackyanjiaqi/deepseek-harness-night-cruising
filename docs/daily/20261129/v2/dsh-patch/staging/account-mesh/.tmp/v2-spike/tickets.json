@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "tickets": [
+    {
+      "v": 1,
+      "kind": "dsh-mesh/device-ticket",
+      "id": "VQ1mT_5WDzEarI7m",
+      "host": {
+        "deviceId": "host-mac-0001",
+        "fingerprint": "l3vJimkWGsTu6zJpQ5Ox5e"
+      },
+      "subject": {
+        "deviceId": "phone-abc",
+        "publicKey": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTE5QTNPbkQ0NFJEMzR3eDNac3B5UHpEWGlDZDBVRU9WTloybHhyOENwT1U9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "name": "night-cruising phone",
+        "platform": "android"
+      },
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "iat": 1795897988454,
+      "exp": 1798489988454,
+      "sig": "3VKt135IV6Gfqj8FpSxvkw879Xz0HDTPRIXC4sUwQ-sv0CPyhZADSwx9gxp5iFR2d5bCVJvt8qjHBlIh9ghxCA"
+    },
+    {
+      "v": 1,
+      "kind": "dsh-mesh/device-ticket",
+      "id": "cux3BPRvp9c71TVF",
+      "host": {
+        "deviceId": "host-mac-0001",
+        "fingerprint": "l3vJimkWGsTu6zJpQ5Ox5e"
+      },
+      "subject": {
+        "deviceId": "phone-exp",
+        "publicKey": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTE5QTNPbkQ0NFJEMzR3eDNac3B5UHpEWGlDZDBVRU9WTloybHhyOENwT1U9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "name": "phone-exp",
+        "platform": "unknown"
+      },
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "iat": 1795897988455,
+      "exp": 1795897989455,
+      "sig": "vX2PgqPaV_7ZZktvrkyql5pjeAc1xTaCJGMx3UgEh1Qul-phm-4NZXjbIHR4Ksp-Se5AhMMRRsFjp5PojE_ODQ"
+    }
+  ]
+}

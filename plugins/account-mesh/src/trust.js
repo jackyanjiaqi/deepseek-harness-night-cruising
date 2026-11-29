@@ -23,9 +23,19 @@ export class TrustStore {
   load() {
     try {
       const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'))
+      // Version 3 adds `via`/`ticketId`/`expiresAt`/`deviceType`. A version 2
+      // store loads unchanged: older entries default to `via: 'account'` and no
+      // expiry, which is exactly the trust they had before the upgrade.
       for (const entry of saved?.peers ?? []) {
         if (entry && typeof entry.deviceId === 'string' && typeof entry.publicKey === 'string') {
-          this.entries.set(entry.deviceId, { ...entry, revoked: entry.revoked === true })
+          this.entries.set(entry.deviceId, {
+            ...entry,
+            via: typeof entry.via === 'string' ? entry.via : 'account',
+            ticketId: typeof entry.ticketId === 'string' ? entry.ticketId : null,
+            expiresAt: Number.isFinite(entry.expiresAt) ? entry.expiresAt : null,
+            deviceType: typeof entry.deviceType === 'string' ? entry.deviceType : null,
+            revoked: entry.revoked === true,
+          })
         }
       }
     } catch {
@@ -55,10 +65,17 @@ export class TrustStore {
     return this.entries.has(deviceId)
   }
 
-  /** Whether a peer is currently trusted; a revoked entry never counts. */
-  isTrusted(deviceId) {
+  /**
+   * Whether a peer is currently trusted. A revoked entry never counts, and a
+   * ticket-backed entry stops counting once its delegation ticket expires.
+   * The entry is kept either way: only an explicit pair (or a fresh
+   * enrollment) may extend trust, and nothing re-trusts a revoked device.
+   */
+  isTrusted(deviceId, at = Date.now()) {
     const entry = this.entries.get(deviceId)
-    return entry !== undefined && entry.revoked !== true
+    if (entry === undefined || entry.revoked === true) return false
+    if (entry.via === 'ticket' && Number.isFinite(entry.expiresAt) && at > entry.expiresAt) return false
+    return true
   }
 
   /**
@@ -69,12 +86,20 @@ export class TrustStore {
   upsert(entry) {
     const previous = this.entries.get(entry.deviceId)
     const rebound = previous !== undefined && previous.publicKey !== entry.publicKey
+    // Trust source: manual pair, the same-account rule, or a device ticket.
+    // Only a ticket carries an expiry; any other source clears a stale one.
+    const via = entry.via === 'ticket' ? 'ticket' : entry.via === 'manual' ? 'manual' : entry.via === 'account' ? 'account' : (previous?.via ?? 'account')
+    const ticketBacked = via === 'ticket' && typeof entry.ticketId === 'string' && Number.isFinite(entry.expiresAt)
     const next = {
       deviceId: entry.deviceId,
       name: entry.name,
       publicKey: entry.publicKey,
       fingerprint: entry.fingerprint,
       accountTag: entry.accountTag,
+      via,
+      ticketId: ticketBacked ? entry.ticketId : null,
+      expiresAt: ticketBacked ? entry.expiresAt : null,
+      deviceType: entry.deviceType ?? previous?.deviceType ?? null,
       trustedAt: rebound || previous === undefined ? Date.now() : previous.trustedAt,
       lastSeen: Date.now(),
       address: entry.address ?? previous?.address ?? null,
@@ -129,7 +154,7 @@ export class TrustStore {
     // Revoked entries are persisted too: dropping them would let the account
     // rule re-trust the device on the next announce after a restart.
     const peers = [...this.list(), ...this.revokedList()]
-    fs.writeFileSync(tmp, JSON.stringify({ version: 2, peers }, null, 2), { mode: 0o600 })
+    fs.writeFileSync(tmp, JSON.stringify({ version: 3, peers }, null, 2), { mode: 0o600 })
     fs.renameSync(tmp, this.file)
   }
 }

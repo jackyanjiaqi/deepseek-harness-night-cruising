@@ -1,0 +1,14 @@
+{
+  "capturedAt": "2026-11-29T04:27:36.091334+08:00",
+  "phase": "re-paired-recovered",
+  "peer": {
+    "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+    "link": "connecting",
+    "verified": false,
+    "trusted": true,
+    "revoked": false,
+    "rttMs": null,
+    "pairCode": "167546",
+    "version": null
+  }
+}

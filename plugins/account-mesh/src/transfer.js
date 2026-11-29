@@ -122,7 +122,10 @@ export class TransferManager {
   }
 
   native() {
-    const native = this.codec?.getNative?.()
+    // Peer (phone) transfers are fixed to JLC on Night Cruising: the codec
+    // intent only governs the dsh-local/display path, so fall back to the peer
+    // native handle when the local one is not loaded (`codec: "off"`).
+    const native = this.codec?.getNative?.() ?? this.codec?.getPeerNative?.()
     if (!native || typeof native.encode !== 'function' || typeof native.decode !== 'function') {
       const error = new Error('JLC native codec is not loaded')
       error.code = 'jlc-unavailable'

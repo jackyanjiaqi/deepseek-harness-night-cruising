@@ -1,0 +1,511 @@
+{
+  "appVersion": "0.3.0-20261129v8",
+  "generatedAt": "2026-11-28T23:33:40Z",
+  "native": {
+    "account": {
+      "accountTag": null,
+      "baseUrl": "http://192.168.5.2:64700/",
+      "lastError": null,
+      "meshSummary": null,
+      "paired": true,
+      "profile": null
+    },
+    "approval": {
+      "cursor": 0,
+      "deviceId": "ed25519:M4du2Bu-VRiG0kPPVYDst1",
+      "lastError": {
+        "code": "protocol",
+        "message": "未配对"
+      },
+      "lastPollAt": 1795908816517,
+      "paired": false
+    },
+    "arch": "aarch64",
+    "device": {
+      "androidRelease": null,
+      "androidSdk": null,
+      "arch": "aarch64",
+      "manufacturer": null,
+      "model": null,
+      "os": "android"
+    },
+    "exportedAtUnixMs": 1795908820792,
+    "identity": {
+      "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+      "fingerprint": "1hLHxchF1njn3U1HcAOG66"
+    },
+    "notificationPermission": "granted",
+    "p2p": {
+      "accountTag": null,
+      "accountTagSource": null,
+      "boundPort": 47831,
+      "config": {
+        "accountTag": null,
+        "autoTrustSameAccount": false,
+        "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+        "discoveryPort": 47831,
+        "name": "Android · 夜间巡航",
+        "staticPeers": [],
+        "version": "0.2.2-v2-p0"
+      },
+      "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+      "lastError": null,
+      "peers": [],
+      "rttMs": null,
+      "running": true,
+      "stats": {
+        "announcesRecv": 0,
+        "announcesSent": 3,
+        "connectedAt": null,
+        "dcRecvBytes": 0,
+        "dcSentBytes": 0,
+        "framesDropped": 0,
+        "framesRecv": 0,
+        "framesSent": 0,
+        "lastAnnounceAt": 1795908818514,
+        "lastMeasuredBps": 0,
+        "lastSignalAt": 0,
+        "measuredAt": 0,
+        "otherAccounts": 0,
+        "rate": {
+          "at": 0,
+          "bytesPerSecond": 0,
+          "dcRecvBytes": 0,
+          "dcSentBytes": 0
+        },
+        "signalsRecv": 0,
+        "signalsSent": 0,
+        "udpRecvBytes": 1005,
+        "udpSentBytes": 2010
+      },
+      "trust": []
+    },
+    "packageId": "com.nightcruising.tauri",
+    "platform": "android",
+    "startedAtUnixMs": 1795908813508,
+    "versionCode": 26112908,
+    "versionName": "0.3.0-20261129v8"
+  },
+  "payload": {
+    "account": {
+      "accountTag": null,
+      "baseUrl": "http://192.168.5.2:64700/",
+      "cookiePresent": true,
+      "lastError": null,
+      "lastRefreshAt": null,
+      "meshState": null,
+      "meshSummary": null,
+      "paired": true,
+      "pairedAt": 1795908119502,
+      "profile": null,
+      "securityLevel": "P0：Cookie 经 AES-256-GCM 加密落盘（密钥来自设备 seed，非硬件隔离）；P2 升级 Android Keystore 信封加密",
+      "sessionFile": "/data/user/0/com.nightcruising.tauri/account-session.enc"
+    },
+    "app": {
+      "appVersion": "0.3.0-20261129v8",
+      "currentPage": "approvals",
+      "identity": {
+        "accountTag": null,
+        "accountTagSource": null,
+        "createdAt": 1795905390995,
+        "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+        "fingerprint": "1hLHxchF1njn3U1HcAOG66",
+        "identityFile": "/data/user/0/com.nightcruising.tauri/identity.json",
+        "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTZHbk9qeC9aaWJ0aTZTR093RkpIbFFScWdXQkI2aVJYR0x5VzJrN1dBN0U9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA6GnOjx/Zibti6SGOwFJHlQRqgWBB6iRXGLyW2k7WA7E=\n-----END PUBLIC KEY-----\n",
+        "securityLevel": "P0: seed 明文 0600（Android Keystore 信封加密为 P2）"
+      },
+      "language": "en-US",
+      "notificationPermission": "granted",
+      "platform": "tauri-android-webview",
+      "screen": {
+        "devicePixelRatio": 2.625,
+        "height": 915,
+        "viewportHeight": 915,
+        "viewportWidth": 412,
+        "width": 412
+      },
+      "timezone": "Asia/Shanghai",
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; sdk_gphone64_arm64 Build/BE2A.250530.026.F3; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/133.0.6943.137 Mobile Safari/537.36"
+    },
+    "approvals": {
+      "events": [
+        {
+          "at": "2026-11-28T23:33:38.164Z",
+          "codeLength": 6,
+          "name": "pair-start",
+          "source": "click",
+          "url": "http://192.168.5.2:47920"
+        },
+        {
+          "at": "2026-11-28T23:33:38.182Z",
+          "elapsedMs": 18,
+          "error": "配对失败：认证失败（401 bad-code）：bad-code",
+          "name": "pair-failure",
+          "ok": false,
+          "source": "click",
+          "step": "pair"
+        }
+      ],
+      "notification": {
+        "notified": [],
+        "pendingCount": 0,
+        "permission": "granted"
+      },
+      "view": {
+        "acks": [],
+        "baseUrl": "http://192.168.5.2:47920/",
+        "cursor": 0,
+        "deviceId": "ed25519:M4du2Bu-VRiG0kPPVYDst1",
+        "lastError": {
+          "code": "protocol",
+          "message": "未配对"
+        },
+        "lastPollAt": 1795908816517,
+        "notificationPermission": "granted",
+        "paired": false,
+        "pairedAt": 0,
+        "pending": [],
+        "protocol": 1,
+        "server": null
+      }
+    },
+    "errors": [
+      {
+        "at": "2026-11-29T07:33:40+08:00",
+        "error": {
+          "code": "protocol",
+          "message": "未配对"
+        },
+        "source": "approvals"
+      }
+    ],
+    "generatedAt": "2026-11-29T07:33:40+08:00",
+    "generatedAtUtc": "2026-11-28T23:33:40.777Z",
+    "logs": [
+      {
+        "at": "2026-11-29T07:33:33+08:00",
+        "atUtc": "2026-11-28T23:33:33.687Z",
+        "level": "info",
+        "message": "诊断日志模块已加载，全局错误/console 捕获已启用",
+        "source": "diag"
+      },
+      {
+        "at": "2026-11-29T07:33:34+08:00",
+        "atUtc": "2026-11-28T23:33:34.979Z",
+        "level": "info",
+        "message": "[P3 自检] selftest OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:34+08:00",
+        "atUtc": "2026-11-28T23:33:34.982Z",
+        "level": "info",
+        "message": "[P3 自检] account_pair OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:34+08:00",
+        "atUtc": "2026-11-28T23:33:34.988Z",
+        "level": "info",
+        "message": "[P3 自检] bridge_state OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:34+08:00",
+        "atUtc": "2026-11-28T23:33:34.995Z",
+        "level": "info",
+        "message": "[P3 自检] channel_health OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:35+08:00",
+        "atUtc": "2026-11-28T23:33:35.026Z",
+        "level": "info",
+        "message": "[P3 自检] pair OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:35+08:00",
+        "atUtc": "2026-11-28T23:33:35.030Z",
+        "level": "info",
+        "message": "[P3 自检] notification_permission OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:35+08:00",
+        "atUtc": "2026-11-28T23:33:35.034Z",
+        "level": "info",
+        "message": "[P3 自检] inject_pending OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:35+08:00",
+        "atUtc": "2026-11-28T23:33:35.056Z",
+        "level": "info",
+        "message": "[P3 自检] pending_visible OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:35+08:00",
+        "atUtc": "2026-11-28T23:33:35.063Z",
+        "level": "info",
+        "message": "[P3 自检] notification_posted OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:35+08:00",
+        "atUtc": "2026-11-28T23:33:35.074Z",
+        "level": "info",
+        "message": "[P3 自检] decision_allowed_once OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:35+08:00",
+        "atUtc": "2026-11-28T23:33:35.605Z",
+        "level": "info",
+        "message": "[P3 自检] ack_applied OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:35+08:00",
+        "atUtc": "2026-11-28T23:33:35.613Z",
+        "level": "info",
+        "message": "[P3 自检] acceptance_result OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:36+08:00",
+        "atUtc": "2026-11-28T23:33:36.174Z",
+        "level": "info",
+        "message": "[P3 自检] reject_path OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:38+08:00",
+        "atUtc": "2026-11-28T23:33:38.164Z",
+        "extra": {
+          "codeLength": 6,
+          "source": "click",
+          "url": "http://192.168.5.2:47920"
+        },
+        "level": "info",
+        "message": "event pair-start",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:38+08:00",
+        "atUtc": "2026-11-28T23:33:38.164Z",
+        "level": "info",
+        "message": "配对请求：url=http://192.168.5.2:47920 code=****** source=click",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:38+08:00",
+        "atUtc": "2026-11-28T23:33:38.182Z",
+        "extra": {
+          "elapsedMs": 18,
+          "error": "配对失败：认证失败（401 bad-code）：bad-code",
+          "ok": false,
+          "source": "click",
+          "step": "pair"
+        },
+        "level": "warn",
+        "message": "event pair-failure",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:38+08:00",
+        "atUtc": "2026-11-28T23:33:38.182Z",
+        "level": "info",
+        "message": "配对失败（pair）：配对失败：认证失败（401 bad-code）：bad-code",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:39+08:00",
+        "atUtc": "2026-11-28T23:33:39.693Z",
+        "level": "info",
+        "message": "[P3 自检] no_auto_settle FAIL",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:39+08:00",
+        "atUtc": "2026-11-28T23:33:39.706Z",
+        "level": "info",
+        "message": "[P3 自检] security_negatives OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:39+08:00",
+        "atUtc": "2026-11-28T23:33:39.709Z",
+        "level": "info",
+        "message": "[P3 自检] 报告已写入 /data/user/0/com.nightcruising.tauri/p3-e2e-report.json",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T07:33:39+08:00",
+        "atUtc": "2026-11-28T23:33:39.968Z",
+        "level": "warn",
+        "message": "diag-e2e redaction probe token=***&x=1",
+        "source": "console"
+      },
+      {
+        "at": "2026-11-29T07:33:39+08:00",
+        "atUtc": "2026-11-28T23:33:39.968Z",
+        "level": "error",
+        "message": "diag-e2e error probe",
+        "source": "console"
+      },
+      {
+        "at": "2026-11-29T07:33:40+08:00",
+        "atUtc": "2026-11-28T23:33:40.777Z",
+        "level": "info",
+        "message": "用户触发导出诊断日志（source=approvals）",
+        "source": "diag"
+      }
+    ],
+    "mesh": {
+      "settings": {
+        "accountTagOverride": "",
+        "autoTrustSameAccount": false,
+        "discoveryPort": 47831,
+        "displayName": "Android · 夜间巡航",
+        "dshBaseUrl": "http://192.168.5.2:64700/",
+        "staticPeers": [],
+        "vaultRoot": ""
+      },
+      "status": {
+        "accountTag": null,
+        "accountTagSource": null,
+        "boundPort": 47831,
+        "config": {
+          "accountTag": null,
+          "autoTrustSameAccount": false,
+          "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+          "discoveryPort": 47831,
+          "name": "Android · 夜间巡航",
+          "staticPeers": [],
+          "version": "0.2.2-v2-p0"
+        },
+        "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+        "deviceName": "Android · 夜间巡航",
+        "lastError": null,
+        "localAddrs": [
+          "10.0.2.15"
+        ],
+        "peers": [],
+        "revoked": [],
+        "rttMs": null,
+        "running": true,
+        "stateFile": "/data/user/0/com.nightcruising.tauri/p2p-state.json",
+        "stats": {
+          "announcesRecv": 0,
+          "announcesSent": 3,
+          "connectedAt": null,
+          "dcRecvBytes": 0,
+          "dcSentBytes": 0,
+          "framesDropped": 0,
+          "framesRecv": 0,
+          "framesSent": 0,
+          "lastAnnounceAt": 1795908818514,
+          "lastMeasuredBps": 0,
+          "lastSignalAt": 0,
+          "measuredAt": 0,
+          "otherAccounts": 0,
+          "rate": {
+            "at": 0,
+            "bytesPerSecond": 0,
+            "dcRecvBytes": 0,
+            "dcSentBytes": 0
+          },
+          "signalsRecv": 0,
+          "signalsSent": 0,
+          "udpRecvBytes": 1005,
+          "udpSentBytes": 2010
+        },
+        "trust": []
+      },
+      "ui": {
+        "links": [],
+        "peers": [],
+        "rttMs": null
+      }
+    },
+    "moduleLogs": [
+      {
+        "message": "7:33:39 AM [P3 自检] 报告已写入 /data/user/0/com.nightcruising.tauri/p3-e2e-report.json",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:39 AM [P3 自检] security_negatives OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:39 AM [P3 自检] no_auto_settle FAIL",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:38 AM 配对失败（pair）：配对失败：认证失败（401 bad-code）：bad-code",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:38 AM 配对请求：url=http://192.168.5.2:47920 code=****** source=click",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:36 AM [P3 自检] reject_path OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:35 AM [P3 自检] acceptance_result OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:35 AM [P3 自检] ack_applied OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:35 AM [P3 自检] decision_allowed_once OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:35 AM [P3 自检] notification_posted OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:35 AM [P3 自检] pending_visible OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:35 AM [P3 自检] inject_pending OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:35 AM [P3 自检] notification_permission OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:35 AM [P3 自检] pair OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:34 AM [P3 自检] channel_health OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:34 AM [P3 自检] bridge_state OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:34 AM [P3 自检] account_pair OK",
+        "source": "approvals"
+      },
+      {
+        "message": "7:33:34 AM [P3 自检] selftest OK",
+        "source": "approvals"
+      }
+    ],
+    "schema": "night-cruising-tauri/diagnostics/frontend/v1"
+  },
+  "schema": "night-cruising-tauri/diagnostics/v1"
+}

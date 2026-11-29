@@ -1,0 +1,18 @@
+{
+  "_comment": "手机启动发现用的 query（dsh 会单播回 announce）",
+  "device": "phone",
+  "message": {
+    "v": 1,
+    "t": "query",
+    "product": "dsh-account-mesh",
+    "tag": "1ZsJq0_BuRY-LvJFPO6tlF",
+    "dev": "phone-vectors-01",
+    "name": "Vectors phone",
+    "port": 47831,
+    "addrs": [
+      "192.168.5.2"
+    ],
+    "pk": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQWlHcHVkdmNMZzJBMnVZenl2MkkzWmhIWTJUbjZZN1ZtZTd1eVZxckg5dkE9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+    "ver": "phone-vectors-1"
+  }
+}

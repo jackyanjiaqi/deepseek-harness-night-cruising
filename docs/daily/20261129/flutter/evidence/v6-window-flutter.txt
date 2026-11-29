@@ -1,0 +1,14 @@
+--------- beginning of main
+11-29 06:11:57.764 19921 19939 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 06:11:57.844 19921 19921 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 27ms 
+11-29 06:11:57.846 19921 19921 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 06:11:57.870 19921 19921 I flutter : [mesh] staticPeers 由 --dart-define 注入：[10.0.2.2:47833, 192.168.5.2:47833, 192.168.5.2:47832]
+11-29 06:11:57.877 19921 19921 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.16, 10.0.2.15]
+11-29 06:11:57.877 19921 19921 I flutter : [mesh] 已启动：deviceId=phone-YUHhvPT_J-jjjBeWTHwsq4 port=47831 accountTag=(未知，announce 省略 tag)
+11-29 06:11:57.880 19921 19921 I flutter : [mesh] 发现 peer：192.168.5.2 (v2accept-lan-01) via lan 192.168.5.2:47832
+11-29 06:12:42.693 19921 19921 I flutter : [dsh-account] DshAccountPhase.error: 连接 dsh 失败：SocketException: HTTP connection timed out after 0:00:10.000000, host: 192.0.2.1, port: 64700
+11-29 06:13:49.658 19921 19921 I flutter : [dsh-account] launch token 交换成功：origin=http://192.168.5.2:19878 status=303
+11-29 06:13:49.664 19921 19921 I flutter : [mesh] accountTag 已同步（来自方案 E 账号）：c7go35LHN0djgphCZXhg_v
+11-29 06:14:23.233 19921 19921 I flutter : [dsh-account] launch token 交换成功：origin=http://192.168.5.2:64700 status=303
+11-29 06:14:23.239 19921 19921 I flutter : [dsh-account] DshAccountPhase.error: RPC account/getProfile 失败（HTTP 404）
+11-29 06:14:57.879 19921 19921 I flutter : [discovery] peer 过期：v2accept-lan-01

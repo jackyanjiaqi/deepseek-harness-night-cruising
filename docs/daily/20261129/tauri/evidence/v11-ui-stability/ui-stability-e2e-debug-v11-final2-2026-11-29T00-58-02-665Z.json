@@ -1,0 +1,956 @@
+{
+  "schema": "night-cruising-tauri/v11/ui-stability-e2e",
+  "tag": "debug-v11-final2",
+  "startedAt": "2026-11-29T00:58:02.666Z",
+  "appVersion": "0.3.0-20261129v11",
+  "checks": [
+    {
+      "name": "flow-approvals-mode",
+      "ok": true,
+      "pageMode": "flow"
+    },
+    {
+      "name": "flow-approvals-no-flex-ancestors",
+      "ok": true,
+      "flexAncestors": []
+    },
+    {
+      "name": "flow-approvals-shell-block",
+      "ok": true,
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-approvals-main-block-no-inner-scroll",
+      "ok": true,
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-approvals-page-scrollable",
+      "ok": true,
+      "scrollY": 0,
+      "documentScrollHeight": 915,
+      "innerHeight": 915,
+      "footerTop": 789,
+      "footerBottom": 806,
+      "footerVisible": true,
+      "needsScroll": false
+    },
+    {
+      "name": "flow-approvals-footer-reachable",
+      "ok": true,
+      "scrollY": 0,
+      "documentScrollHeight": 915,
+      "innerHeight": 915,
+      "footerTop": 789,
+      "footerBottom": 806,
+      "footerVisible": true
+    },
+    {
+      "name": "flow-vault-mode",
+      "ok": true,
+      "pageMode": "flow"
+    },
+    {
+      "name": "flow-vault-no-flex-ancestors",
+      "ok": true,
+      "flexAncestors": []
+    },
+    {
+      "name": "flow-vault-shell-block",
+      "ok": true,
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-vault-main-block-no-inner-scroll",
+      "ok": true,
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-vault-page-scrollable",
+      "ok": true,
+      "scrollY": 0,
+      "documentScrollHeight": 915,
+      "innerHeight": 915,
+      "footerTop": 699,
+      "footerBottom": 715,
+      "footerVisible": true,
+      "needsScroll": false
+    },
+    {
+      "name": "flow-vault-footer-reachable",
+      "ok": true,
+      "scrollY": 0,
+      "documentScrollHeight": 915,
+      "innerHeight": 915,
+      "footerTop": 699,
+      "footerBottom": 715,
+      "footerVisible": true
+    },
+    {
+      "name": "flow-mesh-mode",
+      "ok": true,
+      "pageMode": "flow"
+    },
+    {
+      "name": "flow-mesh-no-flex-ancestors",
+      "ok": true,
+      "flexAncestors": []
+    },
+    {
+      "name": "flow-mesh-shell-block",
+      "ok": true,
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-mesh-main-block-no-inner-scroll",
+      "ok": true,
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-mesh-page-scrollable",
+      "ok": true,
+      "scrollY": 2183.238037109375,
+      "documentScrollHeight": 3098,
+      "innerHeight": 915,
+      "footerTop": -2098,
+      "footerBottom": 891,
+      "footerVisible": true,
+      "needsScroll": true
+    },
+    {
+      "name": "flow-mesh-footer-reachable",
+      "ok": true,
+      "scrollY": 2183.238037109375,
+      "documentScrollHeight": 3098,
+      "innerHeight": 915,
+      "footerTop": -2098,
+      "footerBottom": 891,
+      "footerVisible": true
+    },
+    {
+      "name": "flow-settings-mode",
+      "ok": true,
+      "pageMode": "flow"
+    },
+    {
+      "name": "flow-settings-no-flex-ancestors",
+      "ok": true,
+      "flexAncestors": []
+    },
+    {
+      "name": "flow-settings-shell-block",
+      "ok": true,
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-settings-main-block-no-inner-scroll",
+      "ok": true,
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-settings-page-scrollable",
+      "ok": true,
+      "scrollY": 464,
+      "documentScrollHeight": 1379,
+      "innerHeight": 915,
+      "footerTop": -379,
+      "footerBottom": 891,
+      "footerVisible": true,
+      "needsScroll": true
+    },
+    {
+      "name": "flow-settings-footer-reachable",
+      "ok": true,
+      "scrollY": 464,
+      "documentScrollHeight": 1379,
+      "innerHeight": 915,
+      "footerTop": -379,
+      "footerBottom": 891,
+      "footerVisible": true
+    },
+    {
+      "name": "flow-workspaces-mode",
+      "ok": true,
+      "pageMode": "flow"
+    },
+    {
+      "name": "flow-workspaces-no-flex-ancestors",
+      "ok": true,
+      "flexAncestors": []
+    },
+    {
+      "name": "flow-workspaces-shell-block",
+      "ok": true,
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-workspaces-main-block-no-inner-scroll",
+      "ok": true,
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "flow-workspaces-page-scrollable",
+      "ok": true,
+      "scrollY": 56.380950927734375,
+      "documentScrollHeight": 971,
+      "innerHeight": 915,
+      "footerTop": 875,
+      "footerBottom": 891,
+      "footerVisible": true,
+      "needsScroll": true
+    },
+    {
+      "name": "flow-workspaces-footer-reachable",
+      "ok": true,
+      "scrollY": 56.380950927734375,
+      "documentScrollHeight": 971,
+      "innerHeight": 915,
+      "footerTop": 875,
+      "footerBottom": 891,
+      "footerVisible": true
+    },
+    {
+      "name": "flow-header-sticky",
+      "ok": true,
+      "position": "sticky"
+    },
+    {
+      "name": "approvals-howto-details-exists",
+      "ok": true
+    },
+    {
+      "name": "details-open-after-5s",
+      "ok": true,
+      "baseline": true,
+      "after": true
+    },
+    {
+      "name": "window-scroll-kept-after-5s",
+      "ok": true,
+      "baseline": 52.9523811340332,
+      "after": 52.9523811340332
+    },
+    {
+      "name": "input-focus-kept-after-5s",
+      "ok": true,
+      "active": "approval-code",
+      "value": "650365"
+    },
+    {
+      "name": "30s-no-details-collapse",
+      "ok": true,
+      "openValues": [
+        true
+      ]
+    },
+    {
+      "name": "30s-no-scroll-jump",
+      "ok": true,
+      "scrollDrift": 0,
+      "min": 53.71428680419922,
+      "max": 53.71428680419922
+    },
+    {
+      "name": "scroll-kept-mesh-5s",
+      "ok": true,
+      "before": 259.80950927734375,
+      "after": 259.80950927734375
+    },
+    {
+      "name": "scroll-kept-settings-5s",
+      "ok": true,
+      "before": 259.80950927734375,
+      "after": 259.80950927734375
+    },
+    {
+      "name": "scroll-kept-vault-5s",
+      "ok": true,
+      "before": 0,
+      "after": 0
+    },
+    {
+      "name": "remote-flow-mode",
+      "ok": true,
+      "mode": "flow",
+      "display": "block"
+    },
+    {
+      "name": "remote-cache-max-2-lines",
+      "ok": true,
+      "fetchHeight": 72
+    },
+    {
+      "name": "remote-actions-ok",
+      "ok": true,
+      "splitHeight": 680
+    },
+    {
+      "name": "remote-fetch-details-kept-5s",
+      "ok": true,
+      "before": true,
+      "after": true,
+      "height": 72
+    },
+    {
+      "name": "immersive-radio-mode",
+      "ok": true,
+      "pageMode": "immersive"
+    },
+    {
+      "name": "immersive-radio-html-locked",
+      "ok": true,
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      }
+    },
+    {
+      "name": "immersive-radio-shell-flex",
+      "ok": true,
+      "shell": {
+        "display": "flex",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "immersive-radio-full-height-no-page-scroll",
+      "ok": true,
+      "mainHeight": 834.547607421875,
+      "innerHeight": 915,
+      "pageHeight": 820.547607421875,
+      "windowScrollY": 0,
+      "docScrollHeight": 915
+    },
+    {
+      "name": "immersive-game-mode",
+      "ok": true,
+      "pageMode": "immersive"
+    },
+    {
+      "name": "immersive-game-html-locked",
+      "ok": true,
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      }
+    },
+    {
+      "name": "immersive-game-shell-flex",
+      "ok": true,
+      "shell": {
+        "display": "flex",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      }
+    },
+    {
+      "name": "immersive-game-full-height-no-page-scroll",
+      "ok": true,
+      "mainHeight": 834.547607421875,
+      "innerHeight": 915,
+      "pageHeight": 820.547607421875,
+      "windowScrollY": 0,
+      "docScrollHeight": 915
+    },
+    {
+      "name": "zoom-still-locked",
+      "ok": true,
+      "before": 1,
+      "after": 1
+    },
+    {
+      "name": "no-horizontal-overflow",
+      "ok": true,
+      "scrollWidth": 412,
+      "innerWidth": 412
+    }
+  ],
+  "modes": {
+    "approvals": {
+      "pageMode": "flow",
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "body": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "pageEl": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "ancestors": [
+        {
+          "tag": "SECTION",
+          "id": "panel-approvals",
+          "cls": "page page-config",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "MAIN",
+          "id": "",
+          "cls": "app-main",
+          "display": "block",
+          "position": "static",
+          "flex": "0 0 auto"
+        },
+        {
+          "tag": "DIV",
+          "id": "",
+          "cls": "app-shell",
+          "display": "block",
+          "position": "relative",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "BODY",
+          "id": "",
+          "cls": "",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        }
+      ],
+      "windowScrollY": 0,
+      "documentScrollHeight": 915,
+      "innerHeight": 915,
+      "appMainScrollHeight": 749,
+      "appMainClientHeight": 749
+    },
+    "vault": {
+      "pageMode": "flow",
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "body": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "pageEl": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "ancestors": [
+        {
+          "tag": "SECTION",
+          "id": "panel-vault",
+          "cls": "page page-config",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "MAIN",
+          "id": "",
+          "cls": "app-main",
+          "display": "block",
+          "position": "static",
+          "flex": "0 0 auto"
+        },
+        {
+          "tag": "DIV",
+          "id": "",
+          "cls": "app-shell",
+          "display": "block",
+          "position": "relative",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "BODY",
+          "id": "",
+          "cls": "",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        }
+      ],
+      "windowScrollY": 0,
+      "documentScrollHeight": 915,
+      "innerHeight": 915,
+      "appMainScrollHeight": 658,
+      "appMainClientHeight": 658
+    },
+    "mesh": {
+      "pageMode": "flow",
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "body": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "pageEl": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "ancestors": [
+        {
+          "tag": "SECTION",
+          "id": "mesh-panel",
+          "cls": "page page-config",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "MAIN",
+          "id": "",
+          "cls": "app-main",
+          "display": "block",
+          "position": "static",
+          "flex": "0 0 auto"
+        },
+        {
+          "tag": "DIV",
+          "id": "",
+          "cls": "app-shell",
+          "display": "block",
+          "position": "relative",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "BODY",
+          "id": "",
+          "cls": "",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        }
+      ],
+      "windowScrollY": 0,
+      "documentScrollHeight": 3098,
+      "innerHeight": 915,
+      "appMainScrollHeight": 3017,
+      "appMainClientHeight": 3017
+    },
+    "settings": {
+      "pageMode": "flow",
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "body": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "pageEl": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "ancestors": [
+        {
+          "tag": "SECTION",
+          "id": "panel-settings",
+          "cls": "page page-config",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "MAIN",
+          "id": "",
+          "cls": "app-main",
+          "display": "block",
+          "position": "static",
+          "flex": "0 0 auto"
+        },
+        {
+          "tag": "DIV",
+          "id": "",
+          "cls": "app-shell",
+          "display": "block",
+          "position": "relative",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "BODY",
+          "id": "",
+          "cls": "",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        }
+      ],
+      "windowScrollY": 0,
+      "documentScrollHeight": 1379,
+      "innerHeight": 915,
+      "appMainScrollHeight": 1298,
+      "appMainClientHeight": 1298
+    },
+    "workspaces": {
+      "pageMode": "flow",
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "body": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "auto",
+        "overflowX": "hidden"
+      },
+      "shell": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "main": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "pageEl": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "ancestors": [
+        {
+          "tag": "SECTION",
+          "id": "panel-workspaces",
+          "cls": "page page-config",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "MAIN",
+          "id": "",
+          "cls": "app-main",
+          "display": "block",
+          "position": "static",
+          "flex": "0 0 auto"
+        },
+        {
+          "tag": "DIV",
+          "id": "",
+          "cls": "app-shell",
+          "display": "block",
+          "position": "relative",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "BODY",
+          "id": "",
+          "cls": "",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        }
+      ],
+      "windowScrollY": 0,
+      "documentScrollHeight": 971,
+      "innerHeight": 915,
+      "appMainScrollHeight": 890,
+      "appMainClientHeight": 890
+    },
+    "radio": {
+      "pageMode": "immersive",
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      },
+      "body": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      },
+      "shell": {
+        "display": "flex",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "main": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      },
+      "pageEl": {
+        "display": "flex",
+        "position": "absolute",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      },
+      "ancestors": [
+        {
+          "tag": "SECTION",
+          "id": "panel-radio",
+          "cls": "page page-immersive",
+          "display": "flex",
+          "position": "absolute",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "MAIN",
+          "id": "",
+          "cls": "app-main",
+          "display": "block",
+          "position": "relative",
+          "flex": "1 1 auto"
+        },
+        {
+          "tag": "DIV",
+          "id": "",
+          "cls": "app-shell",
+          "display": "flex",
+          "position": "relative",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "BODY",
+          "id": "",
+          "cls": "",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        }
+      ],
+      "windowScrollY": 0,
+      "documentScrollHeight": 915,
+      "innerHeight": 915,
+      "appMainScrollHeight": 835,
+      "appMainClientHeight": 835
+    },
+    "game": {
+      "pageMode": "immersive",
+      "html": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      },
+      "body": {
+        "display": "block",
+        "position": "static",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      },
+      "shell": {
+        "display": "flex",
+        "position": "relative",
+        "overflowY": "visible",
+        "overflowX": "visible"
+      },
+      "main": {
+        "display": "block",
+        "position": "relative",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      },
+      "pageEl": {
+        "display": "flex",
+        "position": "absolute",
+        "overflowY": "hidden",
+        "overflowX": "hidden"
+      },
+      "ancestors": [
+        {
+          "tag": "SECTION",
+          "id": "panel-game",
+          "cls": "page page-immersive",
+          "display": "flex",
+          "position": "absolute",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "MAIN",
+          "id": "",
+          "cls": "app-main",
+          "display": "block",
+          "position": "relative",
+          "flex": "1 1 auto"
+        },
+        {
+          "tag": "DIV",
+          "id": "",
+          "cls": "app-shell",
+          "display": "flex",
+          "position": "relative",
+          "flex": "0 1 auto"
+        },
+        {
+          "tag": "BODY",
+          "id": "",
+          "cls": "",
+          "display": "block",
+          "position": "static",
+          "flex": "0 1 auto"
+        }
+      ],
+      "windowScrollY": 0,
+      "documentScrollHeight": 915,
+      "innerHeight": 915,
+      "appMainScrollHeight": 835,
+      "appMainClientHeight": 835
+    }
+  },
+  "stability": {
+    "after5s": {
+      "baseline": {
+        "open": true,
+        "scrollY": 52.9523811340332,
+        "active": ""
+      },
+      "after5s": {
+        "open": true,
+        "scrollY": 52.9523811340332,
+        "active": ""
+      }
+    },
+    "samples30s": {
+      "count": 60,
+      "openValues": [
+        true
+      ],
+      "scrollMin": 53.71428680419922,
+      "scrollMax": 53.71428680419922,
+      "scrollDrift": 0
+    }
+  },
+  "ok": true,
+  "finishedAt": "2026-11-29T00:59:46.327Z"
+}

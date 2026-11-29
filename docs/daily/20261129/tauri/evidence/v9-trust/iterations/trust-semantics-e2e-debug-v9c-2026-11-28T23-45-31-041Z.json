@@ -1,0 +1,23 @@
+{
+  "schema": "night-cruising-tauri/v9/trust-e2e",
+  "tag": "debug-v9c",
+  "startedAt": "2026-11-28T23:45:31.042Z",
+  "appVersion": "0.3.0-20261129v9",
+  "phoneDeviceId": null,
+  "host": {
+    "ready": {
+      "port": 47930,
+      "deviceId": "host-p1-mac",
+      "version": "p1-host-rc.18",
+      "signalEndpoint": "auto"
+    },
+    "accountTag": "u_rmcv…"
+  },
+  "scenarios": {},
+  "checks": [],
+  "ok": false,
+  "errors": [
+    "{\"exceptionId\":2,\"text\":\"Uncaught (in promise)\",\"lineNumber\":0,\"columnNumber\":0,\"exception\":{\"type\":\"string\",\"value\":\"accountTag 必须是 22 字符 base64url\"}}"
+  ],
+  "finishedAt": "2026-11-28T23:45:35.575Z"
+}

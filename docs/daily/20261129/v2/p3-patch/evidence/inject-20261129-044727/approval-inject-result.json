@@ -1,0 +1,155 @@
+{
+  "at": "2026-11-28T20:47:53.770Z",
+  "base": "http://192.168.5.2:64700",
+  "phoneChannel": "http://100.103.126.56:47920",
+  "acceptanceEnabled": true,
+  "relayId": "ra_c41efcd2-5619-4638-ae61-be490fcd177f",
+  "outcome": "allowed-once",
+  "decidedBy": "ed25519:k5Hq_vo1iyobC7PZVfXoFb3f",
+  "realApprovalAudit": false,
+  "mode": "acceptance-synthetic-answerer",
+  "checks": [
+    {
+      "label": "bridge state is 401 without the owner cookie (owner fence)",
+      "ok": true
+    },
+    {
+      "label": "bridge state answers 200 with the owner cookie",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "label": "bridge exposes the phone channel listen address",
+      "ok": true,
+      "detail": "{\"listen\":{\"host\":\"100.103.126.56\",\"port\":47920},\"disabled\":false}"
+    },
+    {
+      "label": "acceptance injection is enabled on this instance (double gate)",
+      "ok": true,
+      "detail": "{\"enabled\":true,\"mode\":\"acceptance-synthetic\",\"worker\":\"idle\",\"pending\":[],\"settledCount\":0}"
+    },
+    {
+      "label": "bridge state never shows an automatic approval outcome",
+      "ok": true
+    },
+    {
+      "label": "approval injection is owner-gated (401 without cookie)",
+      "ok": true,
+      "detail": "401"
+    },
+    {
+      "label": "a requested approval wait timeout is refused (no-timeout policy)",
+      "ok": true,
+      "detail": "{\"error\":\"approval-wait-timeout-not-supported\",\"message\":\"approval wait timeouts are not supported: an injected pending only settles on a phone decision or an explicit reset\"}"
+    },
+    {
+      "label": "owner injects a synthetic pending",
+      "ok": true,
+      "detail": "{\"ok\":true,\"relayId\":\"ra_c41efcd2-5619-4638-ae61-be490fcd177f\",\"pending\":{\"relayId\":\"ra_c41efcd2-5619-4638-ae61-be490fcd177f\",\"synthetic\":true,\"kind\":\"approval\",\"answerable\":true,\"sessionId\":null,\"callId\":\"acceptance-call-1\",\"toolName\":\"bash\",\"reason\":\"E2E acceptance approval injection\",\"askedAt\":\"2"
+    },
+    {
+      "label": "injection labels itself as not-the-real-path",
+      "ok": true
+    },
+    {
+      "label": "the injected pending is visible in the owner bridge state",
+      "ok": true,
+      "detail": "[{\"relayId\":\"ra_c41efcd2-5619-4638-ae61-be490fcd177f\",\"sessionId\":null,\"callId\":\"acceptance-call-1\",\"toolName\":\"bash\",\"askedAt\":\"2026-11-28T20:47:52.947Z\",\"state\":\"pending\",\"synthetic\":true}]"
+    },
+    {
+      "label": "the result route reports a live synthetic pending",
+      "ok": true
+    },
+    {
+      "label": "nothing auto-settles the injected pending (no timer/no auto allow)",
+      "ok": true
+    },
+    {
+      "label": "phone channel answers pair/info",
+      "ok": true
+    },
+    {
+      "label": "a node \"phone\" pairs with the real Host pairing code",
+      "ok": true,
+      "detail": "{\"ok\":true,\"deviceId\":\"ed25519:k5Hq_vo1iyobC7PZVfXoFb3f\",\"protocol\":1,\"server\":{\"name\":\"dsh-phone-approval\",\"version\":\"0.1.0-rc.2\",\"serverTime\":\"2026-11-28T20:47:53.656Z\"}}"
+    },
+    {
+      "label": "the paired phone reads the injected pending (signed /pa/v1/state)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"pending\":[{\"relayId\":\"ra_c41efcd2-5619-4638-ae61-be490fcd177f\",\"sessionId\":null,\"callId\":\"acceptance-call-1\",\"toolName\":\"bash\",\"reason\":\"E2E acceptance approval injection\",\"displayReason\":null,\"askedAt\":\"2026-11-28T20:47:52.947Z\",\"state\":\"pending\",\"synthetic\":true,\"choices\":[\"allowed-onc"
+    },
+    {
+      "label": "the signed channel rejects an unsigned request",
+      "ok": true
+    },
+    {
+      "label": "the real phone route accepts the signed decision",
+      "ok": true,
+      "detail": "{\"ok\":true,\"result\":\"forwarded\"}"
+    },
+    {
+      "label": "the injected pending settles after the phone decision",
+      "ok": true
+    },
+    {
+      "label": "the outcome equals the phone decision (allowed-once)",
+      "ok": true,
+      "detail": "allowed-once"
+    },
+    {
+      "label": "decidedBy is the paired phone device id",
+      "ok": true,
+      "detail": "ed25519:k5Hq_vo1iyobC7PZVfXoFb3f"
+    },
+    {
+      "label": "the audit marks the synthetic origin honestly",
+      "ok": true
+    },
+    {
+      "label": "the result admits no real dsh approval audit was written",
+      "ok": true
+    },
+    {
+      "label": "the result lists real vs stub segments",
+      "ok": true
+    },
+    {
+      "label": "the settled pending is gone from the owner bridge state",
+      "ok": true
+    },
+    {
+      "label": "the phone gets the applied ack",
+      "ok": true
+    },
+    {
+      "label": "replaying the exact signed decision request is rejected (single-use nonce)",
+      "ok": true,
+      "detail": "401"
+    },
+    {
+      "label": "a bad signature is rejected",
+      "ok": true,
+      "detail": "401"
+    },
+    {
+      "label": "owner reset clears live injected pendings",
+      "ok": true,
+      "detail": "{\"ok\":true,\"cleared\":1,\"pending\":0}"
+    },
+    {
+      "label": "reset records a cancelled outcome, never an allow",
+      "ok": true,
+      "detail": "{\"ok\":true,\"relayId\":\"ra_b12c06e9-9e5c-49de-abb7-2e980396b210\",\"synthetic\":true,\"realApprovalAudit\":false,\"mode\":\"acceptance-synthetic-answerer\",\"state\":\"cancelled-reset\",\"outcome\":\"cancelled\",\"decidedBy\":null,\"decisionId\":null,\"askedAt\":\"2026-11-28T20:47:53.767Z\",\"decidedAt\":\"2026-11-28T20:47:53.76"
+    },
+    {
+      "label": "no injected pending is left behind",
+      "ok": true
+    },
+    {
+      "label": "final bridge state has no pending entries",
+      "ok": true
+    }
+  ],
+  "passed": 31,
+  "failed": 0
+}

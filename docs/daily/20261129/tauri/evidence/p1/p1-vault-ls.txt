@@ -1,0 +1,29 @@
+/storage/emulated/0/Documents/NightCruising:
+total 8
+drwxrws--- 3 u0_a211 media_rw 4096 2026-11-29 04:49 vault
+
+/storage/emulated/0/Documents/NightCruising/vault:
+total 16
+drwxrws--- 3 u0_a211 media_rw 4096 2026-11-29 04:49 host-p1-mac
+-rw-rw---- 1 u0_a211 media_rw  725 2026-11-29 04:49 index.json
+
+/storage/emulated/0/Documents/NightCruising/vault/host-p1-mac:
+total 8
+drwxrws--- 3 u0_a211 media_rw 4096 2026-11-29 04:49 session
+
+/storage/emulated/0/Documents/NightCruising/vault/host-p1-mac/session:
+total 8
+drwxrws--- 3 u0_a211 media_rw 4096 2026-11-29 04:49 workspaces
+
+/storage/emulated/0/Documents/NightCruising/vault/host-p1-mac/session/workspaces:
+total 8
+drwxrws--- 3 u0_a211 media_rw 4096 2026-11-29 04:49 alpha
+
+/storage/emulated/0/Documents/NightCruising/vault/host-p1-mac/session/workspaces/alpha:
+total 8
+drwxrws--- 2 u0_a211 media_rw 4096 2026-11-29 04:49 night-cruising-apps
+
+/storage/emulated/0/Documents/NightCruising/vault/host-p1-mac/session/workspaces/alpha/night-cruising-apps:
+total 120
+-rw-rw---- 1 u0_a211 media_rw 115186 2026-11-29 04:49 d5ee667b5be2a333bd7fc87c4ec9e967ac1da351.ncv2
+-rw-rw---- 1 u0_a211 media_rw 47 2026-11-29 04:49 /storage/emulated/0/Documents/NightCruising/vault/.nomedia

@@ -1,0 +1,79 @@
+{
+  "capturedAt": "2026-11-29T04:22:00.388802+08:00",
+  "note": "P0 host node (dsh account-mesh Mesh 实例) 的 /state JSON 中出现的 Flutter 手机 peer",
+  "host": {
+    "deviceId": "host-p0-mac",
+    "name": "P0 dsh host (macOS)",
+    "fingerprint": "dqeJ9v8asZ1U5xjvK5_l-_",
+    "version": "p2p-p0-host",
+    "discoveryPort": 47833
+  },
+  "peer": {
+    "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+    "shortId": "phone-Lx…DBz",
+    "name": "夜间巡航手机·Android",
+    "source": "lan",
+    "address": "127.0.0.1",
+    "online": true,
+    "trusted": true,
+    "revoked": false,
+    "pendingTrust": false,
+    "verified": true,
+    "link": "open",
+    "rttMs": 3,
+    "fingerprint": "LxeV7snlBqxva4CoQjLDBz",
+    "pairCode": "167546",
+    "version": "0.2.2-rc.5-20261129v2",
+    "transfer": null,
+    "trustedAt": 1795897204185,
+    "lastSeenAt": 1795897269438,
+    "announced": {
+      "address": "127.0.0.1",
+      "port": 47959
+    },
+    "observed": {
+      "address": "127.0.0.1",
+      "port": 55267,
+      "at": 1795897269438,
+      "via": "query"
+    }
+  },
+  "channels": {
+    "lan": {
+      "announces": 70,
+      "replies": 15,
+      "lastAnnounceAt": 1795897318850,
+      "lastReplyAt": 1795897314444,
+      "peers": 1,
+      "multicastGroup": "239.255.42.99",
+      "broadcast": "255.255.255.255",
+      "localAddresses": [
+        "192.168.5.2"
+      ]
+    },
+    "tailnet": {
+      "probes": 48,
+      "replies": 0,
+      "lastProbeAt": 1795897303796,
+      "lastReplyAt": 0,
+      "peers": 0,
+      "available": true,
+      "peersKnown": 4,
+      "addresses": [
+        "100.115.19.15",
+        "100.64.72.19",
+        "100.107.112.25",
+        "100.71.160.71"
+      ]
+    },
+    "probes": []
+  },
+  "observedEndpoints": {
+    "phone-LxeV7snlBqxva4CoQjLDBz": {
+      "address": "127.0.0.1",
+      "port": 55267,
+      "at": 1795897269438,
+      "via": "query"
+    }
+  }
+}

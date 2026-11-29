@@ -1,0 +1,201 @@
+{
+  "schema": "night-cruising/flutter-diagnostics/1",
+  "generatedAt": "2026-11-29T15:01:45.393605",
+  "app": {
+    "versionName": "0.3.0-20261129v13",
+    "versionCode": 26112913,
+    "applicationId": "com.nightcruising.flutter",
+    "webViewBaseUrl": "https://deepseek-harness.partyplay.top/"
+  },
+  "device": {
+    "manufacturer": "Google",
+    "model": "sdk_gphone64_arm64",
+    "brand": "google",
+    "androidRelease": "16",
+    "sdkInt": 36,
+    "platform": "android"
+  },
+  "network": {
+    "type": "cellular",
+    "vpnActive": "false",
+    "interfaces": [
+      {
+        "name": "eth0",
+        "addresses": [
+          "10.0.2.15"
+        ]
+      }
+    ],
+    "localIPs": [
+      "10.0.2.15"
+    ],
+    "tailnetIPs": [],
+    "udpBoundPort": 47831,
+    "localAddresses": [
+      "10.0.2.15"
+    ]
+  },
+  "identity": {
+    "deviceId": "phone-k4ZJKLtG5WJMhmfJF_nov4",
+    "fingerprint": "k4ZJKLtG5WJMhmfJF_nov4",
+    "accountTag": "c7go35LHN0djgphCZXhg_v",
+    "accountUserId": "user-scan-e2e-1",
+    "identityPersistent": true,
+    "identityWarning": null
+  },
+  "mesh": {
+    "running": true,
+    "starting": false,
+    "boundPort": 47831,
+    "localAddresses": [
+      "10.0.2.15"
+    ],
+    "staticPeers": [
+      "192.168.5.2:47831"
+    ],
+    "manualStaticPeers": [],
+    "autoStaticPeers": [
+      "192.168.5.2:47831"
+    ],
+    "discoveryPort": 47831,
+    "udpPortFallback": false,
+    "channels": {
+      "lan": {
+        "announces": 11,
+        "replies": 3,
+        "lastAnnounceAt": 1795935703443,
+        "lastReplyAt": 1795935678437
+      },
+      "tailnet": {
+        "probes": 4,
+        "replies": 0
+      },
+      "received": {
+        "announce": 3,
+        "query": 0,
+        "sig": 0
+      },
+      "sent": {
+        "announceReplies": 1,
+        "queryReplies": 0
+      }
+    },
+    "error": null,
+    "webrtcError": null,
+    "signalingEvents": [],
+    "peers": [
+      {
+        "deviceId": "4852f673-fd20-4ac1-9af2-21c5f462ada6",
+        "name": "192.168.5.2",
+        "address": "192.168.5.2",
+        "port": 47831,
+        "source": "lan",
+        "version": "0.1.0-rc.20",
+        "lastSeen": "2026-11-29T15:01:18.437102",
+        "selectedAddress": "192.168.5.2",
+        "link": "idle",
+        "linkLabel": "未连接",
+        "verified": false,
+        "trust": "unknown",
+        "trustLabel": "未认证",
+        "rttMs": null,
+        "peerVersion": null,
+        "lastError": null
+      }
+    ]
+  },
+  "account": {
+    "phase": "ready",
+    "hasSession": true,
+    "baseUrl": "http://192.168.5.2:19878",
+    "userId": "user-scan-e2e-1",
+    "name": "扫码测试账号",
+    "profileDegradedReason": null,
+    "error": null,
+    "lastSyncAt": "2026-11-29T15:01:21.602369"
+  },
+  "approval": {
+    "phase": "unconfigured",
+    "paired": false,
+    "baseUrl": "",
+    "pendingCount": 0,
+    "lastError": null
+  },
+  "native": {
+    "jlcAvailable": true,
+    "jlcVersion": "0.1.0+jlc1+ncv3",
+    "error": null
+  },
+  "logs": {
+    "count": 11,
+    "maxEntries": 800,
+    "entries": [
+      {
+        "at": "2026-11-29T15:00:58.324190",
+        "level": "info",
+        "source": "app",
+        "message": "Flutter App 启动（诊断已安装）"
+      },
+      {
+        "at": "2026-11-29T15:00:58.384920",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 58ms "
+      },
+      {
+        "at": "2026-11-29T15:00:58.395683",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json"
+      },
+      {
+        "at": "2026-11-29T15:00:58.431223",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[mesh] auto staticPeers 由账号 baseUrl 派生：192.168.5.2:47831"
+      },
+      {
+        "at": "2026-11-29T15:00:58.431375",
+        "level": "info",
+        "source": "mesh",
+        "message": "auto staticPeers=192.168.5.2:47831"
+      },
+      {
+        "at": "2026-11-29T15:00:58.436929",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.15]"
+      },
+      {
+        "at": "2026-11-29T15:00:58.437595",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[mesh] 已启动：deviceId=phone-k4ZJKLtG5WJMhmfJF_nov4 port=47831 accountTag=(未知，announce 省略 tag)"
+      },
+      {
+        "at": "2026-11-29T15:00:58.447043",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[discovery] 收到 announce，回执单播 → 192.168.5.2:47831（new=true tailnet=false）"
+      },
+      {
+        "at": "2026-11-29T15:00:58.447110",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[mesh] 发现 peer：192.168.5.2 (4852f673-fd20-4ac1-9af2-21c5f462ada6) via lan 192.168.5.2:47831"
+      },
+      {
+        "at": "2026-11-29T15:01:21.599226",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[dsh-account] launch token 交换成功：origin=http://192.168.5.2:19878 status=303"
+      },
+      {
+        "at": "2026-11-29T15:01:21.602589",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[mesh] accountTag 已同步（来自方案 E 账号）：c7go35LHN0djgphCZXhg_v"
+      }
+    ]
+  }
+}

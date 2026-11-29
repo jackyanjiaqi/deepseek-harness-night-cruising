@@ -1,0 +1,91 @@
+{
+  "generatedAt": 1795898967753,
+  "generatedAtIso": "",
+  "status": {
+    "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+    "accountTagSource": "debug-override",
+    "boundPort": 47831,
+    "config": {
+      "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+      "autoTrustSameAccount": true,
+      "deviceId": "phone-jxIlGAlMiDpkrEcRuWN2lt",
+      "discoveryPort": 47831,
+      "name": "Android · 夜间巡航 (Tauri P1)",
+      "staticPeers": [
+        "10.0.2.2:47900"
+      ],
+      "version": "0.2.2-v2-p0"
+    },
+    "deviceId": "phone-jxIlGAlMiDpkrEcRuWN2lt",
+    "deviceName": "Android · 夜间巡航 (Tauri P1)",
+    "lastError": null,
+    "localAddrs": [
+      "10.0.2.16"
+    ],
+    "peers": [
+      {
+        "address": "10.0.2.2",
+        "addrs": [
+          "192.168.5.2",
+          "100.103.126.56"
+        ],
+        "deviceId": "host-p1-mac",
+        "fingerprint": "OMczwgYIxOauISSVfhukH_",
+        "lastSeenAt": 1795898961612,
+        "link": "open",
+        "name": "P1 dsh host (macOS)",
+        "online": true,
+        "pairCode": "127551",
+        "port": 47900,
+        "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTN5c1htRVYzd0Y4enNDRnhWM2VEZnVIQ0lJUVU4R082cVY1WlFkRkJHU1k9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "revoked": false,
+        "revokedAt": null,
+        "rttMs": 50,
+        "shortId": "host-p1-mac",
+        "signalsRecv": 5,
+        "signalsSent": 3,
+        "source": "lan",
+        "transfer": {
+          "calls": 45,
+          "lastAt": 1795898967753,
+          "receivedBytes": 130250,
+          "sentBytes": 6376
+        },
+        "trusted": true,
+        "trustedAt": 1795898959041,
+        "verified": true,
+        "version": "p1-host-rc.18"
+      }
+    ],
+    "revoked": [],
+    "rttMs": 50,
+    "running": true,
+    "stateFile": "/data/user/0/com.nightcruising.tauri/p2p-state.json",
+    "stats": {
+      "announcesRecv": 1,
+      "announcesSent": 3,
+      "connectedAt": 1795898967753,
+      "dcRecvBytes": 130250,
+      "dcSentBytes": 6376,
+      "framesDropped": 0,
+      "framesRecv": 5,
+      "framesSent": 3,
+      "lastAnnounceAt": 1795898964041,
+      "lastMeasuredBps": 0,
+      "lastSignalAt": 1795898961660,
+      "measuredAt": 0,
+      "otherAccounts": 0,
+      "rate": {
+        "at": 1795898967707,
+        "bytesPerSecond": 829,
+        "dcRecvBytes": 129532,
+        "dcSentBytes": 6352
+      },
+      "signalsRecv": 5,
+      "signalsSent": 3,
+      "udpRecvBytes": 4043,
+      "udpSentBytes": 6031
+    },
+    "trust": []
+  }
+}

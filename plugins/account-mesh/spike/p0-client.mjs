@@ -354,7 +354,31 @@ try {
     data: {
       version: '0.1.0-rc.10',
       status: 'ready',
-      peers: [{ deviceId: 'peer-1', shortId: 'peer…1', name: 'remote-mac', online: true, trusted: true, verified: true, version: '0.1.0-rc.9', rttMs: 12, transfer: { calls: 3, sentBytes: 120, receivedBytes: 4096, lastAt: 1 } }],
+      policy: { requireAccountTag: false, deviceType: 'desktop' },
+      enrollment: {
+        enabled: true,
+        pairingTtlMs: 600000,
+        account: { status: 'ready', ready: true },
+        pairing: { code: '123456', createdAt: Date.now(), expiresAt: Date.now() + 600000, attemptsLeft: 5 },
+        tickets: [{ id: 'ticket-1', deviceId: 'phone-1', name: 'Pixel', platform: 'android', issuedAt: Date.now(), expiresAt: Date.now() + 2592000000, expired: false, usedAt: null }],
+      },
+      peers: [{
+        deviceId: 'peer-1',
+        shortId: 'peer…1',
+        name: 'remote-mac',
+        online: true,
+        trusted: true,
+        verified: true,
+        version: '0.1.0-rc.9',
+        rttMs: 12,
+        deviceType: 'phone',
+        via: 'ticket',
+        ticketId: 'ticket-1',
+        expiresAt: Date.now() + 2592000000,
+        tagless: false,
+        rate: { sentBps: 2048, receivedBps: 10240, at: Date.now() },
+        transfer: { calls: 3, sentBytes: 120, receivedBytes: 4096, lastAt: 1 },
+      }],
     },
     error: null,
   }]
@@ -366,6 +390,13 @@ try {
   check('settings title carries the plugin version badge', text.includes('同账号互联') && text.includes('v0.1.0-rc.10'))
   check('peer card shows the remote plugin version', text.includes('v0.1.0-rc.9'))
   check('peer card shows transfer counters', text.includes('已收 4.0 KB · 已发 120 B · 3 次调用'))
+  check('peer card shows the phone device badge (M2)', text.includes('手机'), text.slice(0, 200))
+  check('peer card shows the connectivity rate (M1)', text.includes('↓ 10.0 KB/s · ↑ 2.0 KB/s'), text.match(/↓[^"]*/g))
+  check('peer card shows the device-ticket trust chip', text.includes('设备票'))
+  check('enrollment card shows the single-use pairing code', text.includes('配对码 123456'))
+  check('enrollment card labels the code as C-2 device pairing', text.includes('设备配对码（C-2）') && text.includes('设备信任'))
+  check('enrollment card says it is not the approval pairing code', text.includes('不是「通知审批」页的审批配对码'))
+  check('enrollment card lists issued device tickets', text.includes('Pixel') && text.includes('android') && text.includes('撤销'))
   React.__stateQueue = []
   check('page includes the localized title', text.includes('同账号互联'))
   check('page includes the tool hint', text.includes('mesh_session_read'))
@@ -472,6 +503,72 @@ try {
   check('native transfer card shows no featured link', !nativeText.includes('TEST-FEATURED'))
   check('settings page renders the encrypted vault card', nativeText.includes('保险柜') && nativeText.includes('已加密'), 'missing vault card')
 
+  // ── phone-login card: QR (SVG) + URL + pairing code ───────────────────────
+  const walkLoginTree = (node, visit) => {
+    if (!node || typeof node !== 'object') return
+    visit(node)
+    if (Array.isArray(node)) { node.forEach(child => walkLoginTree(child, visit)); return }
+    if (Array.isArray(node.children)) node.children.forEach(child => walkLoginTree(child, visit))
+  }
+  const loginSettingsTree = (() => {
+    React.__stateQueue = [{ data: { version: '0.1.0-rc.19', status: 'ready', peers: [], transfer: { edition: 'dsh' }, vault: null }, error: null }]
+    const outer = registration.Component({ close() {} })
+    return typeof outer.type === 'function' ? outer.type(outer.props) : outer
+  })()
+  let loginCard = null
+  walkLoginTree(loginSettingsTree, node => {
+    if (!loginCard && node && typeof node.type === 'function' && node.type.name === 'PhoneLoginCard') loginCard = node
+  })
+  check('settings page renders the phone-login card', loginCard !== null)
+  check('the phone-login card is wired to the owner enroll action', typeof loginCard?.props?.onEnroll === 'function')
+  const sampleLogin = {
+    loading: false,
+    error: null,
+    data: {
+      ok: true,
+      url: 'http://192.168.5.2:64700/?token=TESTTOKEN',
+      origin: 'http://192.168.5.2:64700',
+      scheme: 'http',
+      host: '192.168.5.2',
+      port: 64700,
+      loopbackOnly: false,
+      generatedAt: new Date(1763000000000).toISOString(),
+      note: '手机与电脑需在同一 LAN/Tailscale…',
+    },
+    refresh: () => {},
+  }
+  React.__stateQueue = []
+  const loginCardTree = loginCard.type({
+    ...loginCard.props,
+    login: sampleLogin,
+    enrollment: { pairing: { code: '123456', expiresAt: Date.now() + 600000 } },
+    pending: false,
+    onEnroll: () => {},
+  })
+  const loginText = JSON.stringify(renderElement(loginCardTree))
+  check('phone-login card shows the localized title', loginText.includes('手机登录链接（owner URL）'))
+  check('phone-login card says it is a link for the Network page, not a 6-digit code', loginText.includes('网络页') && loginText.includes('不是 6 位码'))
+  check('phone-login card shows the owner URL', loginText.includes('token=TESTTOKEN') && loginText.includes('http://192.168.5.2:64700'))
+  check('phone-login card renders the QR as inline SVG', loginText.includes('svg xmlns=') && loginText.includes('fill=\\"#000000\\"'))
+  check('phone-login card offers URL copy and refresh actions', loginText.includes('复制链接') && loginText.includes('刷新'))
+  check('phone-login card carries the owner-token security note', loginText.includes('该链接携带 owner 权限') && loginText.includes('勿外传'))
+  check('phone-login card shows the C-2 pairing code with a copy action', loginText.includes('123456') && loginText.includes('复制配对码'))
+  check('phone-login C-2 hint points at Network page device trust', loginText.includes('网络页 → 设备信任'))
+  check('phone-login card offers pairing-code rotation', loginText.includes('刷新配对码'))
+  // Loopback-only payload: warning chip + reachability note instead of a dead QR.
+  const loopbackTree = loginCard.type({
+    ...loginCard.props,
+    login: { ...sampleLogin, data: { ...sampleLogin.data, host: '127.0.0.1', url: 'http://127.0.0.1:58048/?token=TESTTOKEN', loopbackOnly: true, origin: 'http://127.0.0.1:58048', port: 58048, note: '当前 dsh Web 仅监听回环地址，手机无法直接访问' } },
+    enrollment: { pairing: null },
+    pending: false,
+    onEnroll: () => {},
+  })
+  const loopbackText = JSON.stringify(renderElement(loopbackTree))
+  check('loopback-only phone-login card warns instead of pretending to work', loopbackText.includes('仅本机可访问') && loopbackText.includes('回环地址'))
+  check('loopback-only card still shows the link for the local browser', loopbackText.includes('127.0.0.1:58048'))
+  check('card without a pairing code offers to create one', loopbackText.includes('生成配对码'))
+  React.__stateQueue = []
+
   const nativeBrokenText = renderSettings({
     edition: 'dsh',
     editionSource: 'env',
@@ -509,6 +606,7 @@ try {
   check('night cruising active hides the download link', !nightActiveText.includes('TEST-DOWNLOAD'))
   check('night cruising active offers the JSONL switch', nightActiveText.includes('"children":["改用 JSONL"]'))
   check('night cruising active marks the edition', nightActiveText.includes('夜间巡航版'))
+  check('night cruising card states the phone transfer is fixed to JLC', nightActiveText.includes('手机端传输固定为 JLC'))
 
   // Night Cruising, saved but not loaded: warning chip + restart copy.
   const nightPendingText = renderSettings({

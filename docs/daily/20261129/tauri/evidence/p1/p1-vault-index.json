@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "updatedAt": 1795898968066,
+  "containers": {
+    "d5ee667b5be2a333bd7fc87c4ec9e967ac1da351f3e9c152f1a8776c54f57af9": {
+      "peerId": "host-p1-mac",
+      "sessionId": "p1-session-big",
+      "kind": "session",
+      "variant": "dialog",
+      "priority": "dialog",
+      "workspace": "workspaces/alpha/night-cruising-apps",
+      "file": "host-p1-mac/session/workspaces/alpha/night-cruising-apps/d5ee667b5be2a333bd7fc87c4ec9e967ac1da351.ncv2",
+      "depositId": "ZLiEntvuJpaHvzTE9OAtPQ",
+      "archiveSha": "3f70176514b5ec1a7eac3855ad3a1fe24b9bb383ddf0b430d065ed192a8c40cc",
+      "archiveBytes": 113096,
+      "gen": 2,
+      "createdAt": 1795898964112,
+      "lastUsedAt": 1795898968066
+    }
+  }
+}

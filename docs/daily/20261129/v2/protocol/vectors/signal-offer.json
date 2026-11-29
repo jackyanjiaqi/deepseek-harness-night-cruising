@@ -1,0 +1,59 @@
+{
+  "_comment": "offer 3 分片；frames[i].signedBytes 是签名原文，可直接给 Rust/Dart 验签对拍",
+  "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+  "kind": "offer",
+  "from": "host-vectors-01",
+  "id": "SigVec000001",
+  "payload": "{\"kind\":\"offer\",\"sdp\":\"v=0\\r\\no=- 1 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0\\r\\na=group:BUNDLE 0\\r\\na=msid-semantic:WMS *\\r\\na=ice-options:trickle\\r\\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\\r\\nc=IN IP4 0.0.0.0\\r\\na=ice-ufrag:vecU\\r\\na=ice-pwd:vecPwdVecPwdVecPwdVecPwd\\r\\na=fingerprint:sha-256 AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB\\r\\na=setup:actpass\\r\\na=mid:0\\r\\na=sctp-port:5000\\r\\na=max-message-size:262144\\r\\na=sendrecv\\r\\n[padding xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]\"}",
+  "total": 3,
+  "frames": [
+    {
+      "frame": {
+        "v": 1,
+        "t": "sig",
+        "product": "dsh-account-mesh",
+        "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+        "from": "host-vectors-01",
+        "kind": "offer",
+        "id": "SigVec000001",
+        "frag": 0,
+        "total": 3,
+        "data": "eyJraW5kIjoib2ZmZXIiLCJzZHAiOiJ2PTBcclxubz0tIDEgMiBJTiBJUDQgMTI3LjAuMC4xXHJcbnM9LVxyXG50PTAgMFxyXG5hPWdyb3VwOkJVTkRMRSAwXHJcbmE9bXNpZC1zZW1hbnRpYzpXTVMgKlxyXG5hPWljZS1vcHRpb25zOnRyaWNrbGVcclxubT1hcHBsaWNhdGlvbiA5IFVEUC9EVExTL1NDVFAgd2VicnRjLWRhdGFjaGFubmVsXHJcbmM9SU4gSVA0IDAuMC4wLjBcclxuYT1pY2UtdWZyYWc6dmVjVVxyXG5hPWljZS1wd2Q6dmVjUHdkVmVjUHdkVmVjUHdkVmVjUHdkXHJcbmE9ZmluZ2VycHJpbnQ6c2hhLTI1NiBBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQjpBQlxyXG5hPXNldHVwOmFjdHBhc3NcclxuYT1taWQ6MFxyXG5hPXNjdHAtcG9ydDo1MDAwXHJcbmE9bWF4LW1lc3NhZ2Utc2l6ZToyNjIxNDRcclxuYT1zZW5kcmVjdlxyXG5bcGFkZGluZyB4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eA",
+        "sig": "aoZE13w_VNq0qIz5TJF7viQl1bw1ijRBxpLtDHfjpB-eKv-JC64E12PkKV3c3-D-NeDbv132Y6-bQEH1R8lbCQ"
+      },
+      "signedBytes": "VzZoauLB_PpWQ4PkXanD_Tnt|offer|host-vectors-01|SigVec000001|0|-D7BzL7QIbrfayjVIS4fSrGt7S-iSJtPW_ZyeLLeM6s"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "t": "sig",
+        "product": "dsh-account-mesh",
+        "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+        "from": "host-vectors-01",
+        "kind": "offer",
+        "id": "SigVec000001",
+        "frag": 1,
+        "total": 3,
+        "data": "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eA",
+        "sig": "z_AJezftry-0rJHQSVLjuInbOBQpnmBE_cVwDeVn0a3JVGGyVPPF9Vxpjo6b44Mq8u_G4vQoGQ4GHZfY5sILCA"
+      },
+      "signedBytes": "VzZoauLB_PpWQ4PkXanD_Tnt|offer|host-vectors-01|SigVec000001|1|74ARRBQtM3Ce75sbTfIwBNPfoMlk4thKOn8oBxYr0C0"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "t": "sig",
+        "product": "dsh-account-mesh",
+        "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+        "from": "host-vectors-01",
+        "kind": "offer",
+        "id": "SigVec000001",
+        "frag": 2,
+        "total": 3,
+        "data": "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHhdIn0",
+        "sig": "c8_Gazm6Hh4PPS9N4_1DLrUqUgZKNVrPbUV3q4aaCJ0dEuTCHD9cKp5D1oF94A54oR-xpnB4kzgNeVjK4H8gCA"
+      },
+      "signedBytes": "VzZoauLB_PpWQ4PkXanD_Tnt|offer|host-vectors-01|SigVec000001|2|FAE_tKyzcG7ML0JM9d5NKkww5YnFHpe-ECZP0cshMxk"
+    }
+  ]
+}

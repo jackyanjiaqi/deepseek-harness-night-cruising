@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-11-29T04:51:31.185987",
+  "ok": true,
+  "jlcVersion": "0.1.0+jlc1+ncv3",
+  "ncvVersion": "NCV2S/3",
+  "goldenVectorsOk": true,
+  "ncvContainerOk": true,
+  "elapsedMs": 36,
+  "error": null,
+  "expectedJlcVersion": "0.1.0+jlc1+ncv3",
+  "expectedNcvVersion": "NCV2S/3",
+  "goldenVectors": {
+    "archive": "assets/jlc/sample.jlc",
+    "archiveSha256": "ad59cc96e1112d7d8d9ca64728efc76015112b6785be109a9057ebdff92a1062",
+    "jsonl": "assets/jlc/sample.jsonl",
+    "jsonlSha256": "4891d9f354db20b96e171dfd0be64b88d3fea99584413c2166a4b2ba714c41e3",
+    "decodeMatches": true,
+    "encodeMatches": true,
+    "manifestBlocks": 3,
+    "manifestRecords": 1201
+  },
+  "ncv2s": {
+    "storeOpenRewrapOpen": true,
+    "oldKeyRejected": true,
+    "headerBytes": 2048
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "capturedAt": "2026-11-29T04:27:04.931677+08:00",
+  "phase": "linked-baseline",
+  "host": {
+    "deviceId": "host-p0-mac",
+    "discoveryPort": 47833
+  },
+  "peer": {
+    "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+    "name": "夜间巡航手机·Android",
+    "link": "open",
+    "verified": true,
+    "trusted": true,
+    "revoked": false,
+    "pendingTrust": false,
+    "rttMs": 9,
+    "pairCode": "167546",
+    "version": "0.2.2-rc.5-20261129v2",
+    "announced": {
+      "address": "127.0.0.1",
+      "port": 47831
+    },
+    "observed": {
+      "address": "127.0.0.1",
+      "port": 61745,
+      "at": 1795897602432,
+      "via": "query"
+    }
+  }
+}

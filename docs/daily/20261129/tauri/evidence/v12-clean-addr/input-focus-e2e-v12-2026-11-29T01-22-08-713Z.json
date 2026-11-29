@@ -1,0 +1,247 @@
+{
+  "generatedAt": "2026-11-29T01:22:45.682Z",
+  "tag": "v12",
+  "cases": [
+    {
+      "name": "approvals-url",
+      "label": "通知审批 · 手机通道地址",
+      "page": "approvals",
+      "selector": "#approval-url",
+      "checks": [
+        {
+          "name": "element-visible",
+          "ok": true,
+          "x": 206,
+          "y": 320
+        },
+        {
+          "name": "focused-after-tap",
+          "ok": true,
+          "activeElement": "approval-url",
+          "ime": true
+        },
+        {
+          "name": "ime-shown-after-tap",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "focused-after-4.5s",
+          "ok": true,
+          "activeElement": "approval-url"
+        },
+        {
+          "name": "ime-after-4.5s",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "value-kept",
+          "ok": true,
+          "value": "http://192.168.5.2:47920/zz9"
+        },
+        {
+          "name": "focused-after-type",
+          "ok": true,
+          "activeElement": "approval-url"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "approvals-code",
+      "label": "通知审批 · 6 位配对码",
+      "page": "approvals",
+      "selector": "#approval-code",
+      "checks": [
+        {
+          "name": "element-visible",
+          "ok": true,
+          "x": 99,
+          "y": 459
+        },
+        {
+          "name": "focused-after-tap",
+          "ok": true,
+          "activeElement": "approval-code",
+          "ime": true
+        },
+        {
+          "name": "ime-shown-after-tap",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "focused-after-4.5s",
+          "ok": true,
+          "activeElement": "approval-code"
+        },
+        {
+          "name": "ime-after-4.5s",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "value-kept",
+          "ok": true,
+          "value": "zz9"
+        },
+        {
+          "name": "focused-after-type",
+          "ok": true,
+          "activeElement": "approval-code"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "settings-base-url",
+      "label": "设置 · 远程内容 base URL",
+      "page": "settings",
+      "selector": "#set-base-url",
+      "checks": [
+        {
+          "name": "element-visible",
+          "ok": true,
+          "x": 206,
+          "y": 537
+        },
+        {
+          "name": "focused-after-tap",
+          "ok": true,
+          "activeElement": "set-base-url",
+          "ime": true
+        },
+        {
+          "name": "ime-shown-after-tap",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "focused-after-4.5s",
+          "ok": true,
+          "activeElement": "set-base-url"
+        },
+        {
+          "name": "ime-after-4.5s",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "value-kept",
+          "ok": true,
+          "value": "https://deepseek-harness.pazz9rtyplay.top/"
+        },
+        {
+          "name": "focused-after-type",
+          "ok": true,
+          "activeElement": "set-base-url"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "mesh-static-peers",
+      "label": "网络 · staticPeers",
+      "page": "mesh",
+      "selector": "#mesh-static-peers",
+      "checks": [
+        {
+          "name": "element-visible",
+          "ok": true,
+          "x": 206,
+          "y": 458
+        },
+        {
+          "name": "focused-after-tap",
+          "ok": true,
+          "activeElement": "mesh-static-peers",
+          "ime": true
+        },
+        {
+          "name": "ime-shown-after-tap",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "focused-after-4.5s",
+          "ok": true,
+          "activeElement": "mesh-static-peers"
+        },
+        {
+          "name": "ime-after-4.5s",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "value-kept",
+          "ok": true,
+          "value": "10.0.2.2:47930zz9"
+        },
+        {
+          "name": "focused-after-type",
+          "ok": true,
+          "activeElement": "mesh-static-peers"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "vault-root-input",
+      "label": "保险柜 · 根目录",
+      "page": "vault",
+      "selector": "#vault-root-input",
+      "checks": [
+        {
+          "name": "element-visible",
+          "ok": true,
+          "x": 167,
+          "y": 356
+        },
+        {
+          "name": "focused-after-tap",
+          "ok": true,
+          "activeElement": "vault-root-input",
+          "ime": true
+        },
+        {
+          "name": "ime-shown-after-tap",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "focused-after-4.5s",
+          "ok": true,
+          "activeElement": "vault-root-input"
+        },
+        {
+          "name": "ime-after-4.5s",
+          "ok": true,
+          "ime": true,
+          "method": "?"
+        },
+        {
+          "name": "value-kept",
+          "ok": true,
+          "value": "zz9"
+        },
+        {
+          "name": "focused-after-type",
+          "ok": true,
+          "activeElement": "vault-root-input"
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "ok": true
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": "dsh 撤销手机时发的签名信令（kind=revoke）",
+  "kind": "revoke",
+  "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+  "from": "host-vectors-01",
+  "payload": "{\"kind\":\"revoke\",\"v\":\"0.1.0-vectors-host\"}",
+  "frame": {
+    "v": 1,
+    "t": "sig",
+    "product": "dsh-account-mesh",
+    "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+    "from": "host-vectors-01",
+    "kind": "revoke",
+    "id": "SigVec000003",
+    "frag": 0,
+    "total": 1,
+    "data": "eyJraW5kIjoicmV2b2tlIiwidiI6IjAuMS4wLXZlY3RvcnMtaG9zdCJ9",
+    "sig": "_gxDmgEMd_6B9B0I2MeCWV2t6Q3fLWS9QdKUTEkY3GhrLdXWeu_OT8cyNS3_KmyqBr_S9cp3QuJXJ083VF1WCA"
+  }
+}

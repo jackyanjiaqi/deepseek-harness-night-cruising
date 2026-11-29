@@ -1,0 +1,36 @@
+timestamp: 2026-11-29 04:45:52 +0800
+parent HEAD: 5a90fbb feat: 托管保险柜的二期实现 fix: 六项安全收拢 doc: 证书门票子账号手机端保险柜归一化方案调研
+
+## git status --short (parent)
+ M plugins/account-mesh/README.md
+ M plugins/account-mesh/README.zh.md
+ M plugins/account-mesh/client.js
+ M plugins/account-mesh/cordis.patch.yml
+ M plugins/account-mesh/docs/DETAIL.md
+ M plugins/account-mesh/package.json
+ M plugins/account-mesh/spike/p0-client.mjs
+ M plugins/account-mesh/src/discovery.js
+ M plugins/account-mesh/src/mesh.js
+ M plugins/account-mesh/src/permissions.js
+ M plugins/account-mesh/src/routes.js
+ M plugins/account-mesh/src/signaling.js
+ M plugins/account-mesh/src/trust.js
+?? docs/daily/20261129/
+?? plugins/account-mesh/spike/p0-v2.mjs
+?? plugins/account-mesh/src/enroll.js
+?? plugins/account-mesh/src/ticket.js
+?? plugins/phone-approval/
+
+## phone-approval sha256 (before acceptance injection)
+827b0bfd2913658bc6320992fc50967a8f9de586b64d57d8cc27d92ced9c9dfb  ./README.md
+19f9ab0cadb82c19eaaefa8b2dcd50c92d93fb2b3de90bec51c7db4dad9bb01a  ./client.js
+661d273efb1d5e61f47698074b563c0bf66847813be1f54fdb19a7bf7f2e94b1  ./cordis.patch.yml
+1ad5e81ba63da62260f64d11d579006e2cfe9096372a395b42e4e5f00d1240de  ./index.js
+b27239e4a4a2710e1df5df6d0359b80251424cbf1606d3f833873d697029f10e  ./package.json
+55701430ea7ef37291c4a10306b907337007a7cc751fd13f7bcb6363a7faf78f  ./spike/p0-phone-approval.mjs
+687a4d4619350b02d0a8ab795832d03aeac09f74a95e718761e43e4b32c5afef  ./src/bridge-routes.js
+9f28da7ad273c51ab97f5e70fb866fb731b1f41e94154ccea8e41ed829b0445e  ./src/log.js
+8ce61d6ec642da115ce379fc917dffbb07a2752b558c1c5386003c28546e0bd6  ./src/pairing.js
+9eb7eb555d05e822a52681696ac59dc370402e12b53e9d8814209cf672834f9c  ./src/phone-server.js
+101c50c1c5cec2c9c7f6f388d57bdfb59b0875fa1aaff0069a2f19f443ef6d4c  ./src/relay.js
+f2803c61cbb81161430d8085d0f957ea8a46244aaad396a4813be53223563ac2  ./src/util.js

@@ -1,0 +1,20 @@
+{"ts":1795898844670,"type":"ready","host":{"deviceId":"p1-mock-host","name":"P1 mock dsh host (macOS)","version":"0.3.0-20261129v2","port":47833,"lanIp":"192.168.5.2","jlc":"napi","vault":"hosted","emulatorHint":"10.0.2.2:47833","lanHint":"192.168.5.2:47833","stateFile":"/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/docs/daily/20261129/flutter/e2e/runtime/mock-host-state.json"}}
+[selftest] PASS workspaces/list :: ["P1 Mock Workspace"]
+[selftest] PASS sessions/list :: total=4
+[selftest] PASS sessions/events >48KiB（验证 mesh-rpc 文本分片） :: 113132 B
+[selftest] PASS sessions/events 投影字段
+[selftest] PASS sessions/export/prepare :: archiveBytes=7777 vault=true
+[selftest] PASS prepare.vault（hosted vault 下发 K0） :: depositId=E5AVrUrIENqxxVfGzTuPDQ sessionCwd=/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/docs/daily/20261129/flutter/e2e/runtime/workspace
+[selftest] PASS mesh-bin JLCB 帧重组（3 帧 / 3 块）
+[selftest] PASS 归档 sha256 == prepare.vault.archiveSha :: da0ac6161131c625
+[selftest] PASS JLC decode 回 1200 事件 :: events=1200
+[selftest] PASS vault/open gen0 发放 K0/K1 :: nextGen=1 fresh=true
+[selftest] PASS vault/commit gen1
+[selftest] PASS vault/open gen1（热开柜第二轮）
+[selftest] PASS vault/open 旧 gen 重放被拒（gen-mismatch） :: error=gen-mismatch
+[selftest] PASS vault/open 其它 peer 被拒（peer-mismatch） :: error=peer-mismatch
+[selftest] PASS files/list :: entries=2
+[selftest] PASS files/read :: lines=6
+[selftest] 16/16 PASS
+{"ts":1795898844680,"type":"selftest","passed":16,"total":16,"checks":[{"name":"workspaces/list","ok":true,"detail":"[\"P1 Mock Workspace\"]"},{"name":"sessions/list","ok":true,"detail":"total=4"},{"name":"sessions/events >48KiB（验证 mesh-rpc 文本分片）","ok":true,"detail":"113132 B"},{"name":"sessions/events 投影字段","ok":true,"detail":""},{"name":"sessions/export/prepare","ok":true,"detail":"archiveBytes=7777 vault=true"},{"name":"prepare.vault（hosted vault 下发 K0）","ok":true,"detail":"depositId=E5AVrUrIENqxxVfGzTuPDQ sessionCwd=/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/docs/daily/20261129/flutter/e2e/runtime/workspace"},{"name":"mesh-bin JLCB 帧重组（3 帧 / 3 块）","ok":true,"detail":""},{"name":"归档 sha256 == prepare.vault.archiveSha","ok":true,"detail":"da0ac6161131c625"},{"name":"JLC decode 回 1200 事件","ok":true,"detail":"events=1200"},{"name":"vault/open gen0 发放 K0/K1","ok":true,"detail":"nextGen=1 fresh=true"},{"name":"vault/commit gen1","ok":true,"detail":""},{"name":"vault/open gen1（热开柜第二轮）","ok":true,"detail":""},{"name":"vault/open 旧 gen 重放被拒（gen-mismatch）","ok":true,"detail":"error=gen-mismatch"},{"name":"vault/open 其它 peer 被拒（peer-mismatch）","ok":true,"detail":"error=peer-mismatch"},{"name":"files/list","ok":true,"detail":"entries=2"},{"name":"files/read","ok":true,"detail":"lines=6"}]}
+{"ts":1795898844680,"type":"stopped","uptimeMs":113}

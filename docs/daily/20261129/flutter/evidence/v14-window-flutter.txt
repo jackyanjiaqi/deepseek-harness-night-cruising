@@ -1,0 +1,12 @@
+--------- beginning of main
+11-29 15:30:41.467 14502 14520 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 15:30:41.469 14502 14502 I flutter : [diag/info] [app] Flutter App 启动（诊断已安装）
+11-29 15:30:41.544 14502 14502 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 26ms 
+11-29 15:30:41.546 14502 14502 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 15:30:41.554 14502 14502 I flutter : [mesh] auto staticPeers 由账号 baseUrl 派生：192.168.5.2:47831
+11-29 15:30:41.554 14502 14502 I flutter : [diag/info] [mesh] auto staticPeers=192.168.5.2:47831
+11-29 15:30:41.559 14502 14502 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.15]
+11-29 15:30:41.560 14502 14502 I flutter : [mesh] 已启动：deviceId=phone-k4ZJKLtG5WJMhmfJF_nov4 port=47831 accountTag=(未知，announce 省略 tag)
+11-29 15:30:41.562 14502 14502 I flutter : [discovery] 收到 announce，回执单播 → 192.168.5.2:47831（new=true tailnet=false）
+11-29 15:30:41.562 14502 14502 I flutter : [mesh] 发现 peer：192.168.5.2 (4852f673-fd20-4ac1-9af2-21c5f462ada6) via lan 192.168.5.2:47831
+11-29 15:30:41.562 14502 14502 I flutter : [dsh-account] DshAccountPhase.error: 刷新失败：SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 192.168.5.2, port = 59954

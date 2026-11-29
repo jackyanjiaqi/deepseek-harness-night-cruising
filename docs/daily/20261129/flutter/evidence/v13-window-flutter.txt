@@ -1,0 +1,24 @@
+--------- beginning of main
+11-29 14:59:52.311 12609 12627 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 14:59:52.324 12609 12609 I flutter : [diag/info] [app] Flutter App 启动（诊断已安装）
+11-29 14:59:52.391 12609 12609 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 26ms 
+11-29 14:59:52.395 12609 12609 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 14:59:52.514 12609 12609 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.15]
+11-29 14:59:52.514 12609 12609 I flutter : [mesh] 已启动：deviceId=phone-PpjxoMLOCbIgPR7YaBBDBZ port=47831 accountTag=(未知，announce 省略 tag)
+11-29 15:00:14.469 12609 12609 I flutter : [mesh] auto staticPeers 由账号 baseUrl 派生：192.168.5.2:47831
+11-29 15:00:14.470 12609 12609 I flutter : [diag/info] [mesh] auto staticPeers=192.168.5.2:47831
+11-29 15:00:14.471 12609 12609 I flutter : [discovery] 收到 announce，回执单播 → 192.168.5.2:47831（new=true tailnet=false）
+11-29 15:00:14.471 12609 12609 I flutter : [mesh] 发现 peer：192.168.5.2 (4852f673-fd20-4ac1-9af2-21c5f462ada6) via lan 192.168.5.2:47831
+11-29 15:00:58.316 12609 12878 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 15:00:58.324 12609 12609 I flutter : [diag/info] [app] Flutter App 启动（诊断已安装）
+11-29 15:00:58.384 12609 12609 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 58ms 
+11-29 15:00:58.395 12609 12609 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 15:00:58.431 12609 12609 I flutter : [mesh] auto staticPeers 由账号 baseUrl 派生：192.168.5.2:47831
+11-29 15:00:58.431 12609 12609 I flutter : [diag/info] [mesh] auto staticPeers=192.168.5.2:47831
+11-29 15:00:58.436 12609 12609 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.15]
+11-29 15:00:58.437 12609 12609 I flutter : [mesh] 已启动：deviceId=phone-k4ZJKLtG5WJMhmfJF_nov4 port=47831 accountTag=(未知，announce 省略 tag)
+11-29 15:00:58.447 12609 12609 I flutter : [discovery] 收到 announce，回执单播 → 192.168.5.2:47831（new=true tailnet=false）
+11-29 15:00:58.447 12609 12609 I flutter : [mesh] 发现 peer：192.168.5.2 (4852f673-fd20-4ac1-9af2-21c5f462ada6) via lan 192.168.5.2:47831
+11-29 15:01:21.599 12609 12609 I flutter : [dsh-account] launch token 交换成功：origin=http://192.168.5.2:19878 status=303
+11-29 15:01:21.602 12609 12609 I flutter : [mesh] accountTag 已同步（来自方案 E 账号）：c7go35LHN0djgphCZXhg_v
+11-29 15:01:45.401 12609 12609 I flutter : [diag/info] [diagnostics] 导出诊断日志成功：/storage/emulated/0/Download/NightCruising-logs/flutter-diagnostics-2026-11-29T15-01-45-393774.json

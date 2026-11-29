@@ -1,0 +1,12 @@
+{
+  "_comment": "dsh → 手机；对端 nonce 回显",
+  "message": {
+    "op": "hello-ack",
+    "params": {
+      "nonce": "_-7dzLuqmYh3ZlVEMyIRAP_u3cy7qpmI",
+      "v": "0.1.0-vectors-host",
+      "sig": "boZid-nDr7YAa8Dwd1yXhYFRgsb_F7XidquNH4X9CvdHjO6nJz2Uj-7QRk5P_yMIT7EoYqr7yUYxcKyhhSKrBg"
+    }
+  },
+  "signedBytes": "dsh-account-mesh/v1/hello|_-7dzLuqmYh3ZlVEMyIRAP_u3cy7qpmI|host-vectors-01"
+}

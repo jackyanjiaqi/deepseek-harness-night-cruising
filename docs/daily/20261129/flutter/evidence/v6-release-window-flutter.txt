@@ -1,0 +1,11 @@
+--------- beginning of main
+11-29 06:18:25.346 21170 21188 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 06:18:25.426 21170 21170 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 26ms 
+11-29 06:18:25.428 21170 21170 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 06:18:25.459 21170 21170 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.16, 10.0.2.15]
+11-29 06:18:25.459 21170 21170 I flutter : [mesh] 已启动：deviceId=phone-YUHhvPT_J-jjjBeWTHwsq4 port=47831 accountTag=(未知，announce 省略 tag)
+11-29 06:18:25.462 21170 21170 I flutter : [mesh] 发现 peer：192.168.5.2 (v2accept-lan-01) via lan 192.168.5.2:47832
+11-29 06:18:25.465 21170 21170 I flutter : [dsh-account] owner 会话已建立，但该 dsh 未提供 account/getProfile（fake-account/旧版）→ 账号资料降级显示，mesh/扫码登录仍可用
+11-29 06:18:25.468 21170 21170 I flutter : [dsh-account] account.getState 读取失败（可忽略）：DshHttpException(404): RPC account/getState 失败（HTTP 404）
+11-29 06:19:02.627 21170 21170 I flutter : [dsh-account] launch token 交换成功：origin=http://192.168.5.2:19878 status=303
+11-29 06:19:02.633 21170 21170 I flutter : [mesh] accountTag 已同步（来自方案 E 账号）：c7go35LHN0djgphCZXhg_v

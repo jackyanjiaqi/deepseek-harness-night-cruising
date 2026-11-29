@@ -14,6 +14,7 @@ const FILES = [
   'identity.json',
   'peers.json',
   'settings.json',
+  'tickets.json',
   'mesh.log',
   'hosted-vault/root.key',
   'hosted-vault/ledger.json',

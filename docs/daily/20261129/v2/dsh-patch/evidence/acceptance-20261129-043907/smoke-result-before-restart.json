@@ -1,0 +1,160 @@
+{
+  "at": "2026-11-28T20:38:33.871Z",
+  "base": "http://127.0.0.1:64700",
+  "launchUrl": "http://127.0.0.1:64700/?token=jy9OatqH7M-1I31ldjF1O7HE2UqJSWdgjPvKEbGCPww",
+  "checks": [
+    {
+      "label": "the launch-token URL answers a session cookie",
+      "ok": true,
+      "detail": "303 dsh-auth-GrpiTPk"
+    },
+    {
+      "label": "state is 401 without the owner cookie (S12)",
+      "ok": true,
+      "detail": "401"
+    },
+    {
+      "label": "state answers 200 with the owner cookie",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "label": "real dsh Host reports the rc.18 account-mesh version",
+      "ok": true,
+      "detail": "0.1.0-rc.18"
+    },
+    {
+      "label": "discovery uses the acceptance port",
+      "ok": true,
+      "detail": "47832"
+    },
+    {
+      "label": "state exposes the M3 policy posture",
+      "ok": true,
+      "detail": "{\"requireAccountTag\":false,\"deviceType\":\"desktop\"}"
+    },
+    {
+      "label": "state exposes the C-2 enrollment block",
+      "ok": true,
+      "detail": "{\"enabled\":true,\"pairingTtlMs\":600000,\"pairing\":null,\"tickets\":[],\"account\":{\"status\":\"ready\",\"ready\":true},\"ticketTtlDays\":30}"
+    },
+    {
+      "label": "GET /api/enroll returns the owner enrollment status",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "label": "the pairing code is not issued until the owner asks",
+      "ok": true
+    },
+    {
+      "label": "POST /api/enroll/pairing issues a six-digit single-use code",
+      "ok": true,
+      "detail": "{\"code\":\"492142\",\"createdAt\":1795898313792,\"expiresAt\":1795898913792,\"attemptsLeft\":5}"
+    },
+    {
+      "label": "pairing-code enrollment succeeds without an owner cookie",
+      "ok": true,
+      "detail": "200 {\"ok\":true,\"ticket\":{\"v\":1,\"kind\":\"dsh-mesh/device-ticket\",\"id\":\"zDIbnE7HV5UczSKm\",\"host\":{\"deviceId\":\"v2accept-loopback-01\",\"fingerprint\":\"0GEtv34TB7KobhSrnwt0lT\"},\"subject\":{\"deviceId\":\"phone-v2acce"
+    },
+    {
+      "label": "the enrollment response carries the announce account tag",
+      "ok": true,
+      "detail": "OvFt0zJqZAFn577N-4dHCx"
+    },
+    {
+      "label": "the ticket is bound to the enrolled device key",
+      "ok": true
+    },
+    {
+      "label": "the ticket has a 30-day expiry",
+      "ok": true,
+      "detail": "2592000000"
+    },
+    {
+      "label": "the enrollment response never includes a plaintext account id or token",
+      "ok": true
+    },
+    {
+      "label": "a pairing code is single use",
+      "ok": true,
+      "detail": "410 {\"error\":\"there is no active pairing code; generate a new one in the panel\",\"code\":\"pairing-expired\"}"
+    },
+    {
+      "label": "the enrolled phone appears in peerViews trusted via ticket",
+      "ok": true,
+      "detail": "{\"deviceId\":\"phone-v2accept-mx0vhjk2\",\"shortId\":\"phone-v2…jk2\",\"name\":\"V2 Acceptance Phone\",\"source\":\"trusted\",\"address\":null,\"online\":false,\"trusted\":true,\"revoked\":false,\"revokedAt\":null,\"pendingTrust\":false,\"verified\":false,\"link\":\"offline\",\"rttMs\":null,\"fingerprint\":\"YC4iCx4bH97cavPqm5hekM\",\"pai"
+    },
+    {
+      "label": "the enrolled phone is typed as a phone (M2)",
+      "ok": true,
+      "detail": "phone"
+    },
+    {
+      "label": "the enrolled phone queues no manual trust dialog",
+      "ok": true
+    },
+    {
+      "label": "state lists the issued ticket",
+      "ok": true
+    },
+    {
+      "label": "a wrong pairing code is refused with 403",
+      "ok": true,
+      "detail": "403 {\"error\":\"pairing code does not match (4 attempt(s) left)\",\"code\":\"pairing-incorrect\"}"
+    },
+    {
+      "label": "a malformed device key is refused with 400",
+      "ok": true,
+      "detail": "400 {\"error\":\"publicKeyPem is not a valid public key: error:0900006e:PEM routines:OPENSSL_internal:NO_START_LINE\",\"code\":\"bad-public-key\"}"
+    },
+    {
+      "label": "revoking a ticket also revokes its trust entry",
+      "ok": true,
+      "detail": "200 {\"ok\":true,\"ticketId\":\"zDIbnE7HV5UczSKm\",\"deviceId\":\"phone-v2accept-mx0vhjk2\",\"revoked\":true}"
+    },
+    {
+      "label": "the revoked phone is never reported trusted",
+      "ok": true
+    },
+    {
+      "label": "the revoked ticket is gone from state",
+      "ok": true
+    },
+    {
+      "label": "peers.json keeps the revoked ticket-backed entry (version 3)",
+      "ok": true,
+      "detail": "{\"version\":3,\"entry\":{\"deviceId\":\"phone-v2accept-mx0vhjk2\",\"name\":\"V2 Acceptance Phone\",\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAfYxa9PjJ9JL4W64g0XKgRwHHYTy2FnwCC0qbGISTsk8=\\n-----END PUBLIC KEY-----\\n\",\"fingerprint\":\"YC4iCx4bH97cavPqm5hekM\",\"accountTag\":\"OvFt0zJqZAFn577N-4dHCx\",\"via\":\"ticket\",\"ticketId\":\"zDIbnE7HV5UczSKm\",\"expiresAt\":1798490313795,\"deviceType\":\"phone\",\"trustedAt\":"
+    },
+    {
+      "label": "a revoked device can never be re-enrolled (red line)",
+      "ok": true,
+      "detail": "409 {\"error\":\"this device was revoked; an explicit pair from the panel is required to trust it again\",\"code\":\"device-revoked\"}"
+    },
+    {
+      "label": "tickets.json exists and is 0600",
+      "ok": true,
+      "detail": "600"
+    },
+    {
+      "label": "tickets.json contains no account id or token",
+      "ok": true
+    },
+    {
+      "label": "identity.json and peers.json stay 0600",
+      "ok": true
+    },
+    {
+      "label": "phone-approval bridge answers 200 in the same instance",
+      "ok": true
+    },
+    {
+      "label": "phone-approval exposes its bridge state (pending/pairing/phone)",
+      "ok": true,
+      "detail": "{\"pending\":[],\"decisions\":[],\"cursor\":0,\"pairing\":{\"code\":\"543391\",\"expiresAt\":\"2026-11-28T20:44:43.634Z\",\"ttlMs\":600000},\"phone\":{\"listen\":{\"host\":\"100.103.126.56\",\"port\":47920},\"disabled\":false},\"pe"
+    }
+  ],
+  "passed": 32,
+  "skipped": 0,
+  "failed": 0
+}

@@ -1,0 +1,48 @@
+{
+  "acceptance": null,
+  "account": null,
+  "ack": null,
+  "appVersion": "0.3.0-20261129v3",
+  "bridge": null,
+  "decision": null,
+  "device": {
+    "deviceId": "phone-R0JUL4reLBY1jKTNj5D582",
+    "paDeviceId": "ed25519:LPLUNHMyQ5tLwq4qbeWhxe"
+  },
+  "errors": [
+    "Remote 调用 account/getProfile 失败：404：Host 未暴露对应路由（版本过旧或该插件未启用）"
+  ],
+  "finishedAt": "2026-11-28T21:01:46.333Z",
+  "negatives": null,
+  "noAutoSettle": null,
+  "notification": null,
+  "ok": false,
+  "pair": null,
+  "pending": null,
+  "permissionDeniedPath": null,
+  "rejectPath": null,
+  "schema": "night-cruising-tauri/v2-p3/e2e",
+  "selftest": {
+    "canonicalSample": "GET\n/pa/v1/state?after=3\n1795899000000\nabcdefgh\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "decisions": [
+      "allowed-once",
+      "rejected",
+      "cancelled"
+    ],
+    "deviceId": "ed25519:LPLUNHMyQ5tLwq4qbeWhxe",
+    "paired": false,
+    "pollIntervalMs": 1500,
+    "protocol": 1,
+    "pubKey": "W2kOwlIo-lVDYwwbx4EjxEz1WOw63632RIPmXzovDyc"
+  },
+  "startedAt": "2026-11-28T21:01:45.821Z",
+  "steps": [
+    {
+      "at": "2026-11-28T21:01:45.823Z",
+      "canonicalSample": "GET\n/pa/v1/state?after=3\n1795899000000\nabcdefgh\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "deviceId": "ed25519:LPLUNHMyQ5tLwq4qbeWhxe",
+      "name": "selftest",
+      "ok": true
+    }
+  ]
+}

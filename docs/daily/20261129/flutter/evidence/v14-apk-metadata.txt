@@ -1,0 +1,17 @@
+# v14 Flutter release APK 元数据（保险柜 vault/flutter 应用命名空间，2026-11-29 15:31:44）
+
+APK: apps/flutter/dist/night-cruising-flutter-0.3.0-20261129v14.apk
+bytes: 111188225
+sha256: 68b6ad29ac03b892fc7ab2907eaae3d1b6b1d31e4cb687fce29274e9e9998809
+versionName: 0.3.0-20261129v14 / versionCode: 26112914 / applicationId: com.nightcruising.flutter
+minSdk/targetSdk/compileSdk: 24 / 36 / 36
+ABI: arm64-v8a, armeabi-v7a, x86_64
+权限: CAMERA、POST_NOTIFICATIONS、MANAGE_EXTERNAL_STORAGE + 既有网络/组播
+签名: debug keystore（apksigner verify OK）
+
+libjlc.so 与 staging 对账：
+arm64-v8a MATCH a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98
+armeabi-v7a MATCH 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2
+x86_64 MATCH 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74
+
+v14 变更：保险柜公共根加应用命名空间 → /storage/emulated/0/Documents/NightCruising/vault/flutter（Tauri 用 vault/tauri，互不覆盖/互删）；Kotlin nc/vault.storageStatus 同步；旧共享根 vault/<peer24>/… 不迁移不删除（升级时索引条目忽略并在 UI 提示，可手动清理）；清空/删除只作用 vault/flutter；app 私有 index.json 不变。

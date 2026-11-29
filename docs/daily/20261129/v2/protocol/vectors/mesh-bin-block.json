@@ -1,0 +1,17 @@
+{
+  "_comment": "mesh-bin 通道 JLCB 帧：magic(4) + version(1) + headerLen(2, BE) + header(JSON) + payload",
+  "header": {
+    "transferId": "VecTransfer01",
+    "blockId": 0,
+    "part": 0,
+    "parts": 1
+  },
+  "payloadHex": "4a4c432d7665632d7061796c6f61642d303031",
+  "frameHex": "4a4c434201003d7b227472616e736665724964223a225665635472616e736665723031222c22626c6f636b4964223a302c2270617274223a302c227061727473223a317d4a4c432d7665632d7061796c6f61642d303031",
+  "frameBase64": "SkxDQgEAPXsidHJhbnNmZXJJZCI6IlZlY1RyYW5zZmVyMDEiLCJibG9ja0lkIjowLCJwYXJ0IjowLCJwYXJ0cyI6MX1KTEMtdmVjLXBheWxvYWQtMDAx",
+  "layout": {
+    "magic": "JLCB",
+    "version": 1,
+    "headerLengthBigEndianBytes": 2
+  }
+}

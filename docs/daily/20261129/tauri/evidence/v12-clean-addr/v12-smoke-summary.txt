@@ -1,0 +1,13 @@
+v12 最终包 · release 冒烟 + 回归摘要（emulator-5554；release 非 debuggable → adb + 截图）
+版本：0.3.0-20261129v12 / 26112912（dumpsys 实测；清洁安装：先 uninstall 清历史 staticPeers）
+1) 网络页主界面文案（v12-release-02-network-top.png / 03-network-scrolled.png）
+   - staticPeers label：「可选；逗号分隔，例如 192.168.1.10:47831 或 100.x.x.x:47831」
+   - placeholder：「192.168.1.10:47831（可选）」；输入框默认空（清洁安装）
+   - 无「10.0.2.2」主文案；模拟器说明仅在默认收起的「▶ 开发联调（模拟器）」details 内（明确真机不可达/普通用户不需要）
+   - 默认 accountTag 未设置、staticPeers 空、账号 baseUrl 空（占位符为 http://192.168.1.5:3000/）
+2) 回归（debug v12，emulator）
+   - input-focus-e2e：ok=true（5 输入框 4.5s 不缩、可输入）
+   - ui-stability-e2e：ok=true，54/54 GREEN（flow/immersive、details 30s 不收起、滚动/焦点保持、禁缩放、缓存 chips）
+   - diag-export-e2e：ok=true，21/21 GREEN（双入口导出、JSON 字段、token 脱敏）
+3) release 回归：flow 布局整页滚动/header sticky、details 折叠/缩放（debug CDP 证据）无回归；版本 v12；无崩溃
+结论：PASS（10.0.2.2 已从真机主界面/占位符移除；模拟器联调能力（SDP 改写）仅代码内按条件生效）

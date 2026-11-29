@@ -1,0 +1,18 @@
+# apply after 20261129T043131
+$ git status --short
+?? docs/daily/20261129/
+?? plugins/phone-approval/
+$ git diff --stat
+$ find plugins/phone-approval
+plugins/phone-approval/README.md
+plugins/phone-approval/client.js
+plugins/phone-approval/cordis.patch.yml
+plugins/phone-approval/index.js
+plugins/phone-approval/package.json
+plugins/phone-approval/spike/p0-phone-approval.mjs
+plugins/phone-approval/src/bridge-routes.js
+plugins/phone-approval/src/log.js
+plugins/phone-approval/src/pairing.js
+plugins/phone-approval/src/phone-server.js
+plugins/phone-approval/src/relay.js
+plugins/phone-approval/src/util.js

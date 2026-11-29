@@ -1,0 +1,43 @@
+# Bundle layer for dsh-phone-approval.
+#
+# The plugin is safe by default: the observer only delegates (`next()`), so a
+# Host with no paired phone behaves exactly as before. The phone channel binds
+# only a concrete LAN/Tailscale IPv4 (never a wildcard) and requires Ed25519
+# pairing before it accepts anything.
+#
+# Override from the profile's cordis.patch.yml, for example:
+#
+# - id: phone-approval
+#   config:
+#     enabled: false
+#     phoneHost: 100.64.0.5
+#     phonePort: 47920
+#     pairCode: '123456'
+- insert:
+    - id: phone-approval
+      name: dsh-phone-approval
+      config:
+        # Set false to unload the whole capability (zero behavior difference).
+        enabled: true
+        # Empty = auto: prefer a Tailscale CGNAT IPv4, else the first private
+        # IPv4, else the phone channel stays disabled (never a wildcard bind).
+        # phoneHost: ''
+        # Empty port falls back to 47920; 0 asks the OS for a free port.
+        # phonePort: 47920
+        # Fixed pairing code for controlled deployments; omitted = generated and
+        # printed in the plugin log / exposed to the desktop bridge.
+        # pairCode: ''
+        # dataDir defaults to $DSH_HOME/phone-approval (identity/peers/relay log).
+        # Debug logging is on unless explicitly false.
+        # debug: true
+        #
+        # ── Acceptance-test only: synthetic approval injection ─────────────────
+        # OFF by default and DOUBLE-GATED (do NOT set this in a production
+        # profile): it also requires the launch env PHONE_APPROVAL_ACCEPTANCE=1,
+        # which profile configuration cannot set. With the gate off, the
+        # /phone-approval/api/acceptance/* routes answer 404 and nothing changes.
+        # On = `POST /phone-approval/api/acceptance/approval` (owner session)
+        # creates a synthetic pending that the paired phone settles through the
+        # real relay/phone routes; it is NOT a dsh session approval and writes no
+        # approval/asked|approval/decided audit. See README.md "验收注入".
+        # acceptanceTest: false

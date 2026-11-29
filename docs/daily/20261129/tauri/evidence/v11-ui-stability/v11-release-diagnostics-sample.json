@@ -1,0 +1,434 @@
+{
+  "appVersion": "0.3.0-20261129v11",
+  "generatedAt": "2026-11-29T01:05:59Z",
+  "native": {
+    "account": {
+      "accountTag": null,
+      "baseUrl": "http://192.168.5.2:64700/",
+      "lastError": null,
+      "meshSummary": null,
+      "paired": true,
+      "profile": null
+    },
+    "approval": {
+      "cursor": 0,
+      "deviceId": "ed25519:M4du2Bu-VRiG0kPPVYDst1",
+      "lastError": null,
+      "lastPollAt": 0,
+      "paired": false
+    },
+    "arch": "aarch64",
+    "device": {
+      "androidRelease": null,
+      "androidSdk": null,
+      "arch": "aarch64",
+      "manufacturer": null,
+      "model": null,
+      "os": "android"
+    },
+    "exportedAtUnixMs": 1795914359235,
+    "identity": {
+      "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+      "fingerprint": "1hLHxchF1njn3U1HcAOG66"
+    },
+    "notificationPermission": "granted",
+    "p2p": {
+      "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+      "accountTagSource": "debug-override",
+      "boundPort": 47892,
+      "config": {
+        "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+        "autoTrustSameAccount": false,
+        "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+        "discoveryPort": 47892,
+        "name": "Android · 夜间巡航",
+        "staticPeers": [
+          "10.0.2.2:47930"
+        ],
+        "version": "0.2.2-v2-p0"
+      },
+      "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+      "lastError": null,
+      "peers": [],
+      "rttMs": null,
+      "running": true,
+      "stats": {
+        "announcesRecv": 0,
+        "announcesSent": 5,
+        "connectedAt": null,
+        "dcRecvBytes": 0,
+        "dcSentBytes": 0,
+        "framesDropped": 0,
+        "framesRecv": 0,
+        "framesSent": 0,
+        "lastAnnounceAt": 1795914358556,
+        "lastMeasuredBps": 0,
+        "lastSignalAt": 0,
+        "measuredAt": 0,
+        "otherAccounts": 0,
+        "rate": {
+          "at": 0,
+          "bytesPerSecond": 0,
+          "dcRecvBytes": 0,
+          "dcSentBytes": 0
+        },
+        "signalsRecv": 0,
+        "signalsSent": 0,
+        "udpRecvBytes": 1830,
+        "udpSentBytes": 9513
+      },
+      "trust": [
+        {
+          "address": "10.0.2.2",
+          "addrs": [],
+          "deviceId": "host-p1-mac",
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910124069,
+          "dshTrustSource": "revoke-notice",
+          "fingerprint": "OMczwgYIxOauISSVfhukH_",
+          "lastSeenAt": 1795910124068,
+          "link": "offline",
+          "localReaffirmed": true,
+          "localTrusted": true,
+          "name": "P1 dsh host (macOS)",
+          "online": false,
+          "pairCode": "269192",
+          "port": 47930,
+          "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTN5c1htRVYzd0Y4enNDRnhWM2VEZnVIQ0lJUVU4R082cVY1WlFkRkJHU1k9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+          "revoked": false,
+          "revokedAt": null,
+          "rttMs": null,
+          "shortId": "host-p1-mac",
+          "signalsRecv": 0,
+          "signalsSent": 0,
+          "source": "trusted",
+          "transfer": {
+            "calls": 0,
+            "lastAt": 0,
+            "receivedBytes": 0,
+            "sentBytes": 0
+          },
+          "trusted": true,
+          "trustedAt": 1795909667983,
+          "verified": false,
+          "version": null
+        },
+        {
+          "address": "192.168.5.2",
+          "addrs": [],
+          "deviceId": "v2accept-lan-01",
+          "dshTrust": null,
+          "dshTrustAt": null,
+          "dshTrustSource": null,
+          "fingerprint": "0GEtv34TB7KobhSrnwt0lT",
+          "lastSeenAt": 1795909663276,
+          "link": "offline",
+          "localReaffirmed": true,
+          "localTrusted": true,
+          "name": "192.168.5.2",
+          "online": false,
+          "pairCode": "419684",
+          "port": 47832,
+          "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQUttTjU4V3J6N0c1SXZRazM2MVZLSXF0TUE2OFhrcCt3WjRNU3o1MU5XemM9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+          "revoked": false,
+          "revokedAt": null,
+          "rttMs": null,
+          "shortId": "v2accept…-01",
+          "signalsRecv": 0,
+          "signalsSent": 0,
+          "source": "trusted",
+          "transfer": {
+            "calls": 0,
+            "lastAt": 0,
+            "receivedBytes": 0,
+            "sentBytes": 0
+          },
+          "trusted": true,
+          "trustedAt": 1795909280214,
+          "verified": false,
+          "version": null
+        }
+      ]
+    },
+    "packageId": "com.nightcruising.tauri",
+    "platform": "android",
+    "startedAtUnixMs": 1795914343548,
+    "versionCode": 26112911,
+    "versionName": "0.3.0-20261129v11"
+  },
+  "payload": {
+    "account": {
+      "accountTag": null,
+      "baseUrl": "http://192.168.5.2:64700/",
+      "cookiePresent": true,
+      "lastError": null,
+      "lastRefreshAt": null,
+      "meshState": null,
+      "meshSummary": null,
+      "paired": true,
+      "pairedAt": 1795909279076,
+      "profile": null,
+      "securityLevel": "P0：Cookie 经 AES-256-GCM 加密落盘（密钥来自设备 seed，非硬件隔离）；P2 升级 Android Keystore 信封加密",
+      "sessionFile": "/data/user/0/com.nightcruising.tauri/account-session.enc"
+    },
+    "app": {
+      "appVersion": "0.3.0-20261129v11",
+      "currentPage": "settings",
+      "identity": {
+        "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+        "accountTagSource": "debug-override",
+        "createdAt": 1795905390995,
+        "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+        "fingerprint": "1hLHxchF1njn3U1HcAOG66",
+        "identityFile": "/data/user/0/com.nightcruising.tauri/identity.json",
+        "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTZHbk9qeC9aaWJ0aTZTR093RkpIbFFScWdXQkI2aVJYR0x5VzJrN1dBN0U9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA6GnOjx/Zibti6SGOwFJHlQRqgWBB6iRXGLyW2k7WA7E=\n-----END PUBLIC KEY-----\n",
+        "securityLevel": "P0: seed 明文 0600（Android Keystore 信封加密为 P2）"
+      },
+      "language": "en-US",
+      "notificationPermission": "granted",
+      "platform": "tauri-android-webview",
+      "screen": {
+        "devicePixelRatio": 2.625,
+        "height": 915,
+        "viewportHeight": 915,
+        "viewportWidth": 412,
+        "width": 412
+      },
+      "timezone": "Asia/Shanghai",
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; sdk_gphone64_arm64 Build/BE2A.250530.026.F3; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/133.0.6943.137 Mobile Safari/537.36"
+    },
+    "approvals": {
+      "events": [],
+      "notification": {
+        "notified": [],
+        "pendingCount": 0,
+        "permission": "granted"
+      },
+      "view": {
+        "acks": [],
+        "baseUrl": "http://192.168.5.2:47920/",
+        "cursor": 0,
+        "deviceId": "ed25519:M4du2Bu-VRiG0kPPVYDst1",
+        "lastError": null,
+        "lastPollAt": 0,
+        "notificationPermission": "granted",
+        "paired": false,
+        "pairedAt": 0,
+        "pending": [],
+        "protocol": 1,
+        "server": null
+      }
+    },
+    "errors": [],
+    "generatedAt": "2026-11-29T09:05:59+08:00",
+    "generatedAtUtc": "2026-11-29T01:05:59.227Z",
+    "logs": [
+      {
+        "at": "2026-11-29T09:05:43+08:00",
+        "atUtc": "2026-11-29T01:05:43.656Z",
+        "level": "info",
+        "message": "诊断日志模块已加载，全局错误/console 捕获已启用",
+        "source": "diag"
+      },
+      {
+        "at": "2026-11-29T09:05:44+08:00",
+        "atUtc": "2026-11-29T01:05:44.924Z",
+        "level": "info",
+        "message": "[P3 自检] selftest OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T09:05:44+08:00",
+        "atUtc": "2026-11-29T01:05:44.928Z",
+        "level": "info",
+        "message": "[P3 自检] account_pair OK",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T09:05:44+08:00",
+        "atUtc": "2026-11-29T01:05:44.931Z",
+        "level": "info",
+        "message": "[P3 自检] 失败：bridge 请求失败：error sending request for url (http://192.168.5.2:64700/phone-approval/api/state)",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T09:05:44+08:00",
+        "atUtc": "2026-11-29T01:05:44.933Z",
+        "level": "info",
+        "message": "[P3 自检] 报告已写入 /data/user/0/com.nightcruising.tauri/p3-e2e-report.json",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T09:05:59+08:00",
+        "atUtc": "2026-11-29T01:05:59.227Z",
+        "level": "info",
+        "message": "用户触发导出诊断日志（source=settings）",
+        "source": "diag"
+      }
+    ],
+    "mesh": {
+      "settings": {
+        "accountTagOverride": "u_rmcvHnSYQbMlUETsuImg",
+        "autoTrustSameAccount": false,
+        "discoveryPort": 47892,
+        "displayName": "Android · 夜间巡航",
+        "dshBaseUrl": "http://192.168.5.2:64700/",
+        "staticPeers": [
+          "10.0.2.2:47930"
+        ],
+        "vaultRoot": ""
+      },
+      "status": {
+        "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+        "accountTagSource": "debug-override",
+        "boundPort": 47892,
+        "config": {
+          "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+          "autoTrustSameAccount": false,
+          "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+          "discoveryPort": 47892,
+          "name": "Android · 夜间巡航",
+          "staticPeers": [
+            "10.0.2.2:47930"
+          ],
+          "version": "0.2.2-v2-p0"
+        },
+        "deviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+        "deviceName": "Android · 夜间巡航",
+        "lastError": null,
+        "localAddrs": [
+          "10.0.2.15"
+        ],
+        "peers": [],
+        "revoked": [],
+        "rttMs": null,
+        "running": true,
+        "stateFile": "/data/user/0/com.nightcruising.tauri/p2p-state.json",
+        "stats": {
+          "announcesRecv": 0,
+          "announcesSent": 5,
+          "connectedAt": null,
+          "dcRecvBytes": 0,
+          "dcSentBytes": 0,
+          "framesDropped": 0,
+          "framesRecv": 0,
+          "framesSent": 0,
+          "lastAnnounceAt": 1795914358556,
+          "lastMeasuredBps": 0,
+          "lastSignalAt": 0,
+          "measuredAt": 0,
+          "otherAccounts": 0,
+          "rate": {
+            "at": 0,
+            "bytesPerSecond": 0,
+            "dcRecvBytes": 0,
+            "dcSentBytes": 0
+          },
+          "signalsRecv": 0,
+          "signalsSent": 0,
+          "udpRecvBytes": 1830,
+          "udpSentBytes": 9513
+        },
+        "trust": [
+          {
+            "address": "10.0.2.2",
+            "addrs": [],
+            "deviceId": "host-p1-mac",
+            "dshTrust": "revoked",
+            "dshTrustAt": 1795910124069,
+            "dshTrustSource": "revoke-notice",
+            "fingerprint": "OMczwgYIxOauISSVfhukH_",
+            "lastSeenAt": 1795910124068,
+            "link": "offline",
+            "localReaffirmed": true,
+            "localTrusted": true,
+            "name": "P1 dsh host (macOS)",
+            "online": false,
+            "pairCode": "269192",
+            "port": 47930,
+            "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTN5c1htRVYzd0Y4enNDRnhWM2VEZnVIQ0lJUVU4R082cVY1WlFkRkJHU1k9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+            "revoked": false,
+            "revokedAt": null,
+            "rttMs": null,
+            "shortId": "host-p1-mac",
+            "signalsRecv": 0,
+            "signalsSent": 0,
+            "source": "trusted",
+            "transfer": {
+              "calls": 0,
+              "lastAt": 0,
+              "receivedBytes": 0,
+              "sentBytes": 0
+            },
+            "trusted": true,
+            "trustedAt": 1795909667983,
+            "verified": false,
+            "version": null
+          },
+          {
+            "address": "192.168.5.2",
+            "addrs": [],
+            "deviceId": "v2accept-lan-01",
+            "dshTrust": null,
+            "dshTrustAt": null,
+            "dshTrustSource": null,
+            "fingerprint": "0GEtv34TB7KobhSrnwt0lT",
+            "lastSeenAt": 1795909663276,
+            "link": "offline",
+            "localReaffirmed": true,
+            "localTrusted": true,
+            "name": "192.168.5.2",
+            "online": false,
+            "pairCode": "419684",
+            "port": 47832,
+            "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQUttTjU4V3J6N0c1SXZRazM2MVZLSXF0TUE2OFhrcCt3WjRNU3o1MU5XemM9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+            "revoked": false,
+            "revokedAt": null,
+            "rttMs": null,
+            "shortId": "v2accept…-01",
+            "signalsRecv": 0,
+            "signalsSent": 0,
+            "source": "trusted",
+            "transfer": {
+              "calls": 0,
+              "lastAt": 0,
+              "receivedBytes": 0,
+              "sentBytes": 0
+            },
+            "trusted": true,
+            "trustedAt": 1795909280214,
+            "verified": false,
+            "version": null
+          }
+        ],
+        "trustEvents": []
+      },
+      "ui": {
+        "links": [],
+        "peers": [],
+        "rttMs": null
+      }
+    },
+    "moduleLogs": [
+      {
+        "message": "9:05:44 AM [P3 自检] 报告已写入 /data/user/0/com.nightcruising.tauri/p3-e2e-report.json",
+        "source": "approvals"
+      },
+      {
+        "message": "9:05:44 AM [P3 自检] 失败：bridge 请求失败：error sending request for url (http://192.168.5.2:64700/phone-approval/api/state)",
+        "source": "approvals"
+      },
+      {
+        "message": "9:05:44 AM [P3 自检] account_pair OK",
+        "source": "approvals"
+      },
+      {
+        "message": "9:05:44 AM [P3 自检] selftest OK",
+        "source": "approvals"
+      }
+    ],
+    "schema": "night-cruising-tauri/diagnostics/frontend/v1"
+  },
+  "schema": "night-cruising-tauri/diagnostics/v1"
+}

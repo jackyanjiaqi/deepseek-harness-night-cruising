@@ -1,0 +1,138 @@
+{
+  "schema": "night-cruising/flutter-diagnostics/1",
+  "generatedAt": "2026-11-29T09:30:41.402113",
+  "app": {
+    "versionName": "0.3.0-20261129v12",
+    "versionCode": 26112912,
+    "applicationId": "com.nightcruising.flutter",
+    "webViewBaseUrl": "https://deepseek-harness.partyplay.top/"
+  },
+  "device": {
+    "manufacturer": "Google",
+    "model": "sdk_gphone64_arm64",
+    "brand": "google",
+    "androidRelease": "16",
+    "sdkInt": 36,
+    "platform": "android"
+  },
+  "network": {
+    "type": "cellular",
+    "vpnActive": "false",
+    "interfaces": [
+      {
+        "name": "eth0",
+        "addresses": [
+          "10.0.2.15"
+        ]
+      }
+    ],
+    "localIPs": [
+      "10.0.2.15"
+    ],
+    "tailnetIPs": [],
+    "udpBoundPort": 47831,
+    "localAddresses": [
+      "10.0.2.15"
+    ]
+  },
+  "identity": {
+    "deviceId": "phone-Y7LbY54gOc6t4j2u1qU-On",
+    "fingerprint": "Y7LbY54gOc6t4j2u1qU-On",
+    "accountTag": null,
+    "accountUserId": null,
+    "identityPersistent": true,
+    "identityWarning": null
+  },
+  "mesh": {
+    "running": true,
+    "starting": false,
+    "boundPort": 47831,
+    "localAddresses": [
+      "10.0.2.15"
+    ],
+    "staticPeers": [],
+    "channels": {
+      "lan": {
+        "announces": 6,
+        "replies": 0,
+        "lastAnnounceAt": 1795915838131,
+        "lastReplyAt": 0
+      },
+      "tailnet": {
+        "probes": 0,
+        "replies": 0
+      },
+      "received": {
+        "announce": 0,
+        "query": 0,
+        "sig": 0
+      },
+      "sent": {
+        "announceReplies": 0,
+        "queryReplies": 0
+      }
+    },
+    "error": null,
+    "webrtcError": null,
+    "signalingEvents": [],
+    "peers": []
+  },
+  "account": {
+    "phase": "needsPairing",
+    "hasSession": false,
+    "baseUrl": "",
+    "userId": null,
+    "name": null,
+    "profileDegradedReason": null,
+    "error": null,
+    "lastSyncAt": null
+  },
+  "approval": {
+    "phase": "unconfigured",
+    "paired": false,
+    "baseUrl": "",
+    "pendingCount": 0,
+    "lastError": null
+  },
+  "native": {
+    "jlcAvailable": true,
+    "jlcVersion": "0.1.0+jlc1+ncv3",
+    "error": null
+  },
+  "logs": {
+    "count": 5,
+    "maxEntries": 800,
+    "entries": [
+      {
+        "at": "2026-11-29T09:30:12.940840",
+        "level": "info",
+        "source": "app",
+        "message": "Flutter App 启动（诊断已安装）"
+      },
+      {
+        "at": "2026-11-29T09:30:12.995267",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 27ms "
+      },
+      {
+        "at": "2026-11-29T09:30:12.997048",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json"
+      },
+      {
+        "at": "2026-11-29T09:30:13.127295",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.15]"
+      },
+      {
+        "at": "2026-11-29T09:30:13.127498",
+        "level": "debug",
+        "source": "debugPrint",
+        "message": "[mesh] 已启动：deviceId=phone-Y7LbY54gOc6t4j2u1qU-On port=47831 accountTag=(未知，announce 省略 tag)"
+      }
+    ]
+  }
+}

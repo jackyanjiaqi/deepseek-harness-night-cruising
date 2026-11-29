@@ -1,0 +1,15 @@
+{
+  "capturedAt": "2026-11-29T04:29:42.965273+08:00",
+  "phase": "after-re-pair-and-app-restart",
+  "note": "host forget → app 收到 revoke 断链（截图+日志）；host pair 后重启 App，链路重新 verified（re-pair 恢复）",
+  "peer": {
+    "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+    "link": "connecting",
+    "verified": false,
+    "trusted": true,
+    "revoked": false,
+    "rttMs": null,
+    "pairCode": "167546",
+    "version": null
+  }
+}

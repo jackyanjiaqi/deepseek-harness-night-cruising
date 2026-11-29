@@ -1,0 +1,70 @@
+{
+  "version": 3,
+  "peers": [
+    {
+      "deviceId": "manual-device",
+      "name": "manual",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHrJIjWNibJSdSD7LRTdfMYc0iUjP7V+5kZ8JYg/PaLk=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "f4",
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "via": "manual",
+      "ticketId": null,
+      "expiresAt": null,
+      "deviceType": null,
+      "trustedAt": 1795897989561,
+      "lastSeen": 1795897989561,
+      "address": null,
+      "port": null,
+      "revoked": false,
+      "revokedAt": null
+    },
+    {
+      "deviceId": "ticket-device",
+      "name": "phone",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19A3OnD44RD34wx3ZspyPzDXiCd0UEOVNZ2lxr8CpOU=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "f3",
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "via": "ticket",
+      "ticketId": "ticket-1",
+      "expiresAt": 1795898049560,
+      "deviceType": "phone",
+      "trustedAt": 1795897989560,
+      "lastSeen": 1795897989560,
+      "address": null,
+      "port": null,
+      "revoked": false,
+      "revokedAt": null
+    },
+    {
+      "deviceId": "old-device",
+      "name": "old",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19A3OnD44RD34wx3ZspyPzDXiCd0UEOVNZ2lxr8CpOU=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "f1",
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "via": "manual",
+      "ticketId": null,
+      "expiresAt": null,
+      "deviceType": null,
+      "trustedAt": 1,
+      "lastSeen": 1795897989562,
+      "address": "192.168.1.9",
+      "port": 47831,
+      "revoked": false,
+      "revokedAt": null
+    },
+    {
+      "deviceId": "revoked-device",
+      "name": "old-revoked",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHrJIjWNibJSdSD7LRTdfMYc0iUjP7V+5kZ8JYg/PaLk=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "f2",
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "trustedAt": 3,
+      "revoked": true,
+      "revokedAt": 4,
+      "via": "account",
+      "ticketId": null,
+      "expiresAt": null,
+      "deviceType": null
+    }
+  ]
+}

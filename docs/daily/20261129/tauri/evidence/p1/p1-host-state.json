@@ -1,0 +1,110 @@
+{
+  "type": "state",
+  "status": "ready",
+  "version": "p1-host-rc.18",
+  "device": {
+    "id": "host-p1-mac",
+    "name": "P1 dsh host (macOS)",
+    "fingerprint": "OMczwgYIxOauISSVfhukH_",
+    "directory": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/dsh-home/account-mesh"
+  },
+  "account": {
+    "status": "ready",
+    "tag": "u_rmcv…"
+  },
+  "codec": {
+    "edition": "night-cruising",
+    "editionSource": "config",
+    "mode": "jlc",
+    "desired": "on",
+    "active": true,
+    "available": true,
+    "pendingRestart": false,
+    "reason": "active",
+    "nativeVersion": null,
+    "links": {
+      "download": null,
+      "featured": {
+        "label": "插件精选",
+        "url": "https://deepseek-harness.partyplay.top/plugins.html",
+        "hint": "发现更多为夜间巡航优化的插件。"
+      }
+    },
+    "linksStatus": "stale",
+    "linksFetchedAt": null
+  },
+  "vault": {
+    "mode": "hosted",
+    "containers": 0,
+    "bytes": 0,
+    "peers": 0,
+    "pending": 0
+  },
+  "discovery": {
+    "port": 47900
+  },
+  "peers": [
+    {
+      "deviceId": "phone-jxIlGAlMiDpkrEcRuWN2lt",
+      "shortId": "phone-jx…2lt",
+      "name": "Android · 夜间巡航 (Tauri P1)",
+      "source": "lan",
+      "address": "127.0.0.1",
+      "online": true,
+      "trusted": true,
+      "verified": true,
+      "link": "open",
+      "rttMs": 3,
+      "deviceType": null
+    },
+    {
+      "deviceId": "phone-5Yv9qRVtJn7ROr_JwNS7PS",
+      "shortId": "phone-5Y…7PS",
+      "name": "Android · 夜间巡航 (Tauri P1)",
+      "source": "trusted",
+      "address": null,
+      "online": false,
+      "trusted": true,
+      "verified": false,
+      "link": "offline",
+      "rttMs": null,
+      "deviceType": null
+    }
+  ],
+  "transfer": {
+    "calls": 48,
+    "sentBytes": 20894,
+    "receivedBytes": 6366,
+    "peers": 1
+  },
+  "sessions": [
+    {
+      "id": "p1-session-small",
+      "title": "P1 small session",
+      "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/alpha/night-cruising-apps",
+      "bytes": 5192
+    },
+    {
+      "id": "p1-session-big",
+      "title": "P1 big session (~7MB)",
+      "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/alpha/night-cruising-apps",
+      "bytes": 7426779
+    },
+    {
+      "id": "p1-session-beta",
+      "title": "P1 beta workspace session",
+      "cwd": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/beta/game-upscale-8k-engine",
+      "bytes": 25388
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "p1-ws-alpha",
+      "path": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/alpha/night-cruising-apps"
+    },
+    {
+      "id": "p1-ws-beta",
+      "path": "/Users/tennisprince/workspace/game-upscale-8k-engine/night-cruising-apps/.toolchain/v2-p1/workspaces/beta/game-upscale-8k-engine"
+    }
+  ]
+}

@@ -1,0 +1,1277 @@
+{
+  "schema": "night-cruising-tauri/v9/trust-e2e",
+  "tag": "debug-v9",
+  "startedAt": "2026-11-28T23:41:14.839Z",
+  "appVersion": "0.3.0-20261129v9",
+  "deviceId": "v2accept-lan-01",
+  "scenarios": {
+    "initial": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:41:44.858Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:45.364Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:45.873Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        }
+      ],
+      "state": {
+        "at": "2026-11-28T23:41:44.855Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909280214,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    "A": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:41:47.885Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:48.390Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:48.896Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:49.403Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:49.908Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:50.417Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:50.922Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:51.430Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:51.936Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:52.442Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:52.951Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:41:53.461Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "closed",
+          "trustEvents": [
+            {
+              "at": 1795909280214,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795909306355,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        }
+      ]
+    },
+    "A_restart": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:41:59.441Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:00.248Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:01.055Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:01.863Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:02.672Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:03.477Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:04.284Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:05.090Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:05.899Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:06.707Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:07.515Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:42:08.320Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": []
+        }
+      ]
+    },
+    "C": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:42:08.330Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:08.836Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:09.346Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:09.855Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:10.361Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:10.866Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:11.371Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:11.878Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:12.387Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:12.896Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        }
+      ]
+    },
+    "B": {
+      "state": {
+        "at": "2026-11-28T23:42:45.721Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909328300,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    "D": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:42:45.733Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:46.237Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:46.746Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:47.252Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:47.759Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:48.263Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:48.773Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:49.281Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:49.789Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:50.298Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:50.803Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:42:51.310Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "unknown",
+          "dshTrustAt": null,
+          "verified": false,
+          "link": "idle",
+          "trustEvents": [
+            {
+              "at": 1795909328300,
+              "deviceId": "v2accept-lan-01",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "checks": [
+    {
+      "name": "initial-pair-verified",
+      "ok": false,
+      "state": {
+        "at": "2026-11-28T23:41:44.855Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909280214,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A-dsh-trust-revoked-observed",
+      "ok": false,
+      "last": {
+        "at": "2026-11-28T23:41:53.461Z",
+        "localTrusted": false,
+        "revoked": true,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "closed",
+        "trustEvents": [
+          {
+            "at": 1795909280214,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          },
+          {
+            "at": 1795909306355,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "user-forget"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A-banner-state-persistent",
+      "ok": false,
+      "last": {
+        "at": "2026-11-28T23:41:53.461Z",
+        "localTrusted": false,
+        "revoked": true,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "closed",
+        "trustEvents": [
+          {
+            "at": 1795909280214,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          },
+          {
+            "at": 1795909306355,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "user-forget"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A-no-jitter-after-converged",
+      "ok": true,
+      "values": [
+        "unknown",
+        "unknown",
+        "unknown",
+        "unknown",
+        "unknown",
+        "unknown"
+      ]
+    },
+    {
+      "name": "A-banner-visible-in-ui",
+      "ok": false,
+      "banner": null
+    },
+    {
+      "name": "A-restart-stable-no-flap",
+      "ok": true,
+      "last": {
+        "at": "2026-11-28T23:42:08.320Z",
+        "localTrusted": false,
+        "revoked": true,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": []
+      }
+    },
+    {
+      "name": "C-local-trusted-after-user-pair",
+      "ok": true,
+      "last": {
+        "at": "2026-11-28T23:42:12.896Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909328300,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "C-no-fake-recovery",
+      "ok": false,
+      "last": {
+        "at": "2026-11-28T23:42:12.896Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909328300,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "C-local-trust-not-flapping",
+      "ok": true,
+      "values": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "C-banner-still-visible",
+      "ok": false,
+      "banner": null
+    },
+    {
+      "name": "B-verified-after-dsh-pair",
+      "ok": false,
+      "state": {
+        "at": "2026-11-28T23:42:45.721Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909328300,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "B-dsh-trust-verified",
+      "ok": false,
+      "state": {
+        "at": "2026-11-28T23:42:45.721Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909328300,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "B-banner-gone",
+      "ok": true,
+      "banner": null
+    },
+    {
+      "name": "D-local-trusted-false",
+      "ok": false,
+      "last": {
+        "at": "2026-11-28T23:42:51.310Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909328300,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "D-dsh-trust-revoked",
+      "ok": false,
+      "last": {
+        "at": "2026-11-28T23:42:51.310Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "unknown",
+        "dshTrustAt": null,
+        "verified": false,
+        "link": "idle",
+        "trustEvents": [
+          {
+            "at": 1795909328300,
+            "deviceId": "v2accept-lan-01",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "D-banner-visible",
+      "ok": false,
+      "banner": null
+    },
+    {
+      "name": "diagnostics-export-works",
+      "ok": true,
+      "path": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261128-234251-0.3.0-20261129v9-core.json"
+    }
+  ],
+  "ok": false,
+  "diagnosticsPath": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261128-234251-0.3.0-20261129v9-core.json",
+  "finishedAt": "2026-11-28T23:42:51.846Z"
+}

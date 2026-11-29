@@ -1,0 +1,13 @@
+v9 最终包 · release 冒烟摘要（emulator-5554；release 非 debuggable → adb 坐标 + dumpsys + 截图）
+版本：0.3.0-20261129v9 / 26112909（dumpsys 实测）
+覆盖安装（保留 debug 数据）：PASS
+ 1) 首页 header「NIGHT CRUISING · 0.3.0-20261129V9」；审批页「审批通道已配对」+ 通知权限 granted → v9-release-01-home.png
+ 2) 解除配对确认 → 未配对表单；上方多码来源说明「这里的 6 位码来自『手机审批通道』(phone-approval) 面板…」→ 03/04.png
+ 3) 输入 650365 → 等 3s（mInputShown=true）→ 失焦：值仍 650365（不掉位；v6 旧包会掉最后一位）→ 05/06.png
+ 4) 点「配对」：醒目中文「操作未完成 / 审批配对码错误或已过期：请回 dsh『设置 → 手机审批通道』面板刷新 6 位码后重试（一次性、约 10 分钟有效）。注意不要误用『同账号互联』的设备配对码。」且值保留 → 07.png
+ 5) 点「导出诊断日志」：生成 /storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261128-235806-0.3.0-20261129v9.json（20,424 B）；adb pull 成功 → 08.png + 本地样例 json
+ 6) 导出校验：schema=night-cruising-tauri/diagnostics/v1；app/native version=0.3.0-20261129v9/26112909；logs=22、moduleLogs=18；approvals.view.lastError={code:unauthorized,error:bad-code,status:401}；account/mesh 齐；未脱敏 token 串 0 个（token= 均为 ***）
+ 7) 网络页信任 UI：peer 两行「本机信任 dsh / dsh 侧信任本机（含来源 revoke-notice+时间）」；dsh 撤销持久 banner（含恢复 3 步 + 复制 deviceId）；账号卡明确「粘贴的是带 token 的链接（owner URL，不是 6 位数字码）」→ 09-trust-ui.png
+ 8) 无崩溃；进程存活、UI 响应正常
+结论：PASS（配对输入不掉位+有点击反馈、导出日志可用且脱敏、信任语义/多码文案可见、版本 v9）
+注：release 环境 native device.model/androidSdk 取不到（Android 沙箱不可读 /system/build.prop）→ 如实为 null；其它字段齐全。

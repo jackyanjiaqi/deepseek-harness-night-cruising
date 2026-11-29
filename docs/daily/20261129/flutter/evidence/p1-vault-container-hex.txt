@@ -1,0 +1,36 @@
+# 手机端保险柜 A 侧容器证据（G2'-A/B）2026-11-29 04:56:51
+
+容器路径（固定 Documents 目录；文件管理器可见大小/日期）：
+/storage/emulated/0/Documents/NightCruising/vault/p1-mock-host/session/e2e/runtime/workspace/bd1bd7ba33f7194601d79d7e6246bf868b868631.ncv2
+-rw-rw---- 1 u0_a211 media_rw 9867 2026-11-29 04:56 /storage/emulated/0/Documents/NightCruising/vault/p1-mock-host/session/e2e/runtime/workspace/bd1bd7ba33f7194601d79d7e6246bf868b868631.ncv2
+
+== 2048B 头区 hexdump（前 160 字节；u32BE headerLen=0x197=407 + JSON 头）==
+00000000: 0000 0197 7b22 6d61 6769 6322 3a22 4e43  ....{"magic":"NC
+00000010: 5632 222c 2276 6572 7369 6f6e 223a 332c  V2","version":3,
+00000020: 2267 656e 223a 322c 226b 696e 6422 3a22  "gen":2,"kind":"
+00000030: 7365 7373 696f 6e22 2c22 7661 7269 616e  session","varian
+00000040: 7422 3a22 6469 616c 6f67 222c 2270 7269  t":"dialog","pri
+00000050: 6f72 6974 7922 3a22 6469 616c 6f67 222c  ority":"dialog",
+00000060: 226f 626a 6563 7449 6448 6173 6822 3a22  "objectIdHash":"
+00000070: 3465 6631 6432 3535 6333 6263 3733 3130  4ef1d255c3bc7310
+00000080: 6639 3130 3336 3337 3163 3231 6562 3536  f91036371c21eb56
+00000090: 6138 3861 3161 3464 3566 3331 6238 6638  a88a1a4d5f31b8f8
+
+== 头 JSON 全文（明文仅哈希/代次/包裹；无标题/路径/内容）==
+{"magic":"NCV2","version":3,"gen":2,"kind":"session","variant":"dialog","priority":"dialog","objectIdHash":"4ef1d255c3bc7310f91036371c21eb56a88a1a4d5f31b8f8c82eef6cb8dd7b68","depositId":"2q1od2BMOeB_38BN6sLkcA","archiveSha":"da0ac6161131c6251dca696f6c9d9c3ffa23ca80de5bff74c61d7bfa1e4eedbf","wrap":"fP7u-NmT4Y3VKj0BuRriZgEFuRzHaKd9fAkI4_RUzdG-1iZOp-z7OfLxDspo0MOtquvzfdXFpH53qGDU","createdAt":1795899369384}
+
+== NCV2D 数据区标记（offset 2048 起：4e43 5632 44 03 = NCV2D v3）==
+0000000 4e 43 56 32 44 03 00 00
+0000008
+
+== strings 明文抽查（grep assistant/user/message/夜间巡航/mock/session 标题；空=无命中）==
+(以上为空表示数据区无明文)
+
+== 热开柜（两次）后头区 gen 变化 ==
+Binary file (standard input) matches
+
+== 容器数量/用量 ==
+2
+240K	/storage/emulated/0/Documents/NightCruising/vault
+
+注：同一固定目录下也有 tauri-p1 的 host-p1-mac/session/workspaces/alpha 目录（两 App 共用固定布局，互不覆盖）。

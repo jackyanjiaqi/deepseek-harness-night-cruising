@@ -29,10 +29,37 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
     path: BASE,
     handler: async (req, res) => {
       try {
-        const rejection = ctx.get('connection')?.requestRejection?.({ headers: req.headers })
-        if (rejection) return json(res, rejection, { error: 'unauthorized' })
         const url = new URL(req.url ?? '/', 'http://mesh.local')
         const route = url.pathname.slice(BASE.length) || '/'
+        // C-2 pairing-code enrollment runs before the owner-cookie check: the
+        // phone does not hold a dsh session yet, so the single-use pairing code
+        // (and its attempt/rate limits) is its credential. Every other route,
+        // including the owner-authenticated direct enrollment, stays owner-only.
+        if (route === '/api/enroll' && req.method === 'POST') {
+          let body
+          try {
+            body = await readBody(req)
+          } catch (error) {
+            return json(res, error.status ?? 400, { error: error.message, code: 'bad-request' })
+          }
+          try {
+            const result = mesh.enrollDevice({ body, address: req.socket?.remoteAddress })
+            log.info(`account-mesh: pairing enrollment accepted for ${result.peer.deviceId}`)
+            return json(res, 200, enrollmentResponse(mesh, result))
+          } catch (error) {
+            log.warn(`account-mesh: pairing enrollment refused: ${error.code ?? error.message}`)
+            return json(res, error.status ?? 400, { error: error.message, code: error.code ?? 'enroll-failed' })
+          }
+        }
+        const rejection = ctx.get('connection')?.requestRejection?.({ headers: req.headers })
+        if (rejection) return json(res, rejection, { error: 'unauthorized' })
+        // Owner-only handoff for "sign in the phone by QR": the advertised Web
+        // root plus this process's launch token. The token inside the URL is
+        // never logged; the response is no-store via json() below.
+        if (route === '/api/phone-login' && req.method === 'GET') {
+          const info = phoneLoginInfo(ctx)
+          return json(res, info.status, info.body)
+        }
         if (route === '/api/state' && req.method === 'GET') {
           return json(res, 200, {
             ...mesh.state(),
@@ -239,6 +266,42 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
           log.info(`account-mesh: local test peer ${body.enabled ? 'enabled' : 'disabled'} from the panel`)
           return json(res, 200, localTestStatus(mesh))
         }
+        // C-2 owner-authenticated enrollment surface: show the pairing code,
+        // issue a ticket to an already-authenticated owner Remote client, and
+        // revoke one ticket (which also revokes its trust entry).
+        if (route === '/api/enroll' && req.method === 'GET') {
+          return json(res, 200, mesh.enrollmentState())
+        }
+        if (route === '/api/enroll/pairing' && req.method === 'POST') {
+          const body = await readBody(req)
+          const pairing = mesh.createPairingCode({ rotate: body.rotate === true })
+          return json(res, 200, { ok: true, pairing, enrollment: mesh.enrollmentState() })
+        }
+        if (route === '/api/enroll/pairing/cancel' && req.method === 'POST') {
+          mesh.cancelPairingCode()
+          return json(res, 200, { ok: true, enrollment: mesh.enrollmentState() })
+        }
+        if (route === '/api/enroll/direct' && req.method === 'POST') {
+          const body = await readBody(req)
+          try {
+            const result = mesh.enrollDeviceAsOwner({ body })
+            log.info(`account-mesh: owner enrollment issued a device ticket for ${result.peer.deviceId}`)
+            return json(res, 200, enrollmentResponse(mesh, result))
+          } catch (error) {
+            log.warn(`account-mesh: owner enrollment refused: ${error.code ?? error.message}`)
+            return json(res, error.status ?? 400, { error: error.message, code: error.code ?? 'enroll-failed' })
+          }
+        }
+        if (route === '/api/enroll/ticket/revoke' && req.method === 'POST') {
+          const body = await readBody(req)
+          const ticketId = String(body.ticketId ?? '')
+          if (!ticketId) return json(res, 400, { error: 'ticketId is required' })
+          try {
+            return json(res, 200, mesh.revokeDeviceTicket(ticketId))
+          } catch (error) {
+            return json(res, error.code === 'ticket-unknown' ? 404 : 400, { error: error.message, code: error.code ?? 'ticket-revoke-failed' })
+          }
+        }
         // Answer one pending first-contact trust request: trust it, or refuse it
         // (a durable revocation, so the account rule cannot re-trust it later).
         if (route === '/api/trust-request' && req.method === 'POST') {
@@ -313,6 +376,10 @@ async function buildTree(mesh, log) {
       address: peer.address,
       rttMs: peer.rttMs,
       version: peer.version ?? null,
+      // M2/C-2 display fields, so the tree hover matches the settings card.
+      deviceType: peer.deviceType ?? null,
+      via: peer.via ?? null,
+      tagless: peer.tagless === true,
       transfer: peer.transfer ?? null,
       workspaces: [],
       error: null,
@@ -472,6 +539,97 @@ function groupSessions(workspaces, sessions) {
   }
   result.sort((a, b) => String(a.title).localeCompare(String(b.title)))
   return result
+}
+
+/** Loopback names a phone cannot dial; used to warn instead of showing a dead QR. */
+function isLoopbackHostname(host) {
+  const value = String(host ?? '').toLowerCase().replace(/^\[|\]$/g, '')
+  return value === 'localhost' || value === '::1' || value === '0.0.0.0' || value === '::' || /^127\./.test(value)
+}
+
+/**
+ * Owner-side phone-login handoff: the advertised Web root plus this process's
+ * launch token. Only the owner-cookie fence may reach this body; the URL/token
+ * is never written to a log line. Pure enough to unit-test with a fake ctx.
+ * @param {{ get?: (name: string) => unknown }} ctx
+ * @param {{ now?: () => number }} [options]
+ * @returns {{ status: number, body: object }}
+ */
+export function phoneLoginInfo(ctx, { now = Date.now } = {}) {
+  const webServer = ctx?.get?.('webServer')
+  if (!webServer || typeof webServer.getOrigin !== 'function') {
+    return { status: 503, body: { error: 'webServer 服务未就绪，无法生成手机登录链接', code: 'web-server-unavailable' } }
+  }
+  const connection = ctx?.get?.('connection')
+  if (!connection || typeof connection.authenticatedUrl !== 'function') {
+    return { status: 503, body: { error: 'connection 服务未就绪，无法生成带登录令牌的链接', code: 'connection-unavailable' } }
+  }
+  let origin
+  try {
+    origin = webServer.getOrigin()
+  } catch (error) {
+    return { status: 503, body: { error: `Web 监听尚未就绪：${error instanceof Error ? error.message : String(error)}`, code: 'web-server-not-listening' } }
+  }
+  let advertisedUrl = null
+  try {
+    const webApp = ctx?.get?.('webApp')
+    if (webApp && typeof webApp.getAdvertisedUrl === 'function') advertisedUrl = webApp.getAdvertisedUrl() ?? null
+  } catch {
+    advertisedUrl = null
+  }
+  const base = advertisedUrl ?? origin
+  let url
+  try {
+    url = connection.authenticatedUrl(base)
+  } catch (error) {
+    return { status: 503, body: { error: `无法生成登录链接：${error instanceof Error ? error.message : String(error)}`, code: 'authenticated-url-failed' } }
+  }
+  let parsed
+  try {
+    parsed = new URL(url)
+  } catch {
+    return { status: 500, body: { error: '生成的登录链接不是合法 URL', code: 'bad-url' } }
+  }
+  const host = parsed.hostname
+  const loopbackOnly = isLoopbackHostname(host)
+  const scheme = parsed.protocol.replace(/:$/, '')
+  const port = parsed.port !== '' ? Number(parsed.port) : (scheme === 'https' ? 443 : 80)
+  const note = loopbackOnly
+    ? `当前 dsh Web 仅监听回环地址（${host}:${port}），手机无法直接访问：请在启动 dsh Web 时绑定本机 LAN/Tailscale 地址（--host <LAN-IP>），或在 web-app 配置 publicUrl 指向手机可达入口并把该 authority 加入 connection.trustedHosts；此链接仍可用于本机浏览器。`
+    : `手机与电脑需在同一 LAN/Tailscale 且能访问 ${scheme}://${host}:${port}；该链接携带 owner 权限的 launch token，请勿外传或截图；dsh 重启后 token 变化，需要重新扫码。`
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      url,
+      origin,
+      advertisedUrl,
+      scheme,
+      host,
+      port,
+      loopbackOnly,
+      generatedAt: new Date(now()).toISOString(),
+      note,
+    },
+  }
+}
+
+/**
+ * One enrollment answer: the signed ticket, the account facts the device needs
+ * to announce itself (accountTag is broadcast by discovery anyway), and the
+ * Host binding for the ticket. No token and no account id are included.
+ */
+function enrollmentResponse(mesh, result) {
+  return {
+    ok: true,
+    ticket: result.ticket,
+    peer: result.peer,
+    accountTag: mesh.accountTag,
+    host: { deviceId: mesh.deviceId, fingerprint: mesh.identity.fingerprint },
+    trustedAt: result.trustedAt,
+    expiresAt: result.expiresAt,
+    rebound: result.rebound === true,
+  }
 }
 
 function json(res, status, body) {

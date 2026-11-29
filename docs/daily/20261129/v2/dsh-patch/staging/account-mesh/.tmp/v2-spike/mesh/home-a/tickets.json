@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "tickets": [
+    {
+      "v": 1,
+      "kind": "dsh-mesh/device-ticket",
+      "id": "avLyvenSQwNZlgTD",
+      "host": {
+        "deviceId": "device-alpha",
+        "fingerprint": "9Qdpza0xDeXYNjYZE6IoWd"
+      },
+      "subject": {
+        "deviceId": "device-beta",
+        "publicKey": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQXdpUlgzK2Z0dTNiVWZOOWNMYW85MmZmOEVtUUNVSWpMckFMSU5FdloxSVU9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "name": "Pixel",
+        "platform": "android"
+      },
+      "accountTag": "0iT9ezD0MyY3pXzjGorWXU",
+      "iat": 1795897989805,
+      "exp": 1798489989805,
+      "sig": "wZ3Fr_Vb67lkEm8xc84ZuJnNbtHCiQtNNApMKVV8h-mT-NQkF596noX6h9zITngwjYFJJuBSwIT0QHRUSZZ5Dw"
+    }
+  ]
+}

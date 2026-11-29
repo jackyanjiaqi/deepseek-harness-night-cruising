@@ -1,0 +1,7 @@
+--------- beginning of main
+11-29 04:30:28.911  7467  7484 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 04:30:29.003  7467  7467 I flutter : [mesh] staticPeers 由 --dart-define 注入：[10.0.2.2:47833]
+11-29 04:30:29.005  7467  7467 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.16, 10.0.2.15]
+11-29 04:30:29.005  7467  7467 I flutter : [mesh] 已启动：deviceId=phone-LxeV7snlBqxva4CoQjLDBz port=47831 accountTag=(未知，announce 省略 tag)
+11-29 04:30:29.008  7467  7467 I flutter : [mesh] 发现 peer：P0 dsh host (macOS) (host-p0-mac) via lan 10.0.2.2:47833
+11-29 04:31:49.007  7467  7467 I flutter : [discovery] peer 过期：host-p0-mac

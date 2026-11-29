@@ -1,0 +1,120 @@
+{
+  "capturedAt": null,
+  "phone": {
+    "deviceId": "phone-5Yv9qRVtJn7ROr_JwNS7PS",
+    "running": true,
+    "boundPort": 47831,
+    "accountTag": "V-l3LFwvVx_lVOl1_L9hqH",
+    "accountTagSource": "debug-override",
+    "peers": [
+      {
+        "deviceId": "host-p0-mac",
+        "name": "P0 dsh host (macOS)",
+        "source": "lan",
+        "address": "10.0.2.2",
+        "port": 47832,
+        "link": "open",
+        "verified": true,
+        "trusted": true,
+        "rttMs": 1,
+        "version": "p2p-p0-host",
+        "pairCode": "206346",
+        "transfer": {
+          "calls": 18,
+          "lastAt": 1795897248222,
+          "receivedBytes": 1910,
+          "sentBytes": 1547
+        }
+      }
+    ],
+    "stats": {
+      "announcesRecv": 2,
+      "announcesSent": 13,
+      "connectedAt": 1795897248222,
+      "dcRecvBytes": 1910,
+      "dcSentBytes": 1547,
+      "framesDropped": 0,
+      "framesRecv": 5,
+      "framesSent": 3,
+      "lastAnnounceAt": 1795897245064,
+      "lastSignalAt": 1795897192591,
+      "otherAccounts": 0,
+      "rate": {
+        "at": 1795897248222,
+        "bytesPerSecond": 59,
+        "dcRecvBytes": 1910,
+        "dcSentBytes": 1547
+      },
+      "signalsRecv": 5,
+      "signalsSent": 3,
+      "udpRecvBytes": 7373,
+      "udpSentBytes": 19084
+    }
+  },
+  "host": {
+    "deviceId": "host-p0-mac",
+    "peers": [
+      {
+        "deviceId": "phone-LxeV7snlBqxva4CoQjLDBz",
+        "name": "夜间巡航手机·Android",
+        "source": "lan",
+        "address": "127.0.0.1",
+        "online": true,
+        "trusted": true,
+        "verified": false,
+        "link": "closed",
+        "rttMs": null,
+        "version": null,
+        "pairCode": "167546",
+        "observed": {
+          "address": "127.0.0.1",
+          "port": 58692,
+          "at": 1795897203537,
+          "via": "query"
+        },
+        "announced": {
+          "address": "127.0.0.1",
+          "port": 37281
+        }
+      }
+    ],
+    "channels": {
+      "lan": {
+        "announces": 55,
+        "replies": 2,
+        "lastAnnounceAt": 1795897243825,
+        "lastReplyAt": 1795897203548,
+        "peers": 1,
+        "multicastGroup": "239.255.42.99",
+        "broadcast": "255.255.255.255",
+        "localAddresses": [
+          "192.168.5.2"
+        ]
+      },
+      "tailnet": {
+        "probes": 40,
+        "replies": 0,
+        "lastProbeAt": 1795897243794,
+        "lastReplyAt": 0,
+        "peers": 0,
+        "available": true,
+        "peersKnown": 4,
+        "addresses": [
+          "100.115.19.15",
+          "100.64.72.19",
+          "100.107.112.25",
+          "100.71.160.71"
+        ]
+      },
+      "probes": []
+    },
+    "observedEndpoints": {
+      "phone-LxeV7snlBqxva4CoQjLDBz": {
+        "address": "127.0.0.1",
+        "port": 58692,
+        "at": 1795897203537,
+        "via": "query"
+      }
+    }
+  }
+}

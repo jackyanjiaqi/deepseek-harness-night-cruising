@@ -1,0 +1,1994 @@
+diff -ruN ./plugins/account-mesh/README.md ../tree-b/plugins/account-mesh/README.md
+--- a/plugins/account-mesh/README.md	2026-11-29 04:33:17
++++ b/plugins/account-mesh/README.md	2026-11-29 04:33:17
+@@ -8,6 +8,8 @@
+ - Handshake: p2play-js style room / deterministic initiator / signed `offer`/`answer`/`ice` fragments over the same UDP socket.
+ - Authentication: Ed25519 nonce challenge on the data channel, bound to a local trust table.
+ - Trust: first contact is never trusted automatically. With `autoTrustSameAccount` enabled, a same-account peer queues a blocking dialog (Trust or Refuse); otherwise pair it explicitly. Revocation is durable (`revoked` in `peers.json`) and only an explicit pair clears it, so announce/heartbeat traffic can never re-trust a device the user refused.
++- Device enrollment (`src/ticket.js`, `src/enroll.js`): the owner shows a single-use pairing code; a phone posts it with its Ed25519 device key and receives a signed **device delegation ticket** (30-day `exp`, bound to that device id and key, account tag only — no account id, no token). A peer presenting a valid ticket is trusted with `via: 'ticket'` without the dialog; the `hello` signature is still required. Tickets live in `tickets.json` (0600); revoking a device drops its tickets, and an expired ticket stops counting until the phone re-enrolls. Owner Remote clients may skip the code via `POST /account-mesh/api/enroll/direct`.
++- Visibility: the panel shows each peer's connectivity **rate** (difference of the cumulative `transfer` counters between two `/api/state` polls, 2.5 s cadence, protocol unchanged), the authenticated `rttMs`, and a structured `phone` / `desktop` badge from the additive announce field `dt`.
+ - Data plane: read-only whitelist — sessions list/read, workspaces list, file list/stat/read. No write, prompt, shell or arbitrary-command path exists.
+ - Trust requests: `mesh_peer_pair` answers a pending request; `mesh_peer_forget` revokes durably and sends a signed `revoke` notice so a same-version peer revokes this device too. The blocking dialog lives in the frame-wide `shell.overlay` slot (`id: account-mesh.trust-request`) and posts `POST /account-mesh/api/trust-request` with `{deviceId, decision: "trust" | "refuse"}`.
+ - Transfer: JSONL by default in standard DSH; Night Cruising may enable the optional JLC codec after a restart. The setting page and site-owned download/featured links live in the `transfer` state.
+@@ -64,4 +66,11 @@
+ 
+ Design note: this bundle follows the distribution's no-timeout policy — no RPC, connection, or idle deadline; only caller cancellation, real errors and transport state end work. See [docs/DETAIL.md](docs/DETAIL.md).
+ 
+-State lives in `$DSH_HOME/account-mesh/` (`identity.json`, `peers.json`, `mesh.log`, all `0600`).
++## Panel rate, device type and enrollment routes (rc.18)
++
++- Peer row: `↓ {received}/s · ↑ {sent}/s` computed from two `/api/state` snapshots; hover details add device type, trust source (`account` / `manual` / `ticket`), ticket expiry and the tagless flag.
++- `POST /account-mesh/api/enroll/pairing` (owner session) → `{code, expiresAt}`; `POST /account-mesh/api/enroll {pairingCode, deviceId, publicKeyPem, name, platform}` (pairing-code auth) → `{ticket, accountTag, host, expiresAt}`; `POST /account-mesh/api/enroll/direct` (owner session) for scheme-E phones; `POST /account-mesh/api/enroll/ticket/revoke {ticketId}`; `GET /account-mesh/api/enroll` for status.
++- Config: `enrollmentEnabled` (default true), `deviceTicketTtlDays` (default 30), `pairingTtlMs` (default 600000), `deviceType` (`desktop`), `requireAccountTag` (P0 debug default false; set true in the P1 release profile).
++- Inbound RPC traffic is counted too (`serve()`), so a phone that calls the Host produces non-zero `peerViews[].transfer` bytes and a real rate in the panel.
++
++State lives in `$DSH_HOME/account-mesh/` (`identity.json`, `peers.json`, `tickets.json`, `mesh.log`, all `0600`).
+diff -ruN ./plugins/account-mesh/README.zh.md ../tree-b/plugins/account-mesh/README.zh.md
+--- a/plugins/account-mesh/README.zh.md	2026-11-29 04:33:17
++++ b/plugins/account-mesh/README.zh.md	2026-11-29 04:33:17
+@@ -8,6 +8,8 @@
+ - **握手**：p2play-js 风格的房间 / 确定性发起方 / 在同一 UDP socket 上发送带签名的 `offer`/`answer`/`ice` 分片。
+ - **认证**：数据通道上的 Ed25519 nonce 挑战，绑定本地信任表。
+ - **信任**：首次接触默认不自动信任。开启 `autoTrustSameAccount` 时，同账号对端会排队进入阻塞式对话框（信任或拒绝）；否则需显式配对。撤销是持久的（`peers.json` 中的 `revoked`），只有显式配对才能清除，因此 announce/心跳流量永远无法把用户拒绝过的设备重新信任。
++- **设备登记（`src/ticket.js`、`src/enroll.js`）**：机主在面板显示一次性 6 位配对码；手机提交配对码 + Ed25519 设备公钥，换取本机签名的**设备委派票**（30 天 `exp`，绑定该 deviceId 与公钥，只含派生 `accountTag`，不含账号 id / token）。持有效票的对端写入信任 `via: 'ticket'`，不再进入人工确认队列；`hello` 设备密钥签名仍是唯一认证。票存 `tickets.json`（0600）；撤销设备会删除它的所有票，票过期后 `isTrusted` 为 false 需重新换票。已是 owner Remote 客户端的手机可用 `POST /account-mesh/api/enroll/direct` 免配对码。
++- **可见性**：面板对端子行显示连通**速率**（两次 `/api/state` 的 `transfer` 累计字节差分 ÷ 间隔，2.5 s 轮询，协议零改动）、已认证 `rttMs`，以及 announce 新增可选字段 `dt` 带来的「手机 / 桌面」徽标（老对端无感）。
+ - **数据面**：只读白名单 —— 会话列表/读取、工作区列表、文件列表/状态/读取。不存在写入、prompt、shell 或任意命令通道。
+ - **信任请求**：`mesh_peer_pair` 回答一条待确认请求；`mesh_peer_forget` 执行持久撤销，并发送一条带签名的 `revoke` 通知，让同版本对端也撤销本设备。阻塞式对话框位于 frame 级 `shell.overlay` 槽位（`id: account-mesh.trust-request`），并通过 `POST /account-mesh/api/trust-request` 提交 `{deviceId, decision: "trust" | "refuse"}`。
+ - **传输**：原生 DSH 默认 JSONL；夜间巡航版可在重启后启用可选的 JLC 编解码器。设置页与站点提供的下载/精选链接位于 `transfer` 状态中。
+@@ -64,4 +66,11 @@
+ 
+ 设计说明：本 bundle 遵循发行版的「无超时」约定 —— 没有 RPC、连接或空闲期限；只有调用方取消、真实错误和传输状态变化会结束工作。见 [docs/DETAIL.md](docs/DETAIL.md)。
+ 
+-状态存放在 `$DSH_HOME/account-mesh/`（`identity.json`、`peers.json`、`mesh.log`，均为 `0600`）。
++## 面板速率、设备类型与登记接口（rc.18）
++
++- 对端子行：`↓ {received}/s · ↑ {sent}/s`（两次 `/api/state` 快照差分）；悬停详情增加设备类型、信任来源（`account` / `manual` / `ticket`）、票到期时间与 tagless 标记。
++- `POST /account-mesh/api/enroll/pairing`（owner 会话）→ `{code, expiresAt}`；`POST /account-mesh/api/enroll {pairingCode, deviceId, publicKeyPem, name, platform}`（配对码鉴权）→ `{ticket, accountTag, host, expiresAt}`；方案 E 手机用 `POST /account-mesh/api/enroll/direct`（owner 会话）；`POST /account-mesh/api/enroll/ticket/revoke {ticketId}` 撤销单张票；`GET /account-mesh/api/enroll` 查状态。
++- 配置：`enrollmentEnabled`（默认 true）、`deviceTicketTtlDays`（默认 30）、`pairingTtlMs`（默认 600000）、`deviceType`（`desktop`）、`requireAccountTag`（P0 调试默认 false；P1 发布 profile 设 true）。
++- `serve()` 也计入站 RPC 字节，手机主动调用时 Host 面板的 `peerViews[].transfer` 不再恒为 0，速率可见。
++
++状态存放在 `$DSH_HOME/account-mesh/`（`identity.json`、`peers.json`、`tickets.json`、`mesh.log`，均为 `0600`）。
+diff -ruN ./plugins/account-mesh/client.js ../tree-b/plugins/account-mesh/client.js
+--- a/plugins/account-mesh/client.js	2026-11-29 04:33:17
++++ b/plugins/account-mesh/client.js	2026-11-29 04:33:17
+@@ -168,6 +168,33 @@
+         fromCache: '缓存',
+         fromRemote: '远端',
+         peerVersionLabel: '插件版本',
++        peerDeviceTypeLabel: '设备类型',
++        devicePhone: '手机',
++        deviceDesktop: '桌面',
++        peerRateLabel: '连通速率',
++        peerRateValue: '↓ {received} · ↑ {sent}',
++        peerViaLabel: '信任来源',
++        trustViaTicket: '设备票',
++        trustViaManual: '手动',
++        trustViaAccount: '账号',
++        peerTicketExpiresLabel: '设备票到期',
++        peerTaglessLabel: '账号标识',
++        peerTaglessValue: '无 tag（调试放行）',
++        enrollTitle: '设备配对',
++        enrollReady: '可签发设备票',
++        enrollAccountMissing: '账号未就绪',
++        enrollCodeValue: '配对码 {code}',
++        enrollCodeHint: '把配对码输入手机；{minutes} 分钟内有效，只能用一次，连续输错 5 次作废。',
++        enrollNoCode: '还没有配对码。生成后手机可通过 POST /account-mesh/api/enroll 提交配对码与设备公钥换票。',
++        enrollGenerate: '生成配对码',
++        enrollRotate: '刷新配对码',
++        enrollCancel: '取消配对码',
++        enrollHint: '设备票由本机 mesh 私钥签发，只绑定手机 deviceId 与公钥；手机仍须完成 hello 签名。撤销设备票会同时撤销对应信任。',
++        enrollTickets: '已签发的设备票',
++        enrollNoTickets: '还没有签发设备票。',
++        enrollTicketExpires: '{at} 到期',
++        enrollTicketExpired: '已过期',
++        enrollTicketRevoke: '撤销',
+         transferLabel: '传输',
+         transferValue: '已收 {received} · 已发 {sent} · {calls} 次调用',
+         transferTitle: '传输方式',
+@@ -347,6 +374,33 @@
+         fromCache: 'cached',
+         fromRemote: 'remote',
+         peerVersionLabel: 'Plugin version',
++        peerDeviceTypeLabel: 'Device type',
++        devicePhone: 'Phone',
++        deviceDesktop: 'Desktop',
++        peerRateLabel: 'Transfer rate',
++        peerRateValue: '↓ {received} · ↑ {sent}',
++        peerViaLabel: 'Trust source',
++        trustViaTicket: 'device ticket',
++        trustViaManual: 'manual',
++        trustViaAccount: 'account',
++        peerTicketExpiresLabel: 'Ticket expires',
++        peerTaglessLabel: 'Account tag',
++        peerTaglessValue: 'none (debug admit)',
++        enrollTitle: 'Device enrollment',
++        enrollReady: 'ticket issuing enabled',
++        enrollAccountMissing: 'account not ready',
++        enrollCodeValue: 'Pairing code {code}',
++        enrollCodeHint: 'Enter this code on the phone; valid for {minutes} min, single use, invalidated after 5 wrong attempts.',
++        enrollNoCode: 'No pairing code yet. After generating one, the phone can POST its code and device key to /account-mesh/api/enroll to exchange them for a ticket.',
++        enrollGenerate: 'Generate pairing code',
++        enrollRotate: 'New pairing code',
++        enrollCancel: 'Cancel pairing code',
++        enrollHint: 'The ticket is signed by this Host mesh key and bound only to the phone deviceId and public key; the phone still completes the hello signature. Revoking a ticket also revokes its trust entry.',
++        enrollTickets: 'Issued device tickets',
++        enrollNoTickets: 'No device tickets issued yet.',
++        enrollTicketExpires: 'expires {at}',
++        enrollTicketExpired: 'expired',
++        enrollTicketRevoke: 'Revoke',
+         transferLabel: 'Transfer',
+         transferValue: 'received {received} · sent {sent} · {calls} calls',
+         transferTitle: 'Transfer',
+@@ -505,6 +559,22 @@
+       return `${index === 0 ? Math.round(scaled) : scaled.toFixed(1)} ${units[index]}`
+     }
+ 
++    /** Transfer rate for the peer row; null when the sample has no traffic. */
++    function formatRate(bytesPerSecond) {
++      const value = Number(bytesPerSecond)
++      if (!Number.isFinite(value) || value <= 0) return null
++      return `${formatBytes(value)}/s`
++    }
++
++    /** One peer's rate line, or null while no two snapshots have been compared. */
++    function rateText(peer, t) {
++      if (!peer?.rate) return null
++      return fill(t('peerRateValue'), {
++        received: formatRate(peer.rate.receivedBps) ?? '0 B/s',
++        sent: formatRate(peer.rate.sentBps) ?? '0 B/s',
++      })
++    }
++
+     /** Fetch one panel route; `force` bypasses the Host transfer cache. */
+     async function getJson(path, params = {}, force = false) {
+       const query = new URLSearchParams()
+@@ -577,6 +647,9 @@
+       // The polling load is also exposed as `refresh`, so a mutation can pull
+       // the new state immediately instead of waiting for the next tick.
+       const refreshRef = React.useRef(null)
++      // Previous snapshot counters: connectivity rate is the difference between
++      // two /api/state polls over the elapsed time (protocol unchanged).
++      const previousRef = React.useRef(null)
+       React.useEffect(() => {
+         let alive = true
+         let timer
+@@ -585,7 +658,35 @@
+             const response = await fetch('/account-mesh/api/state', { headers: { accept: 'application/json' } })
+             const body = await response.json().catch(() => ({}))
+             if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`)
+-            if (alive) setState({ data: body, error: null })
++            const at = Date.now()
++            const previous = previousRef.current
++            const nextCounters = new Map()
++            const elapsedMs = previous ? at - previous.at : 0
++            const peers = (Array.isArray(body.peers) ? body.peers : []).map(peer => {
++              const transfer = peer.transfer
++              if (!transfer || !peer.deviceId) return peer
++              const counters = {
++                sent: Number(transfer.sentBytes) || 0,
++                received: Number(transfer.receivedBytes) || 0,
++              }
++              nextCounters.set(peer.deviceId, counters)
++              const before = previous?.counters?.get(peer.deviceId)
++              const kept = previous?.rates?.get(peer.deviceId) ?? null
++              // A quick refresh (mutation → refresh) reuses the last sample
++              // instead of reporting a spike over a few milliseconds.
++              if (!before || elapsedMs < 500) return kept ? { ...peer, rate: kept } : peer
++              const sent = counters.sent - before.sent
++              const received = counters.received - before.received
++              // A rebuilt link starts its counters at zero; a negative delta is
++              // "unknown", never a negative rate.
++              if (sent < 0 || received < 0) return peer
++              const rate = { sentBps: (sent * 1000) / elapsedMs, receivedBps: (received * 1000) / elapsedMs, at }
++              return { ...peer, rate }
++            })
++            const rates = new Map()
++            for (const peer of peers) if (peer.rate) rates.set(peer.deviceId, peer.rate)
++            previousRef.current = { at, counters: nextCounters, rates }
++            if (alive) setState({ data: { ...body, peers }, error: null })
+           } catch (error) {
+             if (alive) setState(current => ({ data: current.data, error: error.message }))
+           }
+@@ -676,6 +777,11 @@
+         [t('peerSourceLabel'), source],
+         [t('peerAddressLabel'), peer.address],
+         [t('peerRttLabel'), peer.rttMs != null ? `${peer.rttMs} ms` : null],
++        [t('peerDeviceTypeLabel'), peer.deviceType === 'phone' ? t('devicePhone') : peer.deviceType === 'desktop' ? t('deviceDesktop') : null],
++        [t('peerRateLabel'), rateText(peer, t)],
++        [t('peerViaLabel'), peer.via === 'ticket' ? t('trustViaTicket') : peer.via === 'manual' ? t('trustViaManual') : peer.via === 'account' ? t('trustViaAccount') : null],
++        [t('peerTicketExpiresLabel'), peer.via === 'ticket' && peer.expiresAt ? formatTime(peer.expiresAt) : null],
++        [t('peerTaglessLabel'), peer.tagless ? t('peerTaglessValue') : null],
+         [t('peerFingerprintLabel'), peer.fingerprint],
+         [t('peerPairCodeLabel'), peer.pairCode],
+         [t('peerVersionLabel'), peer.version ?? null],
+@@ -936,6 +1042,8 @@
+         return () => clearTimeout(timer)
+       }, [confirming])
+       const tone = peer.online ? (peer.verified ? 'on' : 'warn') : 'off'
++      const rate = rateText(peer, t)
++      const ticketChip = peer.trusted && peer.via === 'ticket' ? t('trustViaTicket') : null
+       return h('div', { style: styles.peer },
+         h('div', { style: styles.peerHead },
+           h('span', { style: styles.peerName }, peer.name || peer.shortId),
+@@ -949,7 +1057,14 @@
+                 ? h(Chip, { tone: 'warn' }, t('pendingTrust'))
+                 : h(Chip, { tone: 'warn' }, t('untrusted')),
+           peer.source === 'tailnet' ? h(Chip, { tone: 'off' }, 'Tailscale') : null,
++          // M2: structured device type from announce `dt`; old peers render as before.
++          peer.deviceType === 'phone' ? h(Chip, { tone: 'on' }, t('devicePhone')) : null,
++          peer.deviceType === 'desktop' ? h(Chip, { tone: 'off' }, t('deviceDesktop')) : null,
+           peer.rttMs !== null && peer.rttMs !== undefined ? h(Chip, { tone: 'off' }, `${peer.rttMs} ms`) : null,
++          // M1: connectivity rate from two /api/state snapshots.
++          rate ? h(Chip, { tone: 'off' }, rate) : null,
++          ticketChip ? h(Chip, { tone: 'on' }, ticketChip) : null,
++          peer.tagless ? h(Chip, { tone: 'warn' }, t('peerTaglessValue')) : null,
+           peer.version ? h(Chip, { tone: 'off' }, `v${peer.version}`) : null),
+         h('div', { style: styles.mono }, peer.deviceId),
+         peer.fingerprint ? h('div', { style: styles.mono }, `${t('fingerprint')}: ${peer.fingerprint}`) : null,
+@@ -1079,6 +1194,51 @@
+         }, t('vaultClear')))
+     }
+ 
++    /**
++     * C-2 device enrollment: the account owner shows a single-use pairing code
++     * or issues a ticket to an already-authenticated phone; issued tickets are
++     * listed with their expiry and can be revoked (which revokes trust too).
++     */
++    function EnrollCard({ enrollment, t, pending, onAction }) {
++      if (!enrollment || typeof enrollment !== 'object' || enrollment.enabled === false) return null
++      const pairing = enrollment.pairing
++      const tickets = Array.isArray(enrollment.tickets) ? enrollment.tickets : []
++      const minutes = pairing ? Math.max(1, Math.round((pairing.expiresAt - Date.now()) / 60000)) : 0
++      return h('div', { style: styles.card },
++        h('div', { style: styles.row },
++          h('span', { style: styles.label }, t('enrollTitle')),
++          h(Chip, { tone: enrollment.account?.ready ? 'on' : 'warn' },
++            enrollment.account?.ready ? t('enrollReady') : t('enrollAccountMissing'))),
++        pairing
++          ? h('div', null,
++              h('div', { style: styles.mono }, fill(t('enrollCodeValue'), { code: pairing.code })),
++              h('p', { style: styles.hint }, fill(t('enrollCodeHint'), { minutes })))
++          : h('p', { style: styles.hint }, t('enrollNoCode')),
++        h('div', { style: styles.row },
++          h('button', {
++            style: styles.buttonPrimary,
++            className: 'am-button am-button-primary',
++            disabled: pending,
++            onClick: () => onAction('enroll-pairing'),
++          }, pairing ? t('enrollRotate') : t('enrollGenerate')),
++          pairing
++            ? h('button', { style: styles.button, className: 'am-button', disabled: pending, onClick: () => onAction('enroll-cancel') }, t('enrollCancel'))
++            : null),
++        h('p', { style: styles.hint }, t('enrollHint')),
++        h('div', { style: styles.row }, h('span', { style: styles.label }, t('enrollTickets'))),
++        tickets.length === 0
++          ? h('p', { style: styles.hint }, t('enrollNoTickets'))
++          : tickets.map(ticket => h('div', { key: ticket.id, style: styles.row },
++              h('span', { style: styles.mono },
++                `${ticket.name || ticket.deviceId} · ${ticket.platform || 'unknown'} · ${ticket.expired ? t('enrollTicketExpired') : fill(t('enrollTicketExpires'), { at: formatTime(ticket.expiresAt) })}`),
++              h('button', {
++                style: styles.button,
++                className: 'am-button',
++                disabled: pending,
++                onClick: () => onAction('enroll-revoke', ticket.id),
++              }, t('enrollTicketRevoke')))))
++    }
++
+     const SettingsPage = props => {
+       const t = props.translate
+       const { data, error, refresh } = useMeshState()
+@@ -1168,6 +1328,22 @@
+         }
+       }
+ 
++      /** C-2 enrollment actions: create/rotate the pairing code, cancel it, revoke one ticket. */
++      const runEnrollment = async (action, ticketId) => {
++        setPending(true)
++        setActionError(null)
++        try {
++          if (action === 'enroll-pairing') await post('enroll/pairing', { rotate: true })
++          else if (action === 'enroll-cancel') await post('enroll/pairing/cancel', {})
++          else if (action === 'enroll-revoke') await post('enroll/ticket/revoke', { ticketId })
++          refresh()
++        } catch (failure) {
++          setActionError(failure.message)
++        } finally {
++          setPending(false)
++        }
++      }
++
+       /** Persist the codec intent, then pull the fresh state instead of waiting for the poll tick. */
+       const toggleCodec = async enabled => {
+         setPending(true)
+@@ -1261,6 +1437,7 @@
+           state.lastError ? h('p', { style: styles.error }, state.lastError.message) : null),
+         h(TransferCard, { transfer: state.transfer, t, pending, onToggle: toggleCodec }),
+         h(VaultCard, { vault: state.vault, t, pending, onClear: clearVault }),
++        h(EnrollCard, { enrollment: state.enrollment, t, pending, onAction: runEnrollment }),
+         channelCard(),
+         h('div', { style: { ...styles.row, justifyContent: 'space-between', margin: '14px 0 8px' } },
+           h('h3', { style: { ...styles.title, fontSize: '13px', margin: 0 } }, t('peers')),
+@@ -1835,12 +2012,18 @@
+               const peerKey = peer.deviceId
+               const peerOpen = isOpen(peerKey)
+               const workspaces = visibleWorkspaces(peer)
++              // /api/tree has no rate (it is derived in the panel from two
++              // snapshots); join the live /api/state peer for the hover detail.
++              const livePeer = (meshState.data?.peers ?? []).find(entry => entry.deviceId === peerKey)
++              const detailPeer = livePeer
++                ? { ...peer, rate: livePeer.rate ?? null, deviceType: peer.deviceType ?? livePeer.deviceType ?? null, via: peer.via ?? livePeer.via ?? null, tagless: livePeer.tagless === true, expiresAt: livePeer.expiresAt ?? null }
++                : peer
+               return h('div', { key: peerKey },
+                 h(TreeRow, {
+                   depth: 0,
+                   label: peer.name || peer.shortId,
+                   meta: peer.source === 'tailnet' ? `tailscale · ${peer.rttMs != null ? `${peer.rttMs}ms` : peer.shortId}` : peer.shortId,
+-                  detail: peerDetail(peer, t),
++                  detail: peerDetail(detailPeer, t),
+                   icon: h(DeviceIcon, { selected: selection?.peer === peerKey }),
+                   expandable: true,
+                   expanded: peerOpen,
+diff -ruN ./plugins/account-mesh/cordis.patch.yml ../tree-b/plugins/account-mesh/cordis.patch.yml
+--- a/plugins/account-mesh/cordis.patch.yml	2026-11-29 04:33:17
++++ b/plugins/account-mesh/cordis.patch.yml	2026-11-29 04:33:17
+@@ -16,6 +16,16 @@
+         # Secure default: pair the first same-account device through the
+         # blocking dialog instead of trusting a self-reported account tag.
+         autoTrustSameAccount: false
++        # S11/M3: the announce `tag` is self-reported and optional. Leave false
++        # for P0 debug/acceptance (tagless peers are admitted and flagged in the
++        # panel); set true in the P1 release profile to drop tagless traffic.
++        # requireAccountTag: false
++        # M2: structured device type announced as `dt` (phone | desktop).
++        # deviceType: desktop
++        # C-2 device delegation tickets: pairing-code enrollment, 30-day tickets.
++        # enrollmentEnabled: true
++        # deviceTicketTtlDays: 30
++        # pairingTtlMs: 600000
+         # Transfer codec (rc.11). `auto` enables JLC only in Night Cruising;
+         # standard DSH always stays on JSONL. `off` forces JSONL in both.
+         # codec: auto
+diff -ruN ./plugins/account-mesh/docs/DETAIL.md ../tree-b/plugins/account-mesh/docs/DETAIL.md
+--- a/plugins/account-mesh/docs/DETAIL.md	2026-11-29 04:33:18
++++ b/plugins/account-mesh/docs/DETAIL.md	2026-11-29 04:33:18
+@@ -150,3 +150,23 @@
+ - 底栏“托管保险柜”入口在设置面板显示两个 scope：`远端在本机的托管`（目录/删除/待确认）和 `本机托管到远端的策略`（撤销/释放策略/钥匙 TTL 跳转超时设置）。`vault.approvalTimeout`、`vault.keyTtl` 在夜间巡航底栏“超时设置”中。
+ - 已实现 X25519 每链路临时密钥和 `K_g/K_{g+1}` 的 linkKey AES-GCM 包裹；`vaultRelease: confirm` 的 releasePending/approve/deny 与底栏确认卡片均已接入。
+ - `.dat` 成员当前为 archive + projection；未来电台/游戏可使用同对象格式的额外成员，设计见 `docs/托管保险柜与本地缓存.md` §17。
++
++## 连通速率与结构化设备类型（rc.18）
++
++- **面板连通速率（M1）**：设置页对端子行显示 `↓ {received}/s · ↑ {sent}/s`。面板每 2.5 s 轮询一次 `/account-mesh/api/state`，用两次快照的 `transfer.sentBytes/receivedBytes` 差分 ÷ 实际间隔计算；协议零改动。链路重建后计数器归零时该次采样按“未知”处理，不显示负速率；悬停详情同样显示速率。
++- **入站流量计数（A1）**：此前只有本机主动 `mesh.call()` 才累计 `transfer`，手机作为调用方时 Host 侧恒为 0。现在 `serve()` 成功回包时同样累计“收到请求字节 / 发出响应字节”，`peerViews[].transfer` 对双向都如实反映。
++- **结构化设备类型（M2）**：announce/query 增加可选字段 `dt: "phone" | "desktop"`；接收端写入 `peer.deviceType`，`peerViews[].deviceType` 透出，面板显示「手机 / 桌面」徽标。未带 `dt` 的老对端行为与之前完全一致（`deviceType: null`）。
++- **tag 缺失（S11）**：`requireAccountTag` 默认 `false`（P0 调试兼容，tagless 对端在状态里标 `tagless: true`）；P1 发布 profile 设为 `true`，缺失 tag 的报文按其它账号丢弃并计数。`state.policy` 暴露当前取值，`channels.tagless` 是放行计数。
++
++## 设备委派票与配对登记（rc.18，方案 C-2）
++
++信任来源扩展为「账号规则 / 人工确认 / 设备票」，握手仍以设备密钥 possession 为唯一认证，票只解决“谁授权这台设备进入”：
++
++- **票结构**（`src/ticket.js`）：`{v:1, kind:"dsh-mesh/device-ticket", id, host:{deviceId,fingerprint}, subject:{deviceId, publicKey, name, platform}, accountTag, iat, exp, sig}`。`sig` 用本机 mesh 身份私钥签 canonical JSON（键排序），验票复用 `verifyBytes`。票只含派生 `accountTag`，**不含明文账号 id、token**；30 天过期（`deviceTicketTtlDays`），只对签发它的 Host 有效。
++- **配对码通道**：`POST /account-mesh/api/enroll/pairing`（owner 会话）生成 6 位码，10 分钟、单次使用、错 5 次作废、按来源地址限速；手机 `POST /account-mesh/api/enroll {pairingCode, deviceId, publicKeyPem, name, platform}` 换票（该路由用配对码鉴权，不要求 owner Cookie）。
++- **owner 直发通道**：手机已是 owner Remote 客户端（方案 E）时可直接 `POST /account-mesh/api/enroll/direct {deviceId, publicKeyPem, name, platform}`，不需要配对码。
++- **自动信任**：对端 announce 后，若本机存在未过期、`accountTag` 匹配、`subject.deviceId`+`publicKey` 与 announce 完全一致的有效票 → `trust.upsert({via:'ticket', ticketId, expiresAt})`，不进入人工确认队列；hello 校验不变，老节点零影响。
++- **持久化**：`$DSH_HOME/account-mesh/tickets.json`（0600，tmp+rename）；`peers.json` 升级 `version: 3`，entry 增加 `via/ticketId/expiresAt/deviceType`，旧 v2 文件按 `via:'account'`、无过期读入，回写为 v3。
++- **撤销与过期**：`revoked` 仍是硬状态（账号规则与票都不会复活，只有面板显式「信任」可恢复）；撤销设备时同时删除它的全部票；票过期后 `isTrusted` 为 false（仍然显示该设备与到期时间，需重新配对/换票）；`POST /account-mesh/api/enroll/ticket/revoke {ticketId}` 删除单张票并撤销对应信任。
++- **状态暴露**：`state.enrollment = {enabled, pairingTtlMs, pairing:{code,createdAt,expiresAt,attemptsLeft}|null, tickets:[{id,deviceId,name,platform,issuedAt,expiresAt,expired,usedAt}], account:{status,ready}, ticketTtlDays}`，`state.policy.requireAccountTag`；`peerViews[]` 增加 `deviceType/tagless/via/ticketId/expiresAt`。
++- **记录**：信任、签票、撤销只写 `mesh.log` 一行摘要（设备 id、票 id、来源），不写公钥全文以外的敏感数据，不写配对码。
+diff -ruN ./plugins/account-mesh/package.json ../tree-b/plugins/account-mesh/package.json
+--- a/plugins/account-mesh/package.json	2026-11-29 04:33:18
++++ b/plugins/account-mesh/package.json	2026-11-29 04:33:18
+@@ -1,6 +1,6 @@
+ {
+   "name": "dsh-account-mesh",
+-  "version": "0.1.0-rc.17",
++  "version": "0.1.0-rc.18",
+   "description": "Read-only same-account mesh between DSH instances on the LAN, including Tailscale, over WebRTC data channels",
+   "license": "MIT",
+   "author": "jackyanjiaqi",
+@@ -73,6 +73,7 @@
+     "check": "for f in index.js client.js src/*.js; do node --check \"$f\" || exit 1; done",
+     "test:jlc": "node spike/p0-jlc.mjs",
+     "test:vault": "node spike/p0-vault.mjs",
+-    "test:security": "node spike/p0-security.mjs"
++    "test:security": "node spike/p0-security.mjs",
++    "test:v2": "node spike/p0-v2.mjs"
+   }
+ }
+diff -ruN ./plugins/account-mesh/spike/p0-client.mjs ../tree-b/plugins/account-mesh/spike/p0-client.mjs
+--- a/plugins/account-mesh/spike/p0-client.mjs	2026-11-29 04:33:18
++++ b/plugins/account-mesh/spike/p0-client.mjs	2026-11-29 04:33:18
+@@ -354,7 +354,31 @@
+     data: {
+       version: '0.1.0-rc.10',
+       status: 'ready',
+-      peers: [{ deviceId: 'peer-1', shortId: 'peer…1', name: 'remote-mac', online: true, trusted: true, verified: true, version: '0.1.0-rc.9', rttMs: 12, transfer: { calls: 3, sentBytes: 120, receivedBytes: 4096, lastAt: 1 } }],
++      policy: { requireAccountTag: false, deviceType: 'desktop' },
++      enrollment: {
++        enabled: true,
++        pairingTtlMs: 600000,
++        account: { status: 'ready', ready: true },
++        pairing: { code: '123456', createdAt: Date.now(), expiresAt: Date.now() + 600000, attemptsLeft: 5 },
++        tickets: [{ id: 'ticket-1', deviceId: 'phone-1', name: 'Pixel', platform: 'android', issuedAt: Date.now(), expiresAt: Date.now() + 2592000000, expired: false, usedAt: null }],
++      },
++      peers: [{
++        deviceId: 'peer-1',
++        shortId: 'peer…1',
++        name: 'remote-mac',
++        online: true,
++        trusted: true,
++        verified: true,
++        version: '0.1.0-rc.9',
++        rttMs: 12,
++        deviceType: 'phone',
++        via: 'ticket',
++        ticketId: 'ticket-1',
++        expiresAt: Date.now() + 2592000000,
++        tagless: false,
++        rate: { sentBps: 2048, receivedBps: 10240, at: Date.now() },
++        transfer: { calls: 3, sentBytes: 120, receivedBytes: 4096, lastAt: 1 },
++      }],
+     },
+     error: null,
+   }]
+@@ -366,6 +390,11 @@
+   check('settings title carries the plugin version badge', text.includes('同账号互联') && text.includes('v0.1.0-rc.10'))
+   check('peer card shows the remote plugin version', text.includes('v0.1.0-rc.9'))
+   check('peer card shows transfer counters', text.includes('已收 4.0 KB · 已发 120 B · 3 次调用'))
++  check('peer card shows the phone device badge (M2)', text.includes('手机'), text.slice(0, 200))
++  check('peer card shows the connectivity rate (M1)', text.includes('↓ 10.0 KB/s · ↑ 2.0 KB/s'), text.match(/↓[^"]*/g))
++  check('peer card shows the device-ticket trust chip', text.includes('设备票'))
++  check('enrollment card shows the single-use pairing code', text.includes('配对码 123456'))
++  check('enrollment card lists issued device tickets', text.includes('Pixel') && text.includes('android') && text.includes('撤销'))
+   React.__stateQueue = []
+   check('page includes the localized title', text.includes('同账号互联'))
+   check('page includes the tool hint', text.includes('mesh_session_read'))
+diff -ruN ./plugins/account-mesh/spike/p0-v2.mjs ../tree-b/plugins/account-mesh/spike/p0-v2.mjs
+--- a/plugins/account-mesh/spike/p0-v2.mjs	2026-11-29 04:33:18
++++ b/plugins/account-mesh/spike/p0-v2.mjs	2026-11-29 04:33:18
+@@ -0,0 +1,382 @@
++/**
++ * v2 dsh-side acceptance spike: the rc.18 changes with no live DSH Host.
++ *
++ * Unit part (no sockets):
++ *  - device delegation tickets: issue / verify / tamper / expiry / foreign host
++ *    / account binding / validForPeer / 0600 store / no plaintext account id;
++ *  - trust store v3: a version 2 peers.json loads unchanged and saves as v3,
++ *    ticket entries expire, revoked entries never count;
++ *  - pairing-code enrollment: single use, wrong code, attempt limit, revoked
++ *    device refusal, bad public key refusal;
++ *  - multi-fragment SignalInbox reassembly (A2) including shuffled fragments;
++ *  - discovery announce `dt` / tagless / `requireAccountTag` (M2/M3/S11).
++ *
++ * Integration part (two real Mesh instances on loopback, node-datachannel):
++ *  - C-2 end to end: A enrolls B's device key with a pairing code, B announces,
++ *    A trusts it via the ticket with no manual confirmation, hello verifies;
++ *  - A1: the Host side counts inbound request / outbound response bytes, and a
++ *    two-snapshot difference yields a non-zero rate (the panel's M1 formula).
++ */
++import fs from 'node:fs'
++import os from 'node:os'
++import path from 'node:path'
++import { generateKeyPairSync } from 'node:crypto'
++import { TicketStore, canonicalJson, normalisePublicKeyPem } from '../src/ticket.js'
++import { Enrollment } from '../src/enroll.js'
++import { TrustStore } from '../src/trust.js'
++import { SignalInbox, encodeSignal } from '../src/signaling.js'
++import { Discovery } from '../src/discovery.js'
++import { Mesh } from '../src/mesh.js'
++import { loadOrCreateIdentity } from '../src/identity.js'
++import { b64u } from '../src/util.js'
++
++let failures = 0
++function check(label, condition, detail) {
++  if (condition) console.log(`PASS ${label}`)
++  else {
++    failures += 1
++    console.log(`FAIL ${label}${detail === undefined ? '' : ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`)
++  }
++}
++function checkThrows(label, fn, expectedCode) {
++  try {
++    fn()
++    check(label, false, 'no error thrown')
++  } catch (error) {
++    check(label, !expectedCode || error.code === expectedCode, `code=${error.code} message=${error.message}`)
++  }
++}
++const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
++async function waitFor(label, predicate, timeout = 25000) {
++  const started = Date.now()
++  while (Date.now() - started < timeout) {
++    if (predicate()) return true
++    await sleep(100)
++  }
++  throw new Error(`timeout waiting for ${label}`)
++}
++const quiet = { info() {}, warn() {}, error() {}, debug() {} }
++
++const root = path.join(import.meta.dirname, '..', '.tmp', 'v2-spike')
++fs.rmSync(root, { recursive: true, force: true })
++fs.mkdirSync(root, { recursive: true })
++
++// ─────────────────────────── 1. device tickets ───────────────────────────
++console.log('\n## device delegation tickets')
++const identityDir = path.join(root, 'identity-a')
++const identity = loadOrCreateIdentity(identityDir)
++const store = new TicketStore(path.join(root, 'tickets.json'), { identity, log: quiet })
++const phoneDir = path.join(root, 'identity-phone')
++const phone = loadOrCreateIdentity(phoneDir)
++const accountTag = 'V2AAAAAAAABBBBBBBBBCCC'
++const hostDeviceId = 'host-mac-0001'
++
++const ticket = store.issue({
++  accountTag,
++  hostDeviceId,
++  deviceId: 'phone-abc',
++  publicKey: phone.publicKey,
++  name: 'night-cruising phone',
++  platform: 'android',
++})
++check('ticket has v1 device-ticket shape', ticket.v === 1 && ticket.kind === 'dsh-mesh/device-ticket' && typeof ticket.sig === 'string')
++check('ticket binds host device id + fingerprint', ticket.host.deviceId === hostDeviceId && ticket.host.fingerprint === identity.fingerprint)
++check('ticket binds the phone device id and public key', ticket.subject.deviceId === 'phone-abc' && ticket.subject.publicKey === b64u(phone.publicKey))
++check('ticket expires in 30 days by default', Math.abs(ticket.exp - ticket.iat - 30 * 24 * 60 * 60 * 1000) < 1000)
++const verifyOk = store.verify(ticket, { accountTag, hostDeviceId })
++check('a fresh ticket verifies', verifyOk.ok === true, verifyOk)
++check('ticket signature covers a deterministic payload', store.verify({ ...ticket, subject: { ...ticket.subject, name: 'tampered' } }, { accountTag }).code === 'ticket-signature')
++check('tampered account tag is rejected before the signature', store.verify({ ...ticket, accountTag: 'OTHERACCOUNT0000000000' }, { accountTag }).code === 'ticket-account')
++check('tampered subject device id is rejected', store.verify({ ...ticket, subject: { ...ticket.subject, deviceId: 'phone-evil' } }, { accountTag }).code === 'ticket-signature')
++check('a different account tag is rejected before the signature', store.verify(ticket, { accountTag: 'OTHERACCOUNT0000000000' }).code === 'ticket-account')
++check('a different Host device id is rejected', store.verify(ticket, { accountTag, hostDeviceId: 'other-host' }).code === 'ticket-foreign-host')
++check('a different Host identity is rejected', new TicketStore(path.join(root, 'tickets-other.json'), { identity: phone }).verify(ticket, { accountTag }).code === 'ticket-foreign-host')
++const expired = store.issue({ accountTag, hostDeviceId, deviceId: 'phone-exp', publicKey: phone.publicKey, ttlMs: 1000 })
++await sleep(1100)
++check('an expired ticket is rejected', store.verify(expired, { accountTag }).code === 'ticket-expired')
++check('validForPeer matches device id + announced public key', store.validForPeer({ deviceId: 'phone-abc', publicKey: phone.publicKey }, accountTag, { hostDeviceId })?.id === ticket.id)
++check('validForPeer rejects a different public key', store.validForPeer({ deviceId: 'phone-abc', publicKey: identity.publicKey }, accountTag, { hostDeviceId }) === undefined)
++check('validForPeer skips expired tickets', store.validForPeer({ deviceId: 'phone-exp', publicKey: phone.publicKey }, accountTag, { hostDeviceId }) === undefined)
++const ticketFile = JSON.parse(fs.readFileSync(path.join(root, 'tickets.json'), 'utf8'))
++check('tickets.json is versioned and 0600', ticketFile.version === 1 && (fs.statSync(path.join(root, 'tickets.json')).mode & 0o777) === 0o600)
++const stateView = store.state()
++check('ticket state exposes display fields without signature', stateView.length > 0 && stateView[0].sig === undefined && typeof stateView[0].expiresAt === 'number')
++check('ticket file never contains a plaintext account id', !fs.readFileSync(path.join(root, 'tickets.json'), 'utf8').includes('account-1'))
++check('base64url public key normalization round-trips', normalisePublicKeyPem(b64u(phone.publicKey)) === phone.publicKey)
++check('canonical JSON is key-order independent', canonicalJson({ b: 1, a: 2 }) === canonicalJson({ a: 2, b: 1 }))
++
++// ─────────────────────────── 2. trust store v3 ───────────────────────────
++console.log('\n## trust store v3 compatibility')
++const trustDir = path.join(root, 'trust-a')
++fs.mkdirSync(trustDir, { recursive: true })
++const v2File = path.join(trustDir, 'peers.json')
++fs.writeFileSync(v2File, JSON.stringify({
++  version: 2,
++  peers: [
++    { deviceId: 'old-device', name: 'old', publicKey: phone.publicKey, fingerprint: 'f1', accountTag, trustedAt: 1, lastSeen: 2, address: '192.168.1.9', port: 47831, revoked: false },
++    { deviceId: 'revoked-device', name: 'old-revoked', publicKey: identity.publicKey, fingerprint: 'f2', accountTag, trustedAt: 3, revoked: true, revokedAt: 4 },
++  ],
++}, null, 2))
++const trust = new TrustStore(v2File)
++check('v2 entry loads trusted with via account default', trust.isTrusted('old-device') && trust.get('old-device').via === 'account')
++check('v2 revoked entry stays revoked', trust.isTrusted('revoked-device') === false && trust.get('revoked-device').revoked === true)
++trust.upsert({ deviceId: 'ticket-device', name: 'phone', publicKey: phone.publicKey, fingerprint: 'f3', accountTag, via: 'ticket', ticketId: 'ticket-1', expiresAt: Date.now() + 60000, deviceType: 'phone' })
++const savedV3 = JSON.parse(fs.readFileSync(v2File, 'utf8'))
++check('store rewrites as version 3', savedV3.version === 3, savedV3.version)
++check('ticket entry keeps source, id, expiry and device type', savedV3.peers.find(entry => entry.deviceId === 'ticket-device')?.ticketId === 'ticket-1' && savedV3.peers.find(entry => entry.deviceId === 'ticket-device')?.deviceType === 'phone')
++check('a ticket entry is trusted before expiry', trust.isTrusted('ticket-device') === true)
++check('a ticket entry is not trusted after expiry', trust.isTrusted('ticket-device', Date.now() + 120000) === false)
++const manual = trust.upsert({ deviceId: 'manual-device', name: 'manual', publicKey: identity.publicKey, fingerprint: 'f4', accountTag, via: 'manual' })
++check('manual trust clears stale ticket fields', manual.entry.ticketId === null && manual.entry.expiresAt === null)
++check('only an explicit upsert clears a revocation', (() => { trust.revoke('old-device'); const revoked = trust.isTrusted('old-device') === false; trust.upsert({ deviceId: 'old-device', name: 'old', publicKey: phone.publicKey, fingerprint: 'f1', accountTag, via: 'manual' }); return revoked && trust.isTrusted('old-device') })())
++
++// ─────────────────────────── 3. enrollment ───────────────────────────
++console.log('\n## pairing-code enrollment')
++const enrollDir = path.join(root, 'enroll')
++fs.mkdirSync(enrollDir, { recursive: true })
++const enrollTickets = new TicketStore(path.join(enrollDir, 'tickets.json'), { identity, log: quiet })
++const enrollTrust = new TrustStore(path.join(enrollDir, 'peers.json'))
++const enrollment = new Enrollment({ tickets: enrollTickets, trust: enrollTrust, log: quiet, options: { pairingTtlMs: 60000 } })
++const host = { accountStatus: 'ready', accountTag, hostDeviceId, ttlMs: 30 * 24 * 60 * 60 * 1000 }
++checkThrows('enrollment refuses while the account is not ready', () => enrollment.enroll({ body: { pairingCode: '000000', deviceId: 'phone-b', publicKeyPem: phone.publicKey }, address: '1.2.3.4', host: { accountStatus: 'signed-out' } }), 'account-not-ready')
++const pairing = enrollment.createPairing()
++check('pairing code is six digits with a TTL', /^\d{6}$/.test(pairing.code) && pairing.expiresAt > Date.now())
++check('pairing state reports attempts left', enrollment.state().pairing.attemptsLeft === 5)
++checkThrows('a wrong pairing code is refused', () => enrollment.enroll({ body: { pairingCode: '999999', deviceId: 'phone-b', publicKeyPem: phone.publicKey }, address: '1.2.3.4', host }), 'pairing-incorrect')
++check('a wrong attempt decrements attempts left', enrollment.state().pairing.attemptsLeft === 4, enrollment.state().pairing.attemptsLeft)
++checkThrows('a malformed device id is refused', () => enrollment.enroll({ body: { pairingCode: pairing.code, deviceId: 'bad device id!', publicKeyPem: phone.publicKey }, address: '1.2.3.4', host }), 'bad-device-id')
++checkThrows('a non-Ed25519 key is refused', () => {
++  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' })
++  return enrollment.enroll({ body: { pairingCode: pairing.code, deviceId: 'phone-b', publicKeyPem: rsa }, address: '1.2.3.4', host })
++}, 'bad-public-key')
++const enrolled = enrollment.enroll({ body: { pairingCode: pairing.code, deviceId: 'phone-b', publicKeyPem: phone.publicKey, name: 'Pixel', platform: 'android' }, address: '1.2.3.4', host })
++check('correct pairing code issues a ticket and trusts the device', enrolled.ticket?.subject?.deviceId === 'phone-b' && enrollTrust.get('phone-b')?.via === 'ticket')
++check('enrollment reports phone device type', enrolled.peer.deviceType === 'phone')
++check('a pairing code is single use', enrollment.state().pairing === null)
++checkThrows('a consumed pairing code cannot enroll again', () => enrollment.enroll({ body: { pairingCode: pairing.code, deviceId: 'phone-c', publicKeyPem: identity.publicKey }, address: '1.2.3.4', host }), 'pairing-expired')
++const pairing2 = enrollment.createPairing()
++enrollTrust.revoke('phone-b')
++checkThrows('a revoked device can never be re-enrolled', () => enrollment.enroll({ body: { pairingCode: pairing2.code, deviceId: 'phone-b', publicKeyPem: phone.publicKey }, address: '1.2.3.4', host }), 'device-revoked')
++enrollment.cancelPairing()
++check('cancel drops the pairing code', enrollment.state().pairing === null)
++const direct = enrollment.enrollOwner({ body: { deviceId: 'phone-owner', publicKeyPem: phone.publicKey, name: 'owner phone', platform: 'ios' }, host })
++check('owner enrollment needs no pairing code', direct.ticket?.subject?.deviceId === 'phone-owner')
++
++// ─────────────────────────── 4. multi-fragment signaling (A2) ───────────────────────────
++console.log('\n## multi-fragment SignalInbox (A2)')
++const inbox = new SignalInbox(quiet)
++const sender = loadOrCreateIdentity(path.join(root, 'identity-sender'))
++const receiver = loadOrCreateIdentity(path.join(root, 'identity-receiver'))
++const room = 'room-0123456789abcdef'
++const longSdp = 'v=0\r\n' + 'a=candidate:'.repeat(400)
++const frames = encodeSignal({ room, from: 'sender-1', kind: 'offer', data: longSdp, privateKey: sender.privateKey })
++check('a large payload fragments into multiple frames', frames.length > 1, frames.length)
++const peer = { deviceId: 'sender-1', publicKey: sender.publicKey }
++let reassembled
++let threw = false
++try {
++  // Deliver every fragment except the last, in reverse order: nothing may be
++  // emitted and no sparse-array TypeError may escape.
++  for (let index = frames.length - 1; index >= 1; index -= 1) {
++    reassembled = inbox.push(JSON.parse(frames[index].toString('utf8')), peer) ?? reassembled
++  }
++  check('an incomplete set emits nothing', reassembled === undefined)
++  reassembled = inbox.push(JSON.parse(frames[0].toString('utf8')), peer)
++} catch (error) {
++  threw = true
++  reassembled = `threw: ${error.message}`
++}
++check('multi-fragment reassembly does not throw', threw === false, reassembled)
++check('reassembled payload is byte-identical', reassembled === longSdp, typeof reassembled === 'string' ? reassembled.slice(0, 80) : reassembled)
++const badFrame = JSON.parse(frames[0].toString('utf8'))
++badFrame.sig = badFrame.sig.slice(0, -1) + (badFrame.sig.endsWith('A') ? 'B' : 'A')
++check('a tampered fragment is dropped', inbox.push(badFrame, peer) === undefined)
++
++// ─────────────────────────── 5. discovery dt / tagless / M3 ───────────────────────────
++console.log('\n## discovery announce dt / tagless / requireAccountTag')
++function discoveryHarness(requireAccountTag) {
++  const seen = []
++  const discovery = new Discovery({
++    port: 0,
++    accountTag,
++    deviceId: 'host-0001',
++    name: 'host',
++    publicKey: identity.publicKey,
++    version: '0.1.0-rc.18',
++    deviceType: 'desktop',
++    requireAccountTag,
++    onPeer: peer => seen.push(peer),
++  })
++  return { discovery, seen }
++}
++const remote = { address: '192.168.5.9', port: 47831 }
++function announce(extra = {}) {
++  const publicKey = phone.publicKey
++  return Buffer.from(JSON.stringify({ v: 1, t: 'announce', product: 'dsh-account-mesh', tag: accountTag, dev: 'phone-1', name: 'Pixel', port: 47831, addrs: [], pk: b64u(publicKey), ver: 'phone-app', ...extra }))
++}
++const strict = discoveryHarness(true)
++strict.discovery.handleMessage(announce({ tag: undefined }), remote)
++check('requireAccountTag drops tagless announce', strict.seen.length === 0 && strict.discovery.otherAccounts === 1)
++const lenient = discoveryHarness(false)
++lenient.discovery.handleMessage(announce({ tag: undefined, dt: 'phone' }), remote)
++check('P0 debug mode admits tagless announce', lenient.seen.length === 1 && lenient.seen[0].tagless === true)
++check('announce dt is stored as deviceType', lenient.seen[0].deviceType === 'phone')
++check('tagless counter and policy are visible', lenient.discovery.channelState().tagless === 1 && lenient.discovery.channelState().requireAccountTag === false)
++const unknownDt = discoveryHarness(false)
++unknownDt.discovery.handleMessage(announce({ dt: 'tablet' }), remote)
++check('unknown dt values are ignored, not trusted', unknownDt.seen[0].deviceType === undefined)
++const wrongTag = discoveryHarness(false)
++wrongTag.discovery.handleMessage(announce({ tag: 'OTHERACCOUNT0000000000' }), remote)
++check('a different account tag is always dropped', wrongTag.seen.length === 0 && wrongTag.discovery.otherAccounts === 1)
++const selfMessage = announce({ dev: 'host-0001' })
++const selfHarness = discoveryHarness(false)
++selfHarness.discovery.handleMessage(selfMessage, remote)
++check('own announce is ignored', selfHarness.seen.length === 0)
++check('announceMessage carries dt', discoveryHarness(false).discovery.announceMessage().dt === 'desktop')
++check('announceMessage omits dt when no device type is set', new Discovery({ port: 0, accountTag, deviceId: 'x', name: 'x', publicKey: identity.publicKey }).announceMessage().dt === undefined)
++
++// ─────────────────────── 6. two Mesh instances (C-2 + A1) ───────────────────────
++console.log('\n## two Mesh instances: ticket auto-trust + inbound transfer accounting')
++const meshRoot = path.join(root, 'mesh')
++fs.mkdirSync(meshRoot, { recursive: true })
++
++function makeCtx({ workspace, deviceId }) {
++  const services = new Map()
++  services.set('deepseekAccount', {
++    async getPlatformSession() {
++      return { origin: 'https://example.invalid', token: 'never-used-token', userId: 'account-1' }
++    },
++    async getDeviceIdentity() {
++      return { deviceId, osVersion: os.release() }
++    },
++  })
++  services.set('sessionQuery', {
++    async listSessions() {
++      return [{ header: { id: 'session-remote', createdAt: 1000, cwd: workspace }, live: false, persisted: true }]
++    },
++    async readTitleSnapshots(ids) {
++      return ids.map(sessionId => ({ sessionId, status: 'fulfilled', value: { title: { title: 'Remote session' } } }))
++    },
++    async readSession() {
++      return { session: { id: 'session-remote', cwd: workspace, createdAt: 1000 }, inheritedEventCount: 0, events: [] }
++    },
++  })
++  services.set('workspaceRegistry', { list() { return [{ id: 'ws', title: 'Workspace', path: workspace }] } })
++  return { get: name => services.get(name) }
++}
++
++const workspaceA = path.join(meshRoot, 'ws-a')
++const workspaceB = path.join(meshRoot, 'ws-b')
++fs.mkdirSync(workspaceA, { recursive: true })
++fs.mkdirSync(workspaceB, { recursive: true })
++fs.writeFileSync(path.join(workspaceB, 'hello.txt'), 'hello from the phone workspace\n')
++
++const meshA = new Mesh({
++  ctx: makeCtx({ workspace: workspaceA, deviceId: 'device-alpha' }),
++  config: { discoveryPort: 48111, staticPeers: ['127.0.0.1:48112'], dataDir: path.join(meshRoot, 'home-a'), autoTrustSameAccount: false },
++  log: quiet,
++  version: '0.1.0-rc.18',
++})
++const meshB = new Mesh({
++  ctx: makeCtx({ workspace: workspaceB, deviceId: 'device-beta' }),
++  // The phone half of this test announces the structured device type M2 adds.
++  config: { discoveryPort: 48112, staticPeers: ['127.0.0.1:48111'], dataDir: path.join(meshRoot, 'home-b'), autoTrustSameAccount: false, deviceType: 'phone' },
++  log: quiet,
++  version: '0.1.0-rc.18',
++})
++
++try {
++  meshA.start()
++  await waitFor('mesh A account ready', () => meshA.account.status === 'ready' && meshA.discovery !== undefined)
++
++  // A4: the account service mounting and mesh.start() can refresh concurrently;
++  // both must share one in-flight refresh instead of starting two discovery
++  // sockets on the same port (the leaked one keeps announcing).
++  const originalRestart = meshA.restartDiscovery.bind(meshA)
++  let discoveryStarts = 0
++  meshA.restartDiscovery = async () => {
++    discoveryStarts += 1
++    return originalRestart()
++  }
++  meshA.accountTag = undefined
++  await Promise.all([meshA.refreshAccount(), meshA.refreshAccount()])
++  meshA.restartDiscovery = originalRestart
++  check('concurrent account refreshes start discovery once (A4)', discoveryStarts === 1, discoveryStarts)
++
++  meshB.start()
++  await waitFor('mesh B account ready', () => meshB.account.status === 'ready' && meshB.discovery !== undefined)
++
++  // C-2: A issues a ticket through the pairing-code route path, then B announces.
++  const code = meshA.createPairingCode().code
++  const enrolled = meshA.enrollDevice({
++    body: { pairingCode: code, deviceId: 'device-beta', publicKeyPem: meshB.identity.publicKey, name: 'Pixel', platform: 'android' },
++    address: '127.0.0.1',
++  })
++  check('enrollment via pairing code issues a ticket', enrolled.ticket?.subject?.deviceId === 'device-beta' && enrolled.ticket?.subject?.platform === 'android')
++  check('enrollment trusts the phone before its first announce', meshA.trust.isTrusted('device-beta') && meshA.trust.get('device-beta').via === 'ticket')
++  check('enrollment ticket is bound to the live account tag', typeof meshA.accountTag === 'string' && enrolled.ticket?.accountTag === meshA.accountTag)
++
++  await waitFor('A discovers B', () => meshA.peers.has('device-beta'))
++  await waitFor('B discovers A', () => meshB.peers.has('device-alpha'))
++  const peerOnA = meshA.peerViews().find(peer => peer.deviceId === 'device-beta')
++  check('A sees the phone device type from announce dt (M2)', peerOnA?.deviceType === 'phone', peerOnA?.deviceType)
++  check('A trusts the phone via ticket without a pending dialog', peerOnA?.trusted === true && peerOnA?.via === 'ticket' && peerOnA?.ticketId !== null)
++  check('A has no pending trust dialog for the phone', meshA.state().pendingTrust.length === 0, JSON.stringify(meshA.state().pendingTrust))
++
++  // A synthetic peer exercises the announce-time ticket branch (applyDeviceTicket).
++  const gamma = loadOrCreateIdentity(path.join(meshRoot, 'identity-gamma'))
++  const gammaTicket = meshA.tickets.issue({ accountTag: meshA.accountTag, hostDeviceId: meshA.deviceId, deviceId: 'device-gamma', publicKey: gamma.publicKey, name: 'gamma phone', platform: 'ios' })
++  const applied = meshA.applyDeviceTicket({ deviceId: 'device-gamma', name: 'gamma phone', publicKey: gamma.publicKey, deviceType: 'phone' })
++  const gammaView = meshA.peerViews().find(peer => peer.deviceId === 'device-gamma')
++  check('a ticket presented by an untrusted peer is applied at announce time', applied === true && meshA.trust.isTrusted('device-gamma'))
++  check('ticket-backed trust is visible in peerViews', gammaView?.via === 'ticket' && gammaView?.ticketId === gammaTicket.id && gammaView?.deviceType === 'phone')
++  meshA.forget('device-gamma')
++  check('revoking a device drops its delegation tickets', meshA.tickets.get(gammaTicket.id) === undefined && meshA.trust.get('device-gamma')?.revoked === true)
++
++  // Both sides must trust each other for a link; B answers A's dialog manually.
++  meshB.pair('device-alpha')
++  await waitFor('A verifies the link to B', () => meshA.peerViews().some(peer => peer.deviceId === 'device-beta' && peer.verified === true), 25000)
++  await waitFor('B verifies the link to A', () => meshB.peerViews().some(peer => peer.deviceId === 'device-alpha' && peer.verified === true), 25000)
++  check('hello verifies for the ticket-backed phone peer', meshA.peerViews().find(peer => peer.deviceId === 'device-beta')?.verified === true)
++  check('B records a manual trust source', meshB.trust.get('device-alpha')?.via === 'manual')
++
++  // A1: the phone (B) is the caller; A must account for the served bytes.
++  const before = meshA.peerViews().find(peer => peer.deviceId === 'device-beta')?.transfer ?? { calls: 0, sentBytes: 0, receivedBytes: 0 }
++  const sessions = await meshB.call('device-alpha', 'sessions/list', {})
++  await meshB.call('device-alpha', 'workspaces/list', {})
++  await meshB.call('device-alpha', 'summary', {})
++  const after = meshA.peerViews().find(peer => peer.deviceId === 'device-beta')?.transfer
++  check('the phone RPC returns data', Array.isArray(sessions?.sessions) && sessions.sessions.length === 1, JSON.stringify(sessions).slice(0, 120))
++  check('A counts served calls (A1)', (after?.calls ?? 0) >= before.calls + 3, JSON.stringify(after))
++  check('A counts bytes received from the phone (A1)', (after?.receivedBytes ?? 0) > 0, JSON.stringify(after))
++  check('A counts bytes sent to the phone (A1)', (after?.sentBytes ?? 0) > 0, JSON.stringify(after))
++  check('transfer totals include the serving side', meshA.transferTotals().receivedBytes > 0 && meshA.transferTotals().sentBytes > 0, JSON.stringify(meshA.transferTotals()))
++
++  // M1 formula over two snapshots, exactly what client.js computes.
++  const snapshot = mesh => {
++    const view = mesh.peerViews().find(peer => peer.deviceId === 'device-beta')
++    return { at: Date.now(), transfer: view?.transfer ? { sent: view.transfer.sentBytes, received: view.transfer.receivedBytes } : null }
++  }
++  const first = snapshot(meshA)
++  await sleep(600)
++  await meshB.call('device-alpha', 'sessions/list', { limit: 10 })
++  await sleep(600)
++  const second = snapshot(meshA)
++  const elapsedMs = second.at - first.at
++  const rate = first.transfer && second.transfer
++    ? { sent: Math.max(0, (second.transfer.sent - first.transfer.sent) * 1000 / elapsedMs), received: Math.max(0, (second.transfer.received - first.transfer.received) * 1000 / elapsedMs) }
++    : null
++  check('panel rate formula yields a positive byte rate from two snapshots (M1)', rate !== null && (rate.sent > 0 || rate.received > 0), JSON.stringify(rate))
++
++  // Ticket expiry in the trust gate (unit-level covered above) plus state view.
++  const enrollmentState = meshA.state().enrollment
++  check('state exposes issued tickets for the phone', enrollmentState.tickets.some(entry => entry.deviceId === 'device-beta'))
++  check('state exposes the policy posture (M3)', meshA.state().policy.requireAccountTag === false && meshA.state().policy.deviceType === 'desktop')
++  check('state exposes pairing state after use', enrollmentState.pairing === null)
++} finally {
++  meshA.stop()
++  meshB.stop()
++}
++
++console.log(`\n${failures === 0 ? 'ALL PASS' : `${failures} FAILURE(S)`}`)
++process.exit(failures === 0 ? 0 : 1)
+diff -ruN ./plugins/account-mesh/src/discovery.js ../tree-b/plugins/account-mesh/src/discovery.js
+--- a/plugins/account-mesh/src/discovery.js	2026-11-29 04:33:18
++++ b/plugins/account-mesh/src/discovery.js	2026-11-29 04:33:18
+@@ -99,9 +99,13 @@
+     this.deviceId = options.deviceId
+     this.name = options.name
+     this.publicKey = options.publicKey
++    this.deviceType = options.deviceType === 'phone' || options.deviceType === 'desktop' ? options.deviceType : undefined
+     this.log = options.log
+     this.peers = new Map()
+     this.otherAccounts = 0
++    // Peers that announced without an account tag and were admitted only
++    // because `requireAccountTag` is off (P0 debug mode, acceptance S11).
++    this.taglessReplies = 0
+     this.tailnet = { available: false, peers: [] }
+     this.socket = undefined
+     this.timers = []
+@@ -200,6 +204,9 @@
+       tag: this.accountTag,
+       dev: this.deviceId,
+       name: this.name,
++      // Additive structured device type introduced in rc.18: older peers ignore
++      // unknown fields, and a peer without `dt` is still discovered as before.
++      dt: this.deviceType,
+       port: this.port,
+       addrs: localAddresses().map(info => info.address),
+       pk: b64u(this.publicKey),
+@@ -337,6 +344,9 @@
+         addresses: tailnetAddresses,
+       },
+       probes: [...this.probeResults.values()],
++      // Peers admitted without an account tag while requireAccountTag is off.
++      tagless: this.taglessReplies,
++      requireAccountTag: this.options.requireAccountTag === true,
+     }
+   }
+ 
+@@ -391,10 +401,21 @@
+     const frame = parseJson(message.toString('utf8'))
+     if (!frame || frame.v !== PROTOCOL_VERSION || frame.product !== PRODUCT) return
+     if (typeof frame.dev === 'string' && frame.dev === this.deviceId) return
+-    if (typeof frame.tag === 'string' && frame.tag !== this.accountTag) {
++    const hasTag = typeof frame.tag === 'string'
++    if (hasTag && frame.tag !== this.accountTag) {
+       this.otherAccounts += 1
+       return
+     }
++    // S11: the tag is self-reported and an optional field, so a peer without
++    // one is admitted only in P0 debug mode. `requireAccountTag: true` (the P1
++    // release default) drops tagless traffic and counts it as another account.
++    if (!hasTag) {
++      if (this.options.requireAccountTag === true) {
++        this.otherAccounts += 1
++        return
++      }
++      this.taglessReplies += 1
++    }
+     if (frame.t === 'sig') {
+       this.options.onSignal?.(frame, remote)
+       return
+@@ -403,6 +424,7 @@
+     if (!frame.dev || !frame.pk) return
+     const isNew = !this.peers.has(frame.dev)
+     const tailnet = TAILNET_V4.test(remote.address)
++    const deviceType = frame.dt === 'phone' ? 'phone' : frame.dt === 'desktop' ? 'desktop' : undefined
+     const peer = {
+       deviceId: frame.dev,
+       name: typeof frame.name === 'string' && frame.name ? frame.name : frame.dev,
+@@ -411,6 +433,10 @@
+       address: remote.address,
+       addrs: Array.isArray(frame.addrs) ? frame.addrs.filter(entry => typeof entry === 'string') : [],
+       version: frame.ver,
++      // Additive structured field (M2). Unknown values from future peers are
++      // ignored instead of being trusted for display.
++      deviceType,
++      tagless: !hasTag,
+       lastSeen: now(),
+       source: tailnet ? 'tailnet' : 'lan',
+     }
+diff -ruN ./plugins/account-mesh/src/enroll.js ../tree-b/plugins/account-mesh/src/enroll.js
+--- a/plugins/account-mesh/src/enroll.js	2026-11-29 04:33:18
++++ b/plugins/account-mesh/src/enroll.js	2026-11-29 04:33:18
+@@ -0,0 +1,263 @@
++/**
++ * Pairing-code enrollment: the account owner shows a short code in the panel,
++ * the phone posts its device id, Ed25519 public key, name and platform with
++ * that code, and the Host answers with a signed device ticket.
++ *
++ * The pairing code is the credential for a device that does not yet hold a dsh
++ * session, so it is deliberately narrow:
++ *  - six digits, ten minutes, single use;
++ *  - at most five wrong answers invalidate it;
++ *  - failed attempts are also rate-limited per source address, because a LAN
++ *    neighbour can reach this route without the owner cookie;
++ *  - it is refused unless the Host account is signed in and resolved, and it
++ *    can never clear a durable `revoked` entry.
++ *
++ * The owner-authenticated `/account-mesh/api/enroll/direct` route skips the
++ * code path entirely (an owner Remote client already proved who it is) and
++ * shares the same ticket issuance and validation code below.
++ */
++import { createPublicKey, randomInt, timingSafeEqual } from 'node:crypto'
++import { fingerprintOf } from './identity.js'
++import { normalisePublicKeyPem } from './ticket.js'
++
++export const PAIRING_TTL_MS = 10 * 60 * 1000
++export const PAIRING_MAX_ATTEMPTS = 5
++const IP_WINDOW_MS = 60 * 60 * 1000
++const IP_MAX_FAILURES = 12
++const MAX_DEVICE_ID = 128
++const MAX_NAME = 64
++const MAX_PLATFORM = 32
++const DEVICE_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/
++
++/** One route-level enrollment failure: numeric HTTP status plus a stable code. */
++function enrollmentError(code, message, status = 400) {
++  return Object.assign(new Error(message), { code, status })
++}
++
++function cleanText(value, max) {
++  if (typeof value !== 'string') return ''
++  // Strip control characters so a device cannot inject log lines or panel rows.
++  return value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
++}
++
++/** Validate the request body shared by the pairing-code and owner routes. */
++export function validateEnrollmentBody(body = {}) {
++  const deviceId = cleanText(body?.deviceId, MAX_DEVICE_ID)
++  if (!DEVICE_ID_PATTERN.test(deviceId)) {
++    throw enrollmentError('bad-device-id', 'deviceId must be 1-128 characters of [A-Za-z0-9._:-]')
++  }
++  let publicKeyPem
++  try {
++    publicKeyPem = normalisePublicKeyPem(body?.publicKeyPem)
++  } catch (error) {
++    throw enrollmentError(error.code ?? 'bad-public-key', error.message ?? 'publicKeyPem is invalid', 400)
++  }
++  const name = cleanText(body?.name, MAX_NAME) || deviceId
++  const platform = cleanText(body?.platform, MAX_PLATFORM).toLowerCase() || 'unknown'
++  const pairingCode = body?.pairingCode === undefined || body?.pairingCode === null
++    ? undefined
++    : String(body.pairingCode).replace(/\s+/g, '')
++  return { deviceId, publicKeyPem, name, platform, pairingCode }
++}
++
++/** Phones identify themselves by platform; the announce flag mirrors that. */
++export function deviceTypeFor(platform) {
++  const value = String(platform ?? '').toLowerCase()
++  if (value === 'android' || value === 'ios' || value === 'phone') return 'phone'
++  return undefined
++}
++
++export class Enrollment {
++  constructor({ tickets, trust, log, options = {} } = {}) {
++    this.tickets = tickets
++    this.trust = trust
++    this.log = log
++    this.options = options
++    /** The one active pairing code, held in memory only (never persisted). */
++    this.pairing = null
++    /** Failed pairing attempts per source address, inside one sliding hour. */
++    this.ipFailures = new Map()
++  }
++
++  get enabled() {
++    return this.options.enabled !== false
++  }
++
++  get ticketTtlMs() {
++    return Number.isFinite(this.options.ticketTtlMs) && this.options.ticketTtlMs > 0
++      ? this.options.ticketTtlMs
++      : undefined
++  }
++
++  /** Panel state: whether enrollment is on, the live code and issued tickets. */
++  state(at = Date.now()) {
++    return {
++      enabled: this.enabled,
++      pairingTtlMs: Number.isFinite(this.options.pairingTtlMs) ? this.options.pairingTtlMs : PAIRING_TTL_MS,
++      pairing: this.pairingState(at),
++      tickets: this.tickets?.state?.(at) ?? [],
++    }
++  }
++
++  pairingState(at = Date.now()) {
++    if (!this.pairing) return null
++    if (this.pairing.expiresAt <= at) {
++      this.pairing = null
++      return null
++    }
++    return {
++      code: this.pairing.code,
++      createdAt: this.pairing.createdAt,
++      expiresAt: this.pairing.expiresAt,
++      attemptsLeft: Math.max(0, PAIRING_MAX_ATTEMPTS - this.pairing.fails),
++    }
++  }
++
++  /** Create (or return) the single active pairing code; `rotate` forces a new one. */
++  createPairing({ rotate = false } = {}) {
++    if (!this.enabled) throw enrollmentError('enrollment-disabled', 'device enrollment is disabled', 403)
++    const at = Date.now()
++    if (this.pairing && this.pairing.expiresAt > at && rotate !== true) return this.pairingState(at)
++    const ttl = Number.isFinite(this.options.pairingTtlMs) && this.options.pairingTtlMs > 0 ? this.options.pairingTtlMs : PAIRING_TTL_MS
++    this.pairing = {
++      code: String(randomInt(0, 1_000_000)).padStart(6, '0'),
++      createdAt: at,
++      expiresAt: at + ttl,
++      fails: 0,
++    }
++    this.log?.info?.(`account-mesh: pairing code created (single use, expires in ${Math.round(ttl / 60000)} min)`)
++    return this.pairingState(at)
++  }
++
++  cancelPairing() {
++    this.pairing = null
++    return null
++  }
++
++  /** Verify and consume one pairing code; a match invalidates the code. */
++  consumePairing(code, address) {
++    if (!this.enabled) throw enrollmentError('enrollment-disabled', 'device enrollment is disabled', 403)
++    const at = Date.now()
++    this.assertAddressAllowed(address, at)
++    const pairing = this.pairing
++    if (!pairing || pairing.expiresAt <= at) {
++      this.pairing = null
++      this.noteAddressFailure(address, at)
++      throw enrollmentError('pairing-expired', 'there is no active pairing code; generate a new one in the panel', 410)
++    }
++    const supplied = String(code ?? '')
++    if (pairing.fails >= PAIRING_MAX_ATTEMPTS) {
++      this.pairing = null
++      throw enrollmentError('pairing-attempts', 'too many pairing attempts; generate a new code in the panel', 429)
++    }
++    const matches = supplied.length === pairing.code.length
++      && timingSafeEqual(Buffer.from(pairing.code), Buffer.from(supplied))
++    if (!matches) {
++      pairing.fails += 1
++      this.noteAddressFailure(address, at)
++      const left = PAIRING_MAX_ATTEMPTS - pairing.fails
++      throw enrollmentError('pairing-incorrect', `pairing code does not match (${left} attempt(s) left)`, 403)
++    }
++    // Single use: a replayed request cannot enroll a second device.
++    this.pairing = null
++    this.ipFailures.delete(String(address ?? ''))
++    return true
++  }
++
++  assertAddressAllowed(address, at) {
++    const key = String(address ?? '')
++    const entry = this.ipFailures.get(key)
++    if (!entry) return
++    if (at - entry.at > IP_WINDOW_MS) {
++      this.ipFailures.delete(key)
++      return
++    }
++    if (entry.fails >= IP_MAX_FAILURES) {
++      throw enrollmentError('pairing-rate-limited', 'too many failed pairing attempts from this address; try later', 429)
++    }
++  }
++
++  noteAddressFailure(address, at) {
++    const key = String(address ?? '')
++    const entry = this.ipFailures.get(key)
++    if (!entry || at - entry.at > IP_WINDOW_MS) {
++      this.ipFailures.set(key, { at, fails: 1 })
++      return
++    }
++    entry.fails += 1
++    if (this.ipFailures.size > 128) {
++      for (const [entryKey, value] of this.ipFailures) {
++        if (at - value.at > IP_WINDOW_MS) this.ipFailures.delete(entryKey)
++      }
++    }
++  }
++
++  /**
++   * Issue a ticket and trust the device. Shared by the pairing-code route and
++   * the owner-authenticated direct route. A revoked device is refused: only an
++   * explicit manual pair can restore it, exactly like the account rule.
++   */
++  /** The account gate runs before any credential is consumed or trusted. */
++  assertHostReady(host) {
++    if (!this.enabled) throw enrollmentError('enrollment-disabled', 'device enrollment is disabled', 403)
++    if (host?.accountStatus !== 'ready' || typeof host.accountTag !== 'string' || !host.accountTag) {
++      throw enrollmentError('account-not-ready', 'this Host is not signed in to an account; sign in before enrolling devices', 409)
++    }
++  }
++
++  issueForDevice({ request, host }) {
++    this.assertHostReady(host)
++    const stored = this.trust?.get?.(request.deviceId)
++    if (stored?.revoked === true) {
++      throw enrollmentError('device-revoked', 'this device was revoked; an explicit pair from the panel is required to trust it again', 409)
++    }
++    const ticket = this.tickets.issue({
++      accountTag: host.accountTag,
++      hostDeviceId: host.hostDeviceId,
++      deviceId: request.deviceId,
++      publicKey: request.publicKeyPem,
++      name: request.name,
++      platform: request.platform,
++      ttlMs: this.ticketTtlMs,
++    })
++    const result = this.trust.upsert({
++      deviceId: request.deviceId,
++      name: request.name,
++      publicKey: request.publicKeyPem,
++      fingerprint: fingerprintOf(request.publicKeyPem),
++      accountTag: host.accountTag,
++      via: 'ticket',
++      ticketId: ticket.id,
++      expiresAt: ticket.exp,
++      deviceType: deviceTypeFor(request.platform),
++    })
++    this.log?.info?.(`account-mesh: enrolled ${request.deviceId} (${request.platform}) via device ticket ${ticket.id}`)
++    return {
++      ticket,
++      peer: {
++        deviceId: request.deviceId,
++        name: request.name,
++        platform: request.platform,
++        deviceType: deviceTypeFor(request.platform) ?? null,
++      },
++      trustedAt: result.entry.trustedAt,
++      rebound: result.rebound === true,
++      expiresAt: ticket.exp,
++    }
++  }
++
++  /** Pairing-code enrollment: consume the code, then issue. */
++  enroll({ body, address, host }) {
++    const request = validateEnrollmentBody(body)
++    // Gate on the account first: a request that cannot succeed must not burn
++    // the single-use pairing code or one of its attempts.
++    this.assertHostReady(host)
++    this.consumePairing(request.pairingCode, address)
++    return this.issueForDevice({ request, host })
++  }
++
++  /** Owner-authenticated enrollment: the owner Remote session is the credential. */
++  enrollOwner({ body, host }) {
++    return this.issueForDevice({ request: validateEnrollmentBody(body), host })
++  }
++}
+diff -ruN ./plugins/account-mesh/src/mesh.js ../tree-b/plugins/account-mesh/src/mesh.js
+--- a/plugins/account-mesh/src/mesh.js	2026-11-29 04:33:18
++++ b/plugins/account-mesh/src/mesh.js	2026-11-29 04:33:18
+@@ -21,6 +21,8 @@
+ import { fingerprintOf, loadOrCreateIdentity, pairCode, signBytes, verifyBytes } from './identity.js'
+ import { readAccount } from './account.js'
+ import { TrustStore } from './trust.js'
++import { TicketStore } from './ticket.js'
++import { Enrollment } from './enroll.js'
+ import { b64u, digest, now, shortId } from './util.js'
+ import { createLinkKeys, deriveLinkKey, exportLinkPublic, importLinkPublic, openLinkBox, sealLinkBox } from './link-crypto.js'
+ 
+@@ -48,6 +50,16 @@
+   // same-account peer is only auto-paired when the user opts in. The account
+   // tag is self-reported and can be spoofed on a LAN.
+   autoTrustSameAccount: false,
++  // M3/S11: announce `tag` is self-reported and optional. P0 debug mode keeps
++  // admitting tagless peers (the panel marks them `tagless`), while the P1
++  // release profile sets this true and drops them as another account.
++  requireAccountTag: false,
++  // M2: structured device type announced as `dt`. Old peers ignore the field.
++  deviceType: 'desktop',
++  // C-2: device delegation tickets and pairing-code enrollment.
++  enrollmentEnabled: true,
++  deviceTicketTtlDays: 30,
++  pairingTtlMs: 600000,
+   allowRoots: [],
+   iceServers: [],
+   // Opt-in fixed ICE range for hosts whose firewall cannot allow the app
+@@ -91,6 +103,21 @@
+     fs.mkdirSync(this.dataDir, { recursive: true, mode: 0o700 })
+     this.identity = loadOrCreateIdentity(this.dataDir)
+     this.trust = new TrustStore(path.join(this.dataDir, 'peers.json'))
++    // C-2: tickets are signed by this Host's mesh key and stored 0600 next to
++    // peers.json; the pairing code lives in memory only.
++    this.tickets = new TicketStore(path.join(this.dataDir, 'tickets.json'), { identity: this.identity, log })
++    this.enrollment = new Enrollment({
++      tickets: this.tickets,
++      trust: this.trust,
++      log,
++      options: {
++        enabled: this.config.enrollmentEnabled !== false,
++        pairingTtlMs: this.config.pairingTtlMs,
++        ticketTtlMs: Number(this.config.deviceTicketTtlDays) > 0
++          ? Number(this.config.deviceTicketTtlDays) * 24 * 60 * 60 * 1000
++          : undefined,
++      },
++    })
+     this.data = new DataPlane(ctx, this.config, log)
+     this.codec = codec
+     this.hostedVault = this.config.vaultEnabled !== false && this.config.vaultMode !== 'session'
+@@ -164,13 +191,36 @@
+     this.log?.warn?.(`account-mesh: ${this.lastError.message}`)
+   }
+ 
+-  /** Re-read the signed-in account; start, restart or stop discovery as it changes. */
+-  async refreshAccount() {
++  /**
++   * Re-read the signed-in account; start, restart or stop discovery as it
++   * changes. The account service mounting and the periodic tick can call this
++   * concurrently; without deduplication both would observe "changed" against
++   * the same previous tag and start two discovery sockets on one port (the
++   * first one leaks). One in-flight refresh is shared instead.
++   */
++  refreshAccount() {
++    if (!this.refreshInFlight) {
++      this.refreshInFlight = this.applyAccount().finally(() => {
++        this.refreshInFlight = undefined
++      })
++    }
++    return this.refreshInFlight
++  }
++
++  async applyAccount() {
+     if (!this.config.enabled) return
+     const account = await readAccount(this.ctx, { version: this.version })
+     const tag = account.accountTag
+     const changed = tag !== this.accountTag || account.status !== this.account.status
++    const previousTag = this.accountTag
+     this.account = account
++    if (previousTag && tag && previousTag !== tag) {
++      // Delegation tickets are bound to the account that issued them; a
++      // different account signing in must not inherit the previous devices.
++      const cleared = this.tickets.clear()
++      this.enrollment.cancelPairing()
++      if (cleared > 0) this.log?.warn?.(`account-mesh: account changed, dropped ${cleared} device ticket(s)`)
++    }
+     if (account.status === 'ready' && tag) {
+       this.deviceId = this.config.deviceId || account.deviceId || `local-${digest(this.identity.publicKey, 12)}`
+       this.accountTag = tag
+@@ -192,6 +242,8 @@
+       deviceId: this.deviceId,
+       name: this.peerName,
+       publicKey: this.identity.publicKey,
++      deviceType: this.config.deviceType,
++      requireAccountTag: this.config.requireAccountTag === true,
+       staticPeers: this.config.staticPeers,
+       presenceTtlMs: this.config.presenceTtlMs,
+       knownPeers: () => this.trust.list().filter(peer => typeof peer.address === 'string' && peer.address.length > 0),
+@@ -230,9 +282,14 @@
+         publicKey: peer.publicKey,
+         fingerprint: fingerprintOf(peer.publicKey),
+         accountTag: this.accountTag,
++        via: 'account',
++        deviceType: peer.deviceType,
+       })
+       if (result.rebound) this.log?.warn?.(`account-mesh: peer ${shortId(peer.deviceId)} presented a new device key and was rebound`)
+     }
++    // C-2: a device that enrolled with a valid delegation ticket is trusted
++    // before the manual-answer rule runs, so it never enters the dialog queue.
++    this.applyDeviceTicket(peer)
+     // A first contact waits for the user's explicit answer; a revoked device
+     // stays revoked across every announce and heartbeat.
+     this.refreshPendingTrust(peer)
+@@ -254,6 +311,11 @@
+   refreshPendingTrust(peer) {
+     const entry = this.trust.get(peer.deviceId)
+     if (entry?.revoked === true) return
++    if (this.trust.isTrusted(peer.deviceId)) {
++      // Trusted, ticket-backed or manual: nothing waits for the user.
++      this.pendingTrust.delete(peer.deviceId)
++      return
++    }
+     if (this.config.autoTrustSameAccount && entry === undefined) {
+       this.pendingTrust.set(peer.deviceId, {
+         deviceId: peer.deviceId,
+@@ -269,6 +331,83 @@
+     this.pendingTrust.delete(peer.deviceId)
+   }
+ 
++  /**
++   * C-2: trust a peer that presents a device ticket signed by this Host.
++   * Only an untrusted device can be admitted this way: a revoked entry stays
++   * revoked, and a device that re-bound its key must be paired explicitly.
++   */
++  applyDeviceTicket(peer) {
++    const stored = this.trust.get(peer.deviceId)
++    if (stored !== undefined) return false
++    const ticket = this.tickets.validForPeer(peer, this.accountTag, { hostDeviceId: this.deviceId })
++    if (!ticket) return false
++    const result = this.trust.upsert({
++      deviceId: peer.deviceId,
++      name: peer.name,
++      publicKey: peer.publicKey,
++      fingerprint: fingerprintOf(peer.publicKey),
++      accountTag: this.accountTag,
++      via: 'ticket',
++      ticketId: ticket.id,
++      expiresAt: ticket.exp,
++      deviceType: peer.deviceType ?? (ticket.subject?.platform === 'android' || ticket.subject?.platform === 'ios' ? 'phone' : undefined),
++    })
++    this.tickets.touch(ticket.id, peer.deviceId)
++    this.log?.info?.(
++      `account-mesh: trusted ${peer.name} (${shortId(peer.deviceId)}) via device ticket ${ticket.id}${result.rebound ? ' (rebound)' : ''}`,
++    )
++    return true
++  }
++
++  /** Panel/tool state for ticket-backed enrollment (C-2). */
++  enrollmentState() {
++    return {
++      ...this.enrollment.state(),
++      account: { status: this.account.status, ready: this.account.status === 'ready' },
++      ticketTtlDays: Number(this.config.deviceTicketTtlDays) || 30,
++    }
++  }
++
++  createPairingCode(options = {}) {
++    return this.enrollment.createPairing(options)
++  }
++
++  cancelPairingCode() {
++    return this.enrollment.cancelPairing()
++  }
++
++  /** Host facts handed to the enrollment module for one issue. */
++  enrollmentHost() {
++    return {
++      accountStatus: this.account.status,
++      accountTag: this.accountTag,
++      hostDeviceId: this.deviceId,
++      ttlMs: Number(this.config.deviceTicketTtlDays) > 0 ? Number(this.config.deviceTicketTtlDays) * 24 * 60 * 60 * 1000 : undefined,
++    }
++  }
++
++  /** Pairing-code enrollment (phone, no dsh session yet). */
++  enrollDevice({ body, address }) {
++    return this.enrollment.enroll({ body, address, host: this.enrollmentHost() })
++  }
++
++  /** Owner Remote enrollment (phone already holds an owner session, scheme E). */
++  enrollDeviceAsOwner({ body }) {
++    return this.enrollment.enrollOwner({ body, host: this.enrollmentHost() })
++  }
++
++  /** Remove one device ticket; its trust entry is revoked if that ticket backed it. */
++  revokeDeviceTicket(ticketId) {
++    const ticket = this.tickets.get(ticketId)
++    if (!ticket) throw rpcError('ticket-unknown', 'no device ticket matches this id')
++    const deviceId = ticket.subject?.deviceId
++    this.tickets.remove(ticketId)
++    const stored = deviceId === undefined ? undefined : this.trust.get(deviceId)
++    const revoked = stored !== undefined && stored.ticketId === ticketId
++    if (revoked) this.forget(deviceId)
++    return { ok: true, ticketId, deviceId: deviceId ?? null, revoked }
++  }
++
+   onPeerLost(peer) {
+     // Presence expiry removes the announcement entry only. A data channel that
+     // is still open stays open, so recovering peers resume without a new
+@@ -639,7 +778,18 @@
+ 
+   /** Server side: answer one read-only request. */
+   async serve(peer, entry, frame) {
+-    const respond = body => entry.link.rpc({ id: frame.id, ...body })
++    // A1: the panel measures connectivity from the per-link transfer counters,
++    // and until now only outbound `call()`s were folded in. A phone is the
++    // *caller*, so the serving side must count its request and our response
++    // too, or the Host shows zero bytes for a busy link. Counters only; no
++    // gate here.
++    const requestBytes = byteLengthOf(frame)
++    const respond = body => {
++      const reply = { id: frame.id, ...body }
++      if (entry.link.rpc(reply) === false) return false
++      this.recordTransfer(peer.deviceId, byteLengthOf(reply), requestBytes)
++      return true
++    }
+     if (frame.op === 'pong') return
+     if (!entry.verified) {
+       respond({ ok: false, err: { code: 'not-verified', message: 'link is not authenticated yet' } })
+@@ -928,6 +1078,14 @@
+           }
+         : null,
+       lastError: this.lastError ?? null,
++      // M3/S11 posture, so the panel and acceptance scripts can tell P0 debug
++      // mode from the P1 release default.
++      policy: {
++        requireAccountTag: this.config.requireAccountTag === true,
++        deviceType: this.config.deviceType ?? null,
++      },
++      // C-2: pairing code, ticket list and the enrollment gate.
++      enrollment: this.enrollmentState(),
+       transfers: this.transferState(),
+       cache: this.cacheState(),
+       vault: this.hostedVault?.snapshot() ?? this.vault?.state() ?? null,
+@@ -953,7 +1111,7 @@
+       seen.add(peer.deviceId)
+       const entry = this.links.get(peer.deviceId)
+       const stored = this.trust.get(peer.deviceId)
+-      const trusted = stored !== undefined && stored.revoked !== true
++      const trusted = this.trust.isTrusted(peer.deviceId)
+       const revoked = stored?.revoked === true
+       views.push({
+         deviceId: peer.deviceId,
+@@ -973,6 +1131,15 @@
+         pairCode: trusted ? pairCode(this.identity.publicKey, peer.publicKey) : null,
+         trustedAt: trusted ? stored.trustedAt ?? null : null,
+         lastSeenAt: trusted ? stored.lastSeen ?? null : null,
++        // M2: structured device type from the peer's announce (null for older
++        // peers, which the panel renders exactly as before).
++        deviceType: peer.deviceType ?? stored?.deviceType ?? null,
++        // S11: admitted without an account tag while P0 debug mode allows it.
++        tagless: peer.tagless === true,
++        // C-2: how trust was granted and when a ticket-backed one expires.
++        via: trusted ? stored?.via ?? null : null,
++        ticketId: trusted ? stored?.ticketId ?? null : null,
++        expiresAt: trusted ? stored?.expiresAt ?? null : null,
+         // Plugin build the peer announced during its signed hello (null until then).
+         version: entry?.peerVersion ?? null,
+         transfer: entry?.transfer ? { ...entry.transfer } : null,
+@@ -980,6 +1147,9 @@
+     }
+     for (const trusted of this.trust.list()) {
+       if (seen.has(trusted.deviceId)) continue
++      // A ticket-backed entry past its expiry is reported as offline and
++      // untrusted, exactly as isTrusted() decides for live peers.
++      const stillTrusted = this.trust.isTrusted(trusted.deviceId)
+       views.push({
+         deviceId: trusted.deviceId,
+         shortId: shortId(trusted.deviceId),
+@@ -987,7 +1157,7 @@
+         source: 'trusted',
+         address: null,
+         online: false,
+-        trusted: true,
++        trusted: stillTrusted,
+         revoked: false,
+         revokedAt: null,
+         pendingTrust: false,
+@@ -998,6 +1168,11 @@
+         pairCode: pairCode(this.identity.publicKey, trusted.publicKey),
+         trustedAt: trusted.trustedAt ?? null,
+         lastSeenAt: trusted.lastSeen ?? null,
++        deviceType: trusted.deviceType ?? null,
++        tagless: false,
++        via: trusted.via ?? 'account',
++        ticketId: trusted.ticketId ?? null,
++        expiresAt: trusted.expiresAt ?? null,
+         version: null,
+         transfer: null,
+       })
+@@ -1018,6 +1193,8 @@
+       publicKey: peer.publicKey,
+       fingerprint: fingerprintOf(peer.publicKey),
+       accountTag: this.accountTag,
++      via: 'manual',
++      deviceType: peer.deviceType,
+     })
+     this.pendingTrust.delete(peer.deviceId)
+     return result
+@@ -1030,6 +1207,10 @@
+    */
+   forget(deviceId) {
+     const revoked = this.trust.revoke(deviceId)
++    // A revoked device must not be re-trusted by a ticket that is still on
++    // disk: drop every delegation ticket issued for it as part of the revoke.
++    const dropped = this.tickets.removeForDevice(deviceId)
++    if (dropped > 0) this.log?.info?.(`account-mesh: dropped ${dropped} device ticket(s) for ${shortId(deviceId)}`)
+     this.pendingTrust.delete(deviceId)
+     const peer = this.peers.get(deviceId)
+     // Notify before the link is torn down: the peer keeps its own trust entry
+@@ -1098,6 +1279,15 @@
+     return JSON.parse(text)
+   } catch {
+     return undefined
++  }
++}
++
++/** UTF-8 byte length of one wire frame without materialising a Buffer twice. */
++function byteLengthOf(value) {
++  try {
++    return Buffer.byteLength(JSON.stringify(value ?? null), 'utf8')
++  } catch {
++    return 0
+   }
+ }
+ 
+diff -ruN ./plugins/account-mesh/src/permissions.js ../tree-b/plugins/account-mesh/src/permissions.js
+--- a/plugins/account-mesh/src/permissions.js	2026-11-29 04:33:18
++++ b/plugins/account-mesh/src/permissions.js	2026-11-29 04:33:18
+@@ -14,6 +14,7 @@
+   'identity.json',
+   'peers.json',
+   'settings.json',
++  'tickets.json',
+   'mesh.log',
+   'hosted-vault/root.key',
+   'hosted-vault/ledger.json',
+diff -ruN ./plugins/account-mesh/src/routes.js ../tree-b/plugins/account-mesh/src/routes.js
+--- a/plugins/account-mesh/src/routes.js	2026-11-29 04:33:18
++++ b/plugins/account-mesh/src/routes.js	2026-11-29 04:33:18
+@@ -29,10 +29,30 @@
+     path: BASE,
+     handler: async (req, res) => {
+       try {
+-        const rejection = ctx.get('connection')?.requestRejection?.({ headers: req.headers })
+-        if (rejection) return json(res, rejection, { error: 'unauthorized' })
+         const url = new URL(req.url ?? '/', 'http://mesh.local')
+         const route = url.pathname.slice(BASE.length) || '/'
++        // C-2 pairing-code enrollment runs before the owner-cookie check: the
++        // phone does not hold a dsh session yet, so the single-use pairing code
++        // (and its attempt/rate limits) is its credential. Every other route,
++        // including the owner-authenticated direct enrollment, stays owner-only.
++        if (route === '/api/enroll' && req.method === 'POST') {
++          let body
++          try {
++            body = await readBody(req)
++          } catch (error) {
++            return json(res, error.status ?? 400, { error: error.message, code: 'bad-request' })
++          }
++          try {
++            const result = mesh.enrollDevice({ body, address: req.socket?.remoteAddress })
++            log.info(`account-mesh: pairing enrollment accepted for ${result.peer.deviceId}`)
++            return json(res, 200, enrollmentResponse(mesh, result))
++          } catch (error) {
++            log.warn(`account-mesh: pairing enrollment refused: ${error.code ?? error.message}`)
++            return json(res, error.status ?? 400, { error: error.message, code: error.code ?? 'enroll-failed' })
++          }
++        }
++        const rejection = ctx.get('connection')?.requestRejection?.({ headers: req.headers })
++        if (rejection) return json(res, rejection, { error: 'unauthorized' })
+         if (route === '/api/state' && req.method === 'GET') {
+           return json(res, 200, {
+             ...mesh.state(),
+@@ -239,6 +259,42 @@
+           log.info(`account-mesh: local test peer ${body.enabled ? 'enabled' : 'disabled'} from the panel`)
+           return json(res, 200, localTestStatus(mesh))
+         }
++        // C-2 owner-authenticated enrollment surface: show the pairing code,
++        // issue a ticket to an already-authenticated owner Remote client, and
++        // revoke one ticket (which also revokes its trust entry).
++        if (route === '/api/enroll' && req.method === 'GET') {
++          return json(res, 200, mesh.enrollmentState())
++        }
++        if (route === '/api/enroll/pairing' && req.method === 'POST') {
++          const body = await readBody(req)
++          const pairing = mesh.createPairingCode({ rotate: body.rotate === true })
++          return json(res, 200, { ok: true, pairing, enrollment: mesh.enrollmentState() })
++        }
++        if (route === '/api/enroll/pairing/cancel' && req.method === 'POST') {
++          mesh.cancelPairingCode()
++          return json(res, 200, { ok: true, enrollment: mesh.enrollmentState() })
++        }
++        if (route === '/api/enroll/direct' && req.method === 'POST') {
++          const body = await readBody(req)
++          try {
++            const result = mesh.enrollDeviceAsOwner({ body })
++            log.info(`account-mesh: owner enrollment issued a device ticket for ${result.peer.deviceId}`)
++            return json(res, 200, enrollmentResponse(mesh, result))
++          } catch (error) {
++            log.warn(`account-mesh: owner enrollment refused: ${error.code ?? error.message}`)
++            return json(res, error.status ?? 400, { error: error.message, code: error.code ?? 'enroll-failed' })
++          }
++        }
++        if (route === '/api/enroll/ticket/revoke' && req.method === 'POST') {
++          const body = await readBody(req)
++          const ticketId = String(body.ticketId ?? '')
++          if (!ticketId) return json(res, 400, { error: 'ticketId is required' })
++          try {
++            return json(res, 200, mesh.revokeDeviceTicket(ticketId))
++          } catch (error) {
++            return json(res, error.code === 'ticket-unknown' ? 404 : 400, { error: error.message, code: error.code ?? 'ticket-revoke-failed' })
++          }
++        }
+         // Answer one pending first-contact trust request: trust it, or refuse it
+         // (a durable revocation, so the account rule cannot re-trust it later).
+         if (route === '/api/trust-request' && req.method === 'POST') {
+@@ -313,6 +369,10 @@
+       address: peer.address,
+       rttMs: peer.rttMs,
+       version: peer.version ?? null,
++      // M2/C-2 display fields, so the tree hover matches the settings card.
++      deviceType: peer.deviceType ?? null,
++      via: peer.via ?? null,
++      tagless: peer.tagless === true,
+       transfer: peer.transfer ?? null,
+       workspaces: [],
+       error: null,
+@@ -472,6 +532,24 @@
+   }
+   result.sort((a, b) => String(a.title).localeCompare(String(b.title)))
+   return result
++}
++
++/**
++ * One enrollment answer: the signed ticket, the account facts the device needs
++ * to announce itself (accountTag is broadcast by discovery anyway), and the
++ * Host binding for the ticket. No token and no account id are included.
++ */
++function enrollmentResponse(mesh, result) {
++  return {
++    ok: true,
++    ticket: result.ticket,
++    peer: result.peer,
++    accountTag: mesh.accountTag,
++    host: { deviceId: mesh.deviceId, fingerprint: mesh.identity.fingerprint },
++    trustedAt: result.trustedAt,
++    expiresAt: result.expiresAt,
++    rebound: result.rebound === true,
++  }
+ }
+ 
+ function json(res, status, body) {
+diff -ruN ./plugins/account-mesh/src/signaling.js ../tree-b/plugins/account-mesh/src/signaling.js
+--- a/plugins/account-mesh/src/signaling.js	2026-11-29 04:33:18
++++ b/plugins/account-mesh/src/signaling.js	2026-11-29 04:33:18
+@@ -79,7 +79,12 @@
+     if (entry.total !== frame.total) return undefined
+     entry.parts[frame.frag] = Buffer.from(frame.data, 'base64url')
+     this.pending.set(key, entry)
+-    if (entry.parts.every(part => part !== undefined)) {
++    // `Array.prototype.every` skips holes, so a sparse parts array would look
++    // complete after the first fragment and `Buffer.concat` would throw a
++    // TypeError (which the datagram handler swallows). Count filled slots
++    // explicitly: any payload larger than one 700 B chunk depends on this.
++    const filled = entry.parts.reduce((count, part) => count + (part === undefined ? 0 : 1), 0)
++    if (filled === entry.total) {
+       this.pending.delete(key)
+       return Buffer.concat(entry.parts).toString('utf8')
+     }
+diff -ruN ./plugins/account-mesh/src/ticket.js ../tree-b/plugins/account-mesh/src/ticket.js
+--- a/plugins/account-mesh/src/ticket.js	2026-11-29 04:33:18
++++ b/plugins/account-mesh/src/ticket.js	2026-11-29 04:33:18
+@@ -0,0 +1,258 @@
++/**
++ * Device delegation tickets for the same-account mesh.
++ *
++ * The Host's mesh Ed25519 key signs a statement that binds one phone's device
++ * id and public key to this account. The ticket is proof that the device
++ * signed in to the account (through this Host) delegated that device; it is
++ * *not* an authentication bypass: the phone still proves possession of its own
++ * key in the `hello` handshake. The ticket only replaces the manual trust
++ * click, so a peer that holds a valid ticket is written to the trust table with
++ * `via: 'ticket'` instead of waiting for a user answer.
++ *
++ * Tickets never travel in announce frames. They are handed over once (pairing
++ * code or owner Remote call) and stored under the plugin data directory in
++ * `tickets.json` (0600). A ticket carries the derived account tag only — never
++ * a plaintext account id or token.
++ *
++ * Reuses the existing Ed25519 helpers (`signBytes`/`verifyBytes`) and the
++ * existing tmp+rename persistence pattern; no new cryptography is introduced.
++ */
++import { createPublicKey, randomBytes } from 'node:crypto'
++import fs from 'node:fs'
++import path from 'node:path'
++import { signBytes, verifyBytes } from './identity.js'
++import { b64u, digest, now } from './util.js'
++
++export const TICKET_VERSION = 1
++export const TICKET_KIND = 'dsh-mesh/device-ticket'
++export const TICKET_FILE = 'tickets.json'
++/** 30 days: same lifetime as the browser launch-token cookie, renewed by re-enrolling. */
++export const DEFAULT_TICKET_TTL_MS = 30 * 24 * 60 * 60 * 1000
++const TICKET_MAX = 64
++const MAX_DEVICE_ID = 128
++const MAX_PUBLIC_KEY = 8192
++const MAX_NAME = 64
++const MAX_PLATFORM = 32
++
++/** Deterministic JSON: one byte string per payload, independent of key order. */
++export function canonicalJson(value) {
++  if (Array.isArray(value)) return `[${value.map(entry => canonicalJson(entry)).join(',')}]`
++  if (value && typeof value === 'object') {
++    const keys = Object.keys(value).filter(key => value[key] !== undefined).sort()
++    return `{${keys.map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`
++  }
++  return JSON.stringify(value)
++}
++
++/** A bounded, non-empty display/identity string. */
++function validText(value, max) {
++  return typeof value === 'string' && value.length > 0 && value.length <= max
++}
++
++/** Accept a PEM public key or its base64url encoding; return the PEM text. */
++export function normalisePublicKeyPem(input) {
++  if (typeof input !== 'string' || input.length === 0 || input.length > MAX_PUBLIC_KEY) {
++    throw Object.assign(new Error('publicKeyPem must be a PEM string or base64url of one'), { code: 'bad-public-key', status: 400 })
++  }
++  let pem = input
++  if (!pem.includes('-----BEGIN')) {
++    const decoded = Buffer.from(input, 'base64url').toString('utf8')
++    if (decoded.includes('-----BEGIN')) pem = decoded
++  }
++  let key
++  try {
++    key = createPublicKey(pem)
++  } catch (error) {
++    throw Object.assign(new Error(`publicKeyPem is not a valid public key: ${error.message}`), { code: 'bad-public-key', status: 400 })
++  }
++  if (key.asymmetricKeyType !== 'ed25519') {
++    throw Object.assign(new Error('only Ed25519 device keys are accepted'), { code: 'bad-public-key', status: 400 })
++  }
++  return pem
++}
++
++/**
++ * Durable store of issued tickets. The store owns the signing identity; a
++ * ticket is only valid for the Host that signed it, so verification checks the
++ * local identity fingerprint before returning payload data.
++ */
++export class TicketStore {
++  constructor(file, { identity, log } = {}) {
++    this.file = file
++    this.identity = identity
++    this.log = log
++    this.tickets = []
++    this.load()
++  }
++
++  load() {
++    try {
++      const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'))
++      const list = Array.isArray(saved) ? saved : saved?.tickets
++      for (const ticket of Array.isArray(list) ? list : []) {
++        if (!ticket || typeof ticket !== 'object') continue
++        if (typeof ticket.id !== 'string' || typeof ticket.sig !== 'string') continue
++        this.tickets.push(ticket)
++      }
++    } catch {
++      // A missing or unreadable store starts empty; enrollment issues new tickets.
++    }
++  }
++
++  save() {
++    const tmp = `${this.file}.${process.pid}.tmp`
++    fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 })
++    fs.writeFileSync(tmp, JSON.stringify({ version: 1, tickets: this.tickets }, null, 2), { mode: 0o600 })
++    fs.renameSync(tmp, this.file)
++  }
++
++  /** Copy of every stored ticket, newest last. */
++  list() {
++    return this.tickets.map(ticket => ({ ...ticket }))
++  }
++
++  get(ticketId) {
++    return this.tickets.find(ticket => ticket.id === ticketId)
++  }
++
++  /** Issued a signed ticket for one device. Caller passes the account facts. */
++  issue({ accountTag, hostDeviceId, deviceId, publicKey, name, platform, ttlMs = DEFAULT_TICKET_TTL_MS }) {
++    if (!this.identity?.privateKey) throw new Error('ticket store has no signing identity')
++    if (!validText(accountTag, 64)) throw new Error('accountTag is required to issue a device ticket')
++    if (!validText(hostDeviceId, MAX_DEVICE_ID)) throw new Error('host device id is required to issue a device ticket')
++    if (!validText(deviceId, MAX_DEVICE_ID)) throw new Error('deviceId is required to issue a device ticket')
++    const publicKeyPem = normalisePublicKeyPem(publicKey)
++    const at = now()
++    const ttl = Number.isFinite(ttlMs) ? Math.min(Math.max(ttlMs, 1000), 400 * 24 * 60 * 60 * 1000) : DEFAULT_TICKET_TTL_MS
++    const payload = {
++      v: TICKET_VERSION,
++      kind: TICKET_KIND,
++      id: digest(`${deviceId}:${at}:${randomBytes(12).toString('base64url')}`, 16),
++      host: { deviceId: hostDeviceId, fingerprint: this.identity.fingerprint },
++      subject: {
++        deviceId,
++        publicKey: b64u(publicKeyPem),
++        name: validText(name, MAX_NAME) ? name : deviceId,
++        platform: validText(platform, MAX_PLATFORM) ? platform : 'unknown',
++      },
++      accountTag,
++      iat: at,
++      exp: at + ttl,
++    }
++    const ticket = { ...payload, sig: signBytes(this.identity.privateKey, canonicalJson(payload)) }
++    this.tickets.push(ticket)
++    this.prune(at)
++    this.save()
++    return { ...ticket }
++  }
++
++  /** Keep the newest TICKET_MAX entries, dropping already-expired tickets first. */
++  prune(at = now()) {
++    if (this.tickets.length <= TICKET_MAX) return
++    const live = this.tickets.filter(ticket => ticket.exp > at)
++    const expired = this.tickets.filter(ticket => ticket.exp <= at)
++    this.tickets = [...live, ...expired].slice(-TICKET_MAX)
++  }
++
++  /**
++   * Verify a ticket's structure, host binding, account binding, expiry and
++   * signature. Never throws; every failure names a machine-readable code so the
++   * panel and the enrollment route can report why a device was refused.
++   */
++  verify(ticket, { accountTag, hostDeviceId, at = now() } = {}) {
++    if (!ticket || typeof ticket !== 'object') return { ok: false, code: 'ticket-malformed', reason: 'ticket is not an object' }
++    if (ticket.v !== TICKET_VERSION || ticket.kind !== TICKET_KIND) {
++      return { ok: false, code: 'ticket-unsupported', reason: 'ticket version or kind is not supported' }
++    }
++    const host = ticket.host ?? {}
++    const subject = ticket.subject ?? {}
++    if (!this.identity?.fingerprint || host.fingerprint !== this.identity.fingerprint) {
++      return { ok: false, code: 'ticket-foreign-host', reason: 'ticket was signed by another Host' }
++    }
++    if (typeof hostDeviceId === 'string' && host.deviceId !== hostDeviceId) {
++      return { ok: false, code: 'ticket-foreign-host', reason: 'ticket names a different Host device id' }
++    }
++    if (!validText(ticket.accountTag, 64) || (typeof accountTag === 'string' && ticket.accountTag !== accountTag)) {
++      return { ok: false, code: 'ticket-account', reason: 'ticket account tag does not match this account' }
++    }
++    if (!validText(subject.deviceId, MAX_DEVICE_ID) || !validText(subject.publicKey, MAX_PUBLIC_KEY)) {
++      return { ok: false, code: 'ticket-malformed', reason: 'ticket subject is incomplete' }
++    }
++    if (!Number.isFinite(ticket.iat) || !Number.isFinite(ticket.exp)) {
++      return { ok: false, code: 'ticket-malformed', reason: 'ticket has no numeric issue/expiry time' }
++    }
++    if (at > ticket.exp) {
++      return { ok: false, code: 'ticket-expired', reason: `device ticket expired at ${new Date(ticket.exp).toISOString()}` }
++    }
++    if (ticket.iat > at + 60000) {
++      return { ok: false, code: 'ticket-clock-skew', reason: 'device ticket issue time is in the future' }
++    }
++    const { sig, ...payload } = ticket
++    if (typeof sig !== 'string' || !verifyBytes(this.identity.publicKey, canonicalJson(payload), sig)) {
++      return { ok: false, code: 'ticket-signature', reason: 'device ticket signature is invalid' }
++    }
++    return { ok: true, ticket }
++  }
++
++  /** First valid ticket matching one discovered peer, if any. */
++  validForPeer(peer, accountTag, { hostDeviceId, at = now() } = {}) {
++    if (!peer || !validText(peer.deviceId, MAX_DEVICE_ID) || typeof peer.publicKey !== 'string') return undefined
++    const expectedPublicKey = b64u(peer.publicKey)
++    for (const ticket of this.tickets) {
++      if (ticket?.subject?.deviceId !== peer.deviceId) continue
++      if (ticket?.subject?.publicKey !== expectedPublicKey) continue
++      const result = this.verify(ticket, { accountTag, hostDeviceId, at })
++      if (result.ok) return result.ticket
++    }
++    return undefined
++  }
++
++  /** Record that one device actually used its ticket (panel evidence only). */
++  touch(ticketId, deviceId) {
++    const ticket = this.tickets.find(entry => entry.id === ticketId)
++    if (!ticket) return
++    ticket.usedAt = now()
++    ticket.usedBy = validText(deviceId, MAX_DEVICE_ID) ? deviceId : ticket.subject?.deviceId
++    this.save()
++  }
++
++  remove(ticketId) {
++    const index = this.tickets.findIndex(ticket => ticket.id === ticketId)
++    if (index === -1) return undefined
++    const [removed] = this.tickets.splice(index, 1)
++    this.save()
++    return removed
++  }
++
++  removeForDevice(deviceId) {
++    const before = this.tickets.length
++    this.tickets = this.tickets.filter(ticket => ticket?.subject?.deviceId !== deviceId)
++    if (this.tickets.length !== before) this.save()
++    return before - this.tickets.length
++  }
++
++  /** Drop every ticket: tickets are bound to the account that signed them. */
++  clear() {
++    if (this.tickets.length === 0) return 0
++    const count = this.tickets.length
++    this.tickets = []
++    this.save()
++    return count
++  }
++
++  /** Panel/tool view: no signature, no host key material, no account id. */
++  state(at = now()) {
++    return this.tickets
++      .map(ticket => ({
++        id: ticket.id,
++        deviceId: ticket.subject?.deviceId ?? null,
++        name: ticket.subject?.name ?? null,
++        platform: ticket.subject?.platform ?? null,
++        issuedAt: ticket.iat ?? null,
++        expiresAt: ticket.exp ?? null,
++        expired: !Number.isFinite(ticket.exp) || at > ticket.exp,
++        usedAt: ticket.usedAt ?? null,
++      }))
++      .sort((a, b) => (b.issuedAt ?? 0) - (a.issuedAt ?? 0))
++  }
++}
+diff -ruN ./plugins/account-mesh/src/trust.js ../tree-b/plugins/account-mesh/src/trust.js
+--- a/plugins/account-mesh/src/trust.js	2026-11-29 04:33:18
++++ b/plugins/account-mesh/src/trust.js	2026-11-29 04:33:18
+@@ -23,9 +23,19 @@
+   load() {
+     try {
+       const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'))
++      // Version 3 adds `via`/`ticketId`/`expiresAt`/`deviceType`. A version 2
++      // store loads unchanged: older entries default to `via: 'account'` and no
++      // expiry, which is exactly the trust they had before the upgrade.
+       for (const entry of saved?.peers ?? []) {
+         if (entry && typeof entry.deviceId === 'string' && typeof entry.publicKey === 'string') {
+-          this.entries.set(entry.deviceId, { ...entry, revoked: entry.revoked === true })
++          this.entries.set(entry.deviceId, {
++            ...entry,
++            via: typeof entry.via === 'string' ? entry.via : 'account',
++            ticketId: typeof entry.ticketId === 'string' ? entry.ticketId : null,
++            expiresAt: Number.isFinite(entry.expiresAt) ? entry.expiresAt : null,
++            deviceType: typeof entry.deviceType === 'string' ? entry.deviceType : null,
++            revoked: entry.revoked === true,
++          })
+         }
+       }
+     } catch {
+@@ -55,10 +65,17 @@
+     return this.entries.has(deviceId)
+   }
+ 
+-  /** Whether a peer is currently trusted; a revoked entry never counts. */
+-  isTrusted(deviceId) {
++  /**
++   * Whether a peer is currently trusted. A revoked entry never counts, and a
++   * ticket-backed entry stops counting once its delegation ticket expires.
++   * The entry is kept either way: only an explicit pair (or a fresh
++   * enrollment) may extend trust, and nothing re-trusts a revoked device.
++   */
++  isTrusted(deviceId, at = Date.now()) {
+     const entry = this.entries.get(deviceId)
+-    return entry !== undefined && entry.revoked !== true
++    if (entry === undefined || entry.revoked === true) return false
++    if (entry.via === 'ticket' && Number.isFinite(entry.expiresAt) && at > entry.expiresAt) return false
++    return true
+   }
+ 
+   /**
+@@ -69,12 +86,20 @@
+   upsert(entry) {
+     const previous = this.entries.get(entry.deviceId)
+     const rebound = previous !== undefined && previous.publicKey !== entry.publicKey
++    // Trust source: manual pair, the same-account rule, or a device ticket.
++    // Only a ticket carries an expiry; any other source clears a stale one.
++    const via = entry.via === 'ticket' ? 'ticket' : entry.via === 'manual' ? 'manual' : entry.via === 'account' ? 'account' : (previous?.via ?? 'account')
++    const ticketBacked = via === 'ticket' && typeof entry.ticketId === 'string' && Number.isFinite(entry.expiresAt)
+     const next = {
+       deviceId: entry.deviceId,
+       name: entry.name,
+       publicKey: entry.publicKey,
+       fingerprint: entry.fingerprint,
+       accountTag: entry.accountTag,
++      via,
++      ticketId: ticketBacked ? entry.ticketId : null,
++      expiresAt: ticketBacked ? entry.expiresAt : null,
++      deviceType: entry.deviceType ?? previous?.deviceType ?? null,
+       trustedAt: rebound || previous === undefined ? Date.now() : previous.trustedAt,
+       lastSeen: Date.now(),
+       address: entry.address ?? previous?.address ?? null,
+@@ -129,7 +154,7 @@
+     // Revoked entries are persisted too: dropping them would let the account
+     // rule re-trust the device on the next announce after a restart.
+     const peers = [...this.list(), ...this.revokedList()]
+-    fs.writeFileSync(tmp, JSON.stringify({ version: 2, peers }, null, 2), { mode: 0o600 })
++    fs.writeFileSync(tmp, JSON.stringify({ version: 3, peers }, null, 2), { mode: 0o600 })
+     fs.renameSync(tmp, this.file)
+   }
+ }

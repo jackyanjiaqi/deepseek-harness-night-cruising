@@ -79,7 +79,12 @@ export class SignalInbox {
     if (entry.total !== frame.total) return undefined
     entry.parts[frame.frag] = Buffer.from(frame.data, 'base64url')
     this.pending.set(key, entry)
-    if (entry.parts.every(part => part !== undefined)) {
+    // `Array.prototype.every` skips holes, so a sparse parts array would look
+    // complete after the first fragment and `Buffer.concat` would throw a
+    // TypeError (which the datagram handler swallows). Count filled slots
+    // explicitly: any payload larger than one 700 B chunk depends on this.
+    const filled = entry.parts.reduce((count, part) => count + (part === undefined ? 0 : 1), 0)
+    if (filled === entry.total) {
       this.pending.delete(key)
       return Buffer.concat(entry.parts).toString('utf8')
     }

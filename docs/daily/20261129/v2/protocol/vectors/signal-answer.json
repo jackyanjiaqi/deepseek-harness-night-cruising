@@ -1,0 +1,20 @@
+{
+  "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+  "kind": "answer",
+  "from": "phone-vectors-01",
+  "payload": "{\"kind\":\"answer\",\"sdp\":\"v=0\\r\\no=- 3 4 IN IP4 127.0.0.1\\r\\ns=-\\r\\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\\r\\na=mid:0\\r\\n\"}",
+  "frame": {
+    "v": 1,
+    "t": "sig",
+    "product": "dsh-account-mesh",
+    "room": "VzZoauLB_PpWQ4PkXanD_Tnt",
+    "from": "phone-vectors-01",
+    "kind": "answer",
+    "id": "SigVec000002",
+    "frag": 0,
+    "total": 1,
+    "data": "eyJraW5kIjoiYW5zd2VyIiwic2RwIjoidj0wXHJcbm89LSAzIDQgSU4gSVA0IDEyNy4wLjAuMVxyXG5zPS1cclxubT1hcHBsaWNhdGlvbiA5IFVEUC9EVExTL1NDVFAgd2VicnRjLWRhdGFjaGFubmVsXHJcbmE9bWlkOjBcclxuIn0",
+    "sig": "tzvwcYwCXqwv6zzLrjTrPWAVkfn5guESO9GPaSJ2OJ6DTtS__IxCvKMgXYZfdCrQsESzK0TpglOeqls2Zi43Cw"
+  },
+  "signedBytes": "VzZoauLB_PpWQ4PkXanD_Tnt|answer|phone-vectors-01|SigVec000002|0|ANd7F_InGhQhw05eUOCv72A5mDjeeXdYDBIPF1CXUtM"
+}

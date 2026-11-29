@@ -1,0 +1,39 @@
+[package]
+name = "jlc-ffi"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "C ABI + NCV2S mobile container for the jlc JSONL container (Android/iOS/Tauri/Flutter)"
+license = "MIT"
+
+# `libjlc.so` / `libjlc.a`: the name the mobile shells load. The Rust lib crate
+# is named `jlc`, so the core crate is depended on under the alias `jlc-core`
+# to keep the two apart. `rlib` is included so Tauri can depend on the crate as
+# a normal Rust library instead of the C ABI.
+[lib]
+name = "jlc"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+jlc-core = { package = "jlc", path = "../rust" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+sha2 = "0.10"
+hkdf = "0.12"
+aes-gcm = "0.10"
+zeroize = "1"
+getrandom = "0.3"
+
+[[bin]]
+name = "jlc-ncv-tool"
+path = "src/bin/jlc-ncv-tool.rs"
+
+# Keep the mobile artifact small; `panic = "unwind"` is required so the C ABI
+# can turn a panic into an error code instead of aborting the host app.
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+strip = "debuginfo"

@@ -1,0 +1,6 @@
+{"ts":1795897176899,"type":"peer","event":"link","deviceId":"phone-5Yv9qRVtJn7ROr_JwNS7PS","link":"closed"}
+{"ts":1795897178901,"type":"peer","event":"link","deviceId":"phone-5Yv9qRVtJn7ROr_JwNS7PS","link":"connecting"}
+{"ts":1795897190909,"type":"peer","event":"link","deviceId":"phone-5Yv9qRVtJn7ROr_JwNS7PS","link":"closed"}
+{"ts":1795897192911,"type":"peer","event":"link","deviceId":"phone-5Yv9qRVtJn7ROr_JwNS7PS","link":"connecting"}
+{"ts":1795897194913,"type":"peer","event":"verified","deviceId":"phone-5Yv9qRVtJn7ROr_JwNS7PS"}
+{"ts":1795897194913,"type":"peer","event":"link","deviceId":"phone-5Yv9qRVtJn7ROr_JwNS7PS","link":"open"}

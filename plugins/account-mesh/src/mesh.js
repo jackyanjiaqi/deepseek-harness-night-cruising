@@ -21,6 +21,8 @@ import { PendingCalls, requestFrame, toWireError } from './rpc.js'
 import { fingerprintOf, loadOrCreateIdentity, pairCode, signBytes, verifyBytes } from './identity.js'
 import { readAccount } from './account.js'
 import { TrustStore } from './trust.js'
+import { TicketStore } from './ticket.js'
+import { Enrollment } from './enroll.js'
 import { b64u, digest, now, shortId } from './util.js'
 import { createLinkKeys, deriveLinkKey, exportLinkPublic, importLinkPublic, openLinkBox, sealLinkBox } from './link-crypto.js'
 
@@ -48,6 +50,16 @@ export const DEFAULT_CONFIG = {
   // same-account peer is only auto-paired when the user opts in. The account
   // tag is self-reported and can be spoofed on a LAN.
   autoTrustSameAccount: false,
+  // M3/S11: announce `tag` is self-reported and optional. P0 debug mode keeps
+  // admitting tagless peers (the panel marks them `tagless`), while the P1
+  // release profile sets this true and drops them as another account.
+  requireAccountTag: false,
+  // M2: structured device type announced as `dt`. Old peers ignore the field.
+  deviceType: 'desktop',
+  // C-2: device delegation tickets and pairing-code enrollment.
+  enrollmentEnabled: true,
+  deviceTicketTtlDays: 30,
+  pairingTtlMs: 600000,
   allowRoots: [],
   iceServers: [],
   // Opt-in fixed ICE range for hosts whose firewall cannot allow the app
@@ -91,6 +103,21 @@ export class Mesh {
     fs.mkdirSync(this.dataDir, { recursive: true, mode: 0o700 })
     this.identity = loadOrCreateIdentity(this.dataDir)
     this.trust = new TrustStore(path.join(this.dataDir, 'peers.json'))
+    // C-2: tickets are signed by this Host's mesh key and stored 0600 next to
+    // peers.json; the pairing code lives in memory only.
+    this.tickets = new TicketStore(path.join(this.dataDir, 'tickets.json'), { identity: this.identity, log })
+    this.enrollment = new Enrollment({
+      tickets: this.tickets,
+      trust: this.trust,
+      log,
+      options: {
+        enabled: this.config.enrollmentEnabled !== false,
+        pairingTtlMs: this.config.pairingTtlMs,
+        ticketTtlMs: Number(this.config.deviceTicketTtlDays) > 0
+          ? Number(this.config.deviceTicketTtlDays) * 24 * 60 * 60 * 1000
+          : undefined,
+      },
+    })
     this.data = new DataPlane(ctx, this.config, log)
     this.codec = codec
     this.hostedVault = this.config.vaultEnabled !== false && this.config.vaultMode !== 'session'
@@ -164,13 +191,36 @@ export class Mesh {
     this.log?.warn?.(`account-mesh: ${this.lastError.message}`)
   }
 
-  /** Re-read the signed-in account; start, restart or stop discovery as it changes. */
-  async refreshAccount() {
+  /**
+   * Re-read the signed-in account; start, restart or stop discovery as it
+   * changes. The account service mounting and the periodic tick can call this
+   * concurrently; without deduplication both would observe "changed" against
+   * the same previous tag and start two discovery sockets on one port (the
+   * first one leaks). One in-flight refresh is shared instead.
+   */
+  refreshAccount() {
+    if (!this.refreshInFlight) {
+      this.refreshInFlight = this.applyAccount().finally(() => {
+        this.refreshInFlight = undefined
+      })
+    }
+    return this.refreshInFlight
+  }
+
+  async applyAccount() {
     if (!this.config.enabled) return
     const account = await readAccount(this.ctx, { version: this.version })
     const tag = account.accountTag
     const changed = tag !== this.accountTag || account.status !== this.account.status
+    const previousTag = this.accountTag
     this.account = account
+    if (previousTag && tag && previousTag !== tag) {
+      // Delegation tickets are bound to the account that issued them; a
+      // different account signing in must not inherit the previous devices.
+      const cleared = this.tickets.clear()
+      this.enrollment.cancelPairing()
+      if (cleared > 0) this.log?.warn?.(`account-mesh: account changed, dropped ${cleared} device ticket(s)`)
+    }
     if (account.status === 'ready' && tag) {
       this.deviceId = this.config.deviceId || account.deviceId || `local-${digest(this.identity.publicKey, 12)}`
       this.accountTag = tag
@@ -192,6 +242,8 @@ export class Mesh {
       deviceId: this.deviceId,
       name: this.peerName,
       publicKey: this.identity.publicKey,
+      deviceType: this.config.deviceType,
+      requireAccountTag: this.config.requireAccountTag === true,
       staticPeers: this.config.staticPeers,
       presenceTtlMs: this.config.presenceTtlMs,
       knownPeers: () => this.trust.list().filter(peer => typeof peer.address === 'string' && peer.address.length > 0),
@@ -230,9 +282,14 @@ export class Mesh {
         publicKey: peer.publicKey,
         fingerprint: fingerprintOf(peer.publicKey),
         accountTag: this.accountTag,
+        via: 'account',
+        deviceType: peer.deviceType,
       })
       if (result.rebound) this.log?.warn?.(`account-mesh: peer ${shortId(peer.deviceId)} presented a new device key and was rebound`)
     }
+    // C-2: a device that enrolled with a valid delegation ticket is trusted
+    // before the manual-answer rule runs, so it never enters the dialog queue.
+    this.applyDeviceTicket(peer)
     // A first contact waits for the user's explicit answer; a revoked device
     // stays revoked across every announce and heartbeat.
     this.refreshPendingTrust(peer)
@@ -254,6 +311,11 @@ export class Mesh {
   refreshPendingTrust(peer) {
     const entry = this.trust.get(peer.deviceId)
     if (entry?.revoked === true) return
+    if (this.trust.isTrusted(peer.deviceId)) {
+      // Trusted, ticket-backed or manual: nothing waits for the user.
+      this.pendingTrust.delete(peer.deviceId)
+      return
+    }
     if (this.config.autoTrustSameAccount && entry === undefined) {
       this.pendingTrust.set(peer.deviceId, {
         deviceId: peer.deviceId,
@@ -267,6 +329,83 @@ export class Mesh {
     }
     // The peer is trusted (or the account rule is off): nothing waits for the user.
     this.pendingTrust.delete(peer.deviceId)
+  }
+
+  /**
+   * C-2: trust a peer that presents a device ticket signed by this Host.
+   * Only an untrusted device can be admitted this way: a revoked entry stays
+   * revoked, and a device that re-bound its key must be paired explicitly.
+   */
+  applyDeviceTicket(peer) {
+    const stored = this.trust.get(peer.deviceId)
+    if (stored !== undefined) return false
+    const ticket = this.tickets.validForPeer(peer, this.accountTag, { hostDeviceId: this.deviceId })
+    if (!ticket) return false
+    const result = this.trust.upsert({
+      deviceId: peer.deviceId,
+      name: peer.name,
+      publicKey: peer.publicKey,
+      fingerprint: fingerprintOf(peer.publicKey),
+      accountTag: this.accountTag,
+      via: 'ticket',
+      ticketId: ticket.id,
+      expiresAt: ticket.exp,
+      deviceType: peer.deviceType ?? (ticket.subject?.platform === 'android' || ticket.subject?.platform === 'ios' ? 'phone' : undefined),
+    })
+    this.tickets.touch(ticket.id, peer.deviceId)
+    this.log?.info?.(
+      `account-mesh: trusted ${peer.name} (${shortId(peer.deviceId)}) via device ticket ${ticket.id}${result.rebound ? ' (rebound)' : ''}`,
+    )
+    return true
+  }
+
+  /** Panel/tool state for ticket-backed enrollment (C-2). */
+  enrollmentState() {
+    return {
+      ...this.enrollment.state(),
+      account: { status: this.account.status, ready: this.account.status === 'ready' },
+      ticketTtlDays: Number(this.config.deviceTicketTtlDays) || 30,
+    }
+  }
+
+  createPairingCode(options = {}) {
+    return this.enrollment.createPairing(options)
+  }
+
+  cancelPairingCode() {
+    return this.enrollment.cancelPairing()
+  }
+
+  /** Host facts handed to the enrollment module for one issue. */
+  enrollmentHost() {
+    return {
+      accountStatus: this.account.status,
+      accountTag: this.accountTag,
+      hostDeviceId: this.deviceId,
+      ttlMs: Number(this.config.deviceTicketTtlDays) > 0 ? Number(this.config.deviceTicketTtlDays) * 24 * 60 * 60 * 1000 : undefined,
+    }
+  }
+
+  /** Pairing-code enrollment (phone, no dsh session yet). */
+  enrollDevice({ body, address }) {
+    return this.enrollment.enroll({ body, address, host: this.enrollmentHost() })
+  }
+
+  /** Owner Remote enrollment (phone already holds an owner session, scheme E). */
+  enrollDeviceAsOwner({ body }) {
+    return this.enrollment.enrollOwner({ body, host: this.enrollmentHost() })
+  }
+
+  /** Remove one device ticket; its trust entry is revoked if that ticket backed it. */
+  revokeDeviceTicket(ticketId) {
+    const ticket = this.tickets.get(ticketId)
+    if (!ticket) throw rpcError('ticket-unknown', 'no device ticket matches this id')
+    const deviceId = ticket.subject?.deviceId
+    this.tickets.remove(ticketId)
+    const stored = deviceId === undefined ? undefined : this.trust.get(deviceId)
+    const revoked = stored !== undefined && stored.ticketId === ticketId
+    if (revoked) this.forget(deviceId)
+    return { ok: true, ticketId, deviceId: deviceId ?? null, revoked }
   }
 
   onPeerLost(peer) {
@@ -639,7 +778,18 @@ export class Mesh {
 
   /** Server side: answer one read-only request. */
   async serve(peer, entry, frame) {
-    const respond = body => entry.link.rpc({ id: frame.id, ...body })
+    // A1: the panel measures connectivity from the per-link transfer counters,
+    // and until now only outbound `call()`s were folded in. A phone is the
+    // *caller*, so the serving side must count its request and our response
+    // too, or the Host shows zero bytes for a busy link. Counters only; no
+    // gate here.
+    const requestBytes = byteLengthOf(frame)
+    const respond = body => {
+      const reply = { id: frame.id, ...body }
+      if (entry.link.rpc(reply) === false) return false
+      this.recordTransfer(peer.deviceId, byteLengthOf(reply), requestBytes)
+      return true
+    }
     if (frame.op === 'pong') return
     if (!entry.verified) {
       respond({ ok: false, err: { code: 'not-verified', message: 'link is not authenticated yet' } })
@@ -928,6 +1078,14 @@ export class Mesh {
           }
         : null,
       lastError: this.lastError ?? null,
+      // M3/S11 posture, so the panel and acceptance scripts can tell P0 debug
+      // mode from the P1 release default.
+      policy: {
+        requireAccountTag: this.config.requireAccountTag === true,
+        deviceType: this.config.deviceType ?? null,
+      },
+      // C-2: pairing code, ticket list and the enrollment gate.
+      enrollment: this.enrollmentState(),
       transfers: this.transferState(),
       cache: this.cacheState(),
       vault: this.hostedVault?.snapshot() ?? this.vault?.state() ?? null,
@@ -953,7 +1111,7 @@ export class Mesh {
       seen.add(peer.deviceId)
       const entry = this.links.get(peer.deviceId)
       const stored = this.trust.get(peer.deviceId)
-      const trusted = stored !== undefined && stored.revoked !== true
+      const trusted = this.trust.isTrusted(peer.deviceId)
       const revoked = stored?.revoked === true
       views.push({
         deviceId: peer.deviceId,
@@ -973,6 +1131,15 @@ export class Mesh {
         pairCode: trusted ? pairCode(this.identity.publicKey, peer.publicKey) : null,
         trustedAt: trusted ? stored.trustedAt ?? null : null,
         lastSeenAt: trusted ? stored.lastSeen ?? null : null,
+        // M2: structured device type from the peer's announce (null for older
+        // peers, which the panel renders exactly as before).
+        deviceType: peer.deviceType ?? stored?.deviceType ?? null,
+        // S11: admitted without an account tag while P0 debug mode allows it.
+        tagless: peer.tagless === true,
+        // C-2: how trust was granted and when a ticket-backed one expires.
+        via: trusted ? stored?.via ?? null : null,
+        ticketId: trusted ? stored?.ticketId ?? null : null,
+        expiresAt: trusted ? stored?.expiresAt ?? null : null,
         // Plugin build the peer announced during its signed hello (null until then).
         version: entry?.peerVersion ?? null,
         transfer: entry?.transfer ? { ...entry.transfer } : null,
@@ -980,6 +1147,9 @@ export class Mesh {
     }
     for (const trusted of this.trust.list()) {
       if (seen.has(trusted.deviceId)) continue
+      // A ticket-backed entry past its expiry is reported as offline and
+      // untrusted, exactly as isTrusted() decides for live peers.
+      const stillTrusted = this.trust.isTrusted(trusted.deviceId)
       views.push({
         deviceId: trusted.deviceId,
         shortId: shortId(trusted.deviceId),
@@ -987,7 +1157,7 @@ export class Mesh {
         source: 'trusted',
         address: null,
         online: false,
-        trusted: true,
+        trusted: stillTrusted,
         revoked: false,
         revokedAt: null,
         pendingTrust: false,
@@ -998,6 +1168,11 @@ export class Mesh {
         pairCode: pairCode(this.identity.publicKey, trusted.publicKey),
         trustedAt: trusted.trustedAt ?? null,
         lastSeenAt: trusted.lastSeen ?? null,
+        deviceType: trusted.deviceType ?? null,
+        tagless: false,
+        via: trusted.via ?? 'account',
+        ticketId: trusted.ticketId ?? null,
+        expiresAt: trusted.expiresAt ?? null,
         version: null,
         transfer: null,
       })
@@ -1018,6 +1193,8 @@ export class Mesh {
       publicKey: peer.publicKey,
       fingerprint: fingerprintOf(peer.publicKey),
       accountTag: this.accountTag,
+      via: 'manual',
+      deviceType: peer.deviceType,
     })
     this.pendingTrust.delete(peer.deviceId)
     return result
@@ -1030,6 +1207,10 @@ export class Mesh {
    */
   forget(deviceId) {
     const revoked = this.trust.revoke(deviceId)
+    // A revoked device must not be re-trusted by a ticket that is still on
+    // disk: drop every delegation ticket issued for it as part of the revoke.
+    const dropped = this.tickets.removeForDevice(deviceId)
+    if (dropped > 0) this.log?.info?.(`account-mesh: dropped ${dropped} device ticket(s) for ${shortId(deviceId)}`)
     this.pendingTrust.delete(deviceId)
     const peer = this.peers.get(deviceId)
     // Notify before the link is torn down: the peer keeps its own trust entry
@@ -1098,6 +1279,15 @@ function safeParse(text) {
     return JSON.parse(text)
   } catch {
     return undefined
+  }
+}
+
+/** UTF-8 byte length of one wire frame without materialising a Buffer twice. */
+function byteLengthOf(value) {
+  try {
+    return Buffer.byteLength(JSON.stringify(value ?? null), 'utf8')
+  } catch {
+    return 0
   }
 }
 

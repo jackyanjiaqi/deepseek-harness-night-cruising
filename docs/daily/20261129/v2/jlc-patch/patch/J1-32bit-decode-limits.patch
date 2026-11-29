@@ -1,0 +1,30 @@
+--- a/test/rust/src/archive.rs
++++ b/test/rust/src/archive.rs
+@@ -121,12 +121,26 @@
+     /// Maximum block count declared by the header. Defaults to 1_000_000.
+     pub max_blocks: u32,
+ }
++
++/// Default total-bytes ceiling for the whole archive.
++///
++/// 64-bit targets keep the 16 GiB safety boundary documented on
++/// [`DecodeLimits::max_total_bytes`]. 32-bit targets (Android `armeabi-v7a` /
++/// `x86`) cannot even express 16 GiB as `usize`, and the literal would trip
++/// `#[deny(arithmetic_overflow)]` at compile time; halve the address space
++/// instead. This is a format safety boundary against decompression bombs, not a
++/// model-text limit, and it never truncates a legitimate session on any device
++/// that can hold one.
++#[cfg(target_pointer_width = "64")]
++const DEFAULT_MAX_TOTAL_BYTES: usize = 16 * 1024 * 1024 * 1024;
++#[cfg(not(target_pointer_width = "64"))]
++const DEFAULT_MAX_TOTAL_BYTES: usize = usize::MAX / 2;
+ 
+ impl Default for DecodeLimits {
+     fn default() -> Self {
+         Self {
+             max_block_bytes: 256 * 1024 * 1024,
+-            max_total_bytes: 16 * 1024 * 1024 * 1024,
++            max_total_bytes: DEFAULT_MAX_TOTAL_BYTES,
+             max_blocks: 1_000_000,
+         }
+     }

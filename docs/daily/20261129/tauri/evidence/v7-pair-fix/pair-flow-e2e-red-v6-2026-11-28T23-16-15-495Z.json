@@ -1,0 +1,146 @@
+{
+  "schema": "night-cruising-tauri/v7-pair-flow",
+  "startedAt": "2026-11-28T23:16:15.613Z",
+  "tag": "red-v6",
+  "channelUrl": "http://192.168.5.2:47920",
+  "code": "650365",
+  "appVersion": "0.3.0-20261129v6",
+  "checks": [
+    {
+      "name": "B0-typing-value-complete",
+      "ok": true,
+      "codeValue": "650365",
+      "expected": "650365"
+    },
+    {
+      "name": "B0-no-digit-loss-after-focusout-render",
+      "ok": false,
+      "before": "650365",
+      "after": "65036",
+      "expected": "650365"
+    },
+    {
+      "name": "B1-action-executed-when-click-lost",
+      "ok": false,
+      "errorText": "unauthorized：bad-code",
+      "newLog": "",
+      "paired": false,
+      "note": "修复后 pointerdown 快照 + 250ms 兜底应产生反馈"
+    },
+    {
+      "name": "A1-no-digit-loss-after-blur",
+      "ok": false,
+      "codeValue": "65036650",
+      "expected": "650365"
+    },
+    {
+      "name": "A1-url-kept",
+      "ok": false,
+      "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920"
+    },
+    {
+      "name": "A2-no-digit-loss-after-click",
+      "ok": true,
+      "codeValue": "650365",
+      "expected": "650365"
+    },
+    {
+      "name": "A3-url-kept-after-click",
+      "ok": false,
+      "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920"
+    },
+    {
+      "name": "A2-pair-action-executed-feedback",
+      "ok": true,
+      "errorText": "unauthorized：bad-code",
+      "newLog": "7:16:30 AM 配对失败：URL 解析失败：invalid port number",
+      "paired": false
+    }
+  ],
+  "states": [
+    {
+      "phase": "B0-blur-after-typing",
+      "before": {
+        "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920",
+        "codeValue": "650365",
+        "activeElement": "approval-code",
+        "errorVisible": false,
+        "errorText": "unauthorized：bad-code",
+        "logText": "7:14:56 AM 配对失败：配对失败：认证失败（401 bad-code）：bad-code\n7:14:56 AM 通道连通：dsh-phone-approval 0.1.0-rc.2（protocol 1）",
+        "paired": false,
+        "channelText": "\n        连接 dsh 手机审批通道\n        在 dsh 桌面打开 phone-approval 面板获取 6 位配对码；手机与电脑需在同一 LAN/Tailscale。\n        手机通道地址（dsh 面板 phone.listen）\n        \n        \n          测试连通\n        \n        6 位配对码\n        \n          \n          配对\n        \n        通知权限未授予：审批请求只会在本页显示（不影响安全/决定）"
+      },
+      "after": {
+        "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920",
+        "codeValue": "65036",
+        "activeElement": "",
+        "errorVisible": false,
+        "errorText": "unauthorized：bad-code",
+        "logText": "7:14:56 AM 配对失败：配对失败：认证失败（401 bad-code）：bad-code\n7:14:56 AM 通道连通：dsh-phone-approval 0.1.0-rc.2（protocol 1）",
+        "paired": false,
+        "channelText": "\n        连接 dsh 手机审批通道\n        在 dsh 桌面打开 phone-approval 面板获取 6 位配对码；手机与电脑需在同一 LAN/Tailscale。\n        手机通道地址（dsh 面板 phone.listen）\n        \n        \n          测试连通\n        \n        6 位配对码\n        \n          \n          配对\n        \n        通知权限未授予：审批请求只会在本页显示（不影响安全/决定）"
+      }
+    },
+    {
+      "phase": "B1-click-lost-after-rebuild",
+      "before": {
+        "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920",
+        "codeValue": "650365",
+        "activeElement": "approval-code",
+        "errorVisible": false,
+        "errorText": "unauthorized：bad-code",
+        "logText": "7:14:56 AM 配对失败：配对失败：认证失败（401 bad-code）：bad-code\n7:14:56 AM 通道连通：dsh-phone-approval 0.1.0-rc.2（protocol 1）",
+        "paired": false,
+        "channelText": "\n        连接 dsh 手机审批通道\n        在 dsh 桌面打开 phone-approval 面板获取 6 位配对码；手机与电脑需在同一 LAN/Tailscale。\n        手机通道地址（dsh 面板 phone.listen）\n        \n        \n          测试连通\n        \n        6 位配对码\n        \n          \n          配对\n        \n        通知权限未授予：审批请求只会在本页显示（不影响安全/决定）"
+      },
+      "after": {
+        "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920",
+        "codeValue": "65036",
+        "activeElement": "",
+        "errorVisible": false,
+        "errorText": "unauthorized：bad-code",
+        "logText": "7:14:56 AM 配对失败：配对失败：认证失败（401 bad-code）：bad-code\n7:14:56 AM 通道连通：dsh-phone-approval 0.1.0-rc.2（protocol 1）",
+        "paired": false,
+        "channelText": "\n        连接 dsh 手机审批通道\n        在 dsh 桌面打开 phone-approval 面板获取 6 位配对码；手机与电脑需在同一 LAN/Tailscale。\n        手机通道地址（dsh 面板 phone.listen）\n        \n        \n          测试连通\n        \n        6 位配对码\n        \n          \n          配对\n        \n        通知权限未授予：审批请求只会在本页显示（不影响安全/决定）"
+      }
+    },
+    {
+      "phase": "A1-blur-after-typing",
+      "state": {
+        "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920",
+        "codeValue": "65036650",
+        "activeElement": "approval-url",
+        "errorVisible": false,
+        "errorText": "unauthorized：bad-code",
+        "logText": "7:14:56 AM 配对失败：配对失败：认证失败（401 bad-code）：bad-code\n7:14:56 AM 通道连通：dsh-phone-approval 0.1.0-rc.2（protocol 1）",
+        "paired": false,
+        "channelText": "\n        连接 dsh 手机审批通道\n        在 dsh 桌面打开 phone-approval 面板获取 6 位配对码；手机与电脑需在同一 LAN/Tailscale。\n        手机通道地址（dsh 面板 phone.listen）\n        \n        \n          测试连通\n        \n        6 位配对码\n        \n          \n          配对\n        \n        通知权限未授予：审批请求只会在本页显示（不影响安全/决定）"
+      }
+    },
+    {
+      "phase": "A2-click-pair",
+      "beforeClick": {
+        "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920",
+        "codeValue": "650365",
+        "activeElement": "approval-code",
+        "errorVisible": false,
+        "errorText": "unauthorized：bad-code",
+        "logText": "7:14:56 AM 配对失败：配对失败：认证失败（401 bad-code）：bad-code\n7:14:56 AM 通道连通：dsh-phone-approval 0.1.0-rc.2（protocol 1）",
+        "paired": false,
+        "channelText": "\n        连接 dsh 手机审批通道\n        在 dsh 桌面打开 phone-approval 面板获取 6 位配对码；手机与电脑需在同一 LAN/Tailscale。\n        手机通道地址（dsh 面板 phone.listen）\n        \n        \n          测试连通\n        \n        6 位配对码\n        \n          \n          配对\n        \n        通知权限未授予：审批请求只会在本页显示（不影响安全/决定）"
+      },
+      "state": {
+        "urlValue": "http://192.168.5.2:47920http://192.168.5.2:47920",
+        "codeValue": "650365",
+        "activeElement": "",
+        "errorVisible": false,
+        "errorText": "unauthorized：bad-code",
+        "logText": "7:16:30 AM 配对失败：URL 解析失败：invalid port number\n7:14:56 AM 配对失败：配对失败：认证失败（401 bad-code）：bad-code\n7:14:56 AM 通道连通：dsh-phone-approval 0.1.0-rc.2（protocol 1）",
+        "paired": false,
+        "channelText": "\n        连接 dsh 手机审批通道\n        在 dsh 桌面打开 phone-approval 面板获取 6 位配对码；手机与电脑需在同一 LAN/Tailscale。\n        手机通道地址（dsh 面板 phone.listen）\n        \n        \n          测试连通\n        \n        6 位配对码\n        \n          \n          配对\n        \n        通知权限未授予：审批请求只会在本页显示（不影响安全/决定）"
+      }
+    }
+  ],
+  "ok": false,
+  "finishedAt": "2026-11-28T23:16:34.393Z"
+}

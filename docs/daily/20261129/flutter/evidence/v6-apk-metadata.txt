@@ -1,0 +1,18 @@
+# v6 Flutter release APK 元数据（2026-11-29 06:17:52，构建脚本 tool/build_apk.sh）
+
+APK: apps/flutter/dist/night-cruising-flutter-0.3.0-20261129v6.apk
+bytes: 110892893（约 110.9MB，含 mobile_scanner bundled ML Kit 条码扫描）
+sha256: beb33bbbfe0273f90c55d322f49e15b4f16400929513d2342bb6a5b350203c55
+versionName: 0.3.0-20261129v6 / versionCode: 26112906 / applicationId: com.nightcruising.flutter
+minSdk/targetSdk/compileSdk: 24 / 36 / 36
+ABI: arm64-v8a, armeabi-v7a, x86_64
+权限: INTERNET / ACCESS_NETWORK_STATE / ACCESS_WIFI_STATE / CHANGE_WIFI_MULTICAST_STATE / MANAGE_EXTERNAL_STORAGE / POST_NOTIFICATIONS / CAMERA（camera feature required=false）
+签名: debug keystore（apksigner verify OK；logs/apk-verify-0.3.0-20261129v6.log）
+
+libjlc.so 与 staging 对账：
+arm64-v8a MATCH a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98
+armeabi-v7a MATCH 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2
+x86_64 MATCH 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74
+
+新增内容（v6 vs v5）：扫码登录（mobile_scanner+image_picker；相机/相册/剪贴板入口、host 确认、QR payload 解析）+ 输入框 ValueKey 焦点加固 + fake-account profile 404 降级文案。
+体积增长：v5 94.3MB → v6 110.9MB（+16.6MB，ML Kit bundled barcode native）

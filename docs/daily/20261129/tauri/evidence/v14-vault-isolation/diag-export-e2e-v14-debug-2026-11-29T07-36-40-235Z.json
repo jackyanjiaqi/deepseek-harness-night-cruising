@@ -1,0 +1,402 @@
+{
+  "schema": "night-cruising-tauri/v8/diag-e2e",
+  "tag": "v14-debug",
+  "startedAt": "2026-11-29T07:36:44.459Z",
+  "appVersion": "0.3.0-20261129v14",
+  "checks": [
+    {
+      "name": "approval-export-clicked",
+      "ok": true,
+      "clicked": "clicked"
+    },
+    {
+      "name": "approval-export-returned-path",
+      "ok": true,
+      "path": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-073648-0.3.0-20261129v14-core.json#source=download",
+      "text": "已导出：/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-073648-0.3.0-20261129v14-core.json\n请把该文件发回给开发者（文件管理器 → Download/NightCruising-logs/）。"
+    },
+    {
+      "name": "json-parse",
+      "ok": true,
+      "bytes": 14366
+    },
+    {
+      "name": "schema",
+      "ok": true,
+      "schema": "night-cruising-tauri/diagnostics/v1"
+    },
+    {
+      "name": "has-native",
+      "ok": true,
+      "keys": [
+        "account",
+        "approval",
+        "arch",
+        "device",
+        "exportedAtUnixMs",
+        "identity",
+        "notificationPermission",
+        "p2p"
+      ]
+    },
+    {
+      "name": "has-payload",
+      "ok": true,
+      "keys": [
+        "account",
+        "app",
+        "approvals",
+        "errors",
+        "generatedAt",
+        "generatedAtUtc",
+        "logs",
+        "mesh",
+        "moduleLogs",
+        "schema"
+      ]
+    },
+    {
+      "name": "has-app",
+      "ok": true,
+      "appVersion": "0.3.0-20261129v14"
+    },
+    {
+      "name": "has-logs",
+      "ok": true,
+      "count": 9
+    },
+    {
+      "name": "has-module-logs",
+      "ok": true,
+      "count": 2
+    },
+    {
+      "name": "has-approvals",
+      "ok": true,
+      "paired": false
+    },
+    {
+      "name": "has-approval-events",
+      "ok": true,
+      "count": 2
+    },
+    {
+      "name": "has-account",
+      "ok": true,
+      "keys": [
+        "accountTag",
+        "baseUrl",
+        "cookiePresent",
+        "lastError",
+        "lastRefreshAt",
+        "meshState",
+        "meshSummary",
+        "paired"
+      ]
+    },
+    {
+      "name": "has-mesh",
+      "ok": true,
+      "keys": [
+        "settings",
+        "status",
+        "ui"
+      ]
+    },
+    {
+      "name": "no-unredacted-token",
+      "ok": true,
+      "leaks": []
+    },
+    {
+      "name": "secret-not-present",
+      "ok": true,
+      "secret": "DIAG_E2E_SECRET_TOKEN_9527"
+    },
+    {
+      "name": "redaction-marker",
+      "ok": true,
+      "hasMarker": true
+    },
+    {
+      "name": "native-version",
+      "ok": true,
+      "versionName": "0.3.0-20261129v14",
+      "versionCode": 26112914
+    },
+    {
+      "name": "has-pair-failure-event",
+      "ok": true,
+      "pairFailure": {
+        "step": "pair",
+        "error": "配对失败：认证失败（401 bad-code）：bad-code"
+      }
+    },
+    {
+      "name": "settings-export-returned-path",
+      "ok": true,
+      "path": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-073650-0.3.0-20261129v14-core.json#source=download",
+      "text": "已导出：/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-073650-0.3.0-20261129v14-core.json\n请把该文件发回给开发者（文件管理器 → Download/NightCruising-logs/）。"
+    },
+    {
+      "name": "settings-export::has-all-sections",
+      "ok": true
+    },
+    {
+      "name": "export-path-location",
+      "ok": true,
+      "first": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-073648-0.3.0-20261129v14-core.json#source=download",
+      "second": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-073650-0.3.0-20261129v14-core.json#source=download"
+    }
+  ],
+  "exports": [
+    {
+      "entry": "approvals",
+      "path": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-073648-0.3.0-20261129v14-core.json#source=download",
+      "checks": [
+        {
+          "name": "json-parse",
+          "ok": true,
+          "bytes": 14366
+        },
+        {
+          "name": "schema",
+          "ok": true,
+          "schema": "night-cruising-tauri/diagnostics/v1"
+        },
+        {
+          "name": "has-native",
+          "ok": true,
+          "keys": [
+            "account",
+            "approval",
+            "arch",
+            "device",
+            "exportedAtUnixMs",
+            "identity",
+            "notificationPermission",
+            "p2p"
+          ]
+        },
+        {
+          "name": "has-payload",
+          "ok": true,
+          "keys": [
+            "account",
+            "app",
+            "approvals",
+            "errors",
+            "generatedAt",
+            "generatedAtUtc",
+            "logs",
+            "mesh",
+            "moduleLogs",
+            "schema"
+          ]
+        },
+        {
+          "name": "has-app",
+          "ok": true,
+          "appVersion": "0.3.0-20261129v14"
+        },
+        {
+          "name": "has-logs",
+          "ok": true,
+          "count": 9
+        },
+        {
+          "name": "has-module-logs",
+          "ok": true,
+          "count": 2
+        },
+        {
+          "name": "has-approvals",
+          "ok": true,
+          "paired": false
+        },
+        {
+          "name": "has-approval-events",
+          "ok": true,
+          "count": 2
+        },
+        {
+          "name": "has-account",
+          "ok": true,
+          "keys": [
+            "accountTag",
+            "baseUrl",
+            "cookiePresent",
+            "lastError",
+            "lastRefreshAt",
+            "meshState",
+            "meshSummary",
+            "paired"
+          ]
+        },
+        {
+          "name": "has-mesh",
+          "ok": true,
+          "keys": [
+            "settings",
+            "status",
+            "ui"
+          ]
+        },
+        {
+          "name": "no-unredacted-token",
+          "ok": true,
+          "leaks": []
+        },
+        {
+          "name": "secret-not-present",
+          "ok": true,
+          "secret": "DIAG_E2E_SECRET_TOKEN_9527"
+        },
+        {
+          "name": "redaction-marker",
+          "ok": true,
+          "hasMarker": true
+        },
+        {
+          "name": "native-version",
+          "ok": true,
+          "versionName": "0.3.0-20261129v14",
+          "versionCode": 26112914
+        },
+        {
+          "name": "has-pair-failure-event",
+          "ok": true,
+          "pairFailure": {
+            "step": "pair",
+            "error": "配对失败：认证失败（401 bad-code）：bad-code"
+          }
+        }
+      ]
+    },
+    {
+      "entry": "settings",
+      "path": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-073650-0.3.0-20261129v14-core.json#source=download",
+      "checks": [
+        {
+          "name": "json-parse",
+          "ok": true,
+          "bytes": 15096
+        },
+        {
+          "name": "schema",
+          "ok": true,
+          "schema": "night-cruising-tauri/diagnostics/v1"
+        },
+        {
+          "name": "has-native",
+          "ok": true,
+          "keys": [
+            "account",
+            "approval",
+            "arch",
+            "device",
+            "exportedAtUnixMs",
+            "identity",
+            "notificationPermission",
+            "p2p"
+          ]
+        },
+        {
+          "name": "has-payload",
+          "ok": true,
+          "keys": [
+            "account",
+            "app",
+            "approvals",
+            "errors",
+            "generatedAt",
+            "generatedAtUtc",
+            "logs",
+            "mesh",
+            "moduleLogs",
+            "schema"
+          ]
+        },
+        {
+          "name": "has-app",
+          "ok": true,
+          "appVersion": "0.3.0-20261129v14"
+        },
+        {
+          "name": "has-logs",
+          "ok": true,
+          "count": 12
+        },
+        {
+          "name": "has-module-logs",
+          "ok": true,
+          "count": 2
+        },
+        {
+          "name": "has-approvals",
+          "ok": true,
+          "paired": false
+        },
+        {
+          "name": "has-approval-events",
+          "ok": true,
+          "count": 2
+        },
+        {
+          "name": "has-account",
+          "ok": true,
+          "keys": [
+            "accountTag",
+            "baseUrl",
+            "cookiePresent",
+            "lastError",
+            "lastRefreshAt",
+            "meshState",
+            "meshSummary",
+            "paired"
+          ]
+        },
+        {
+          "name": "has-mesh",
+          "ok": true,
+          "keys": [
+            "settings",
+            "status",
+            "ui"
+          ]
+        },
+        {
+          "name": "no-unredacted-token",
+          "ok": true,
+          "leaks": []
+        },
+        {
+          "name": "secret-not-present",
+          "ok": true,
+          "secret": "DIAG_E2E_SECRET_TOKEN_9527"
+        },
+        {
+          "name": "redaction-marker",
+          "ok": true,
+          "hasMarker": true
+        },
+        {
+          "name": "native-version",
+          "ok": true,
+          "versionName": "0.3.0-20261129v14",
+          "versionCode": 26112914
+        },
+        {
+          "name": "has-pair-failure-event",
+          "ok": true,
+          "pairFailure": {
+            "step": "pair",
+            "error": "配对失败：认证失败（401 bad-code）：bad-code"
+          }
+        }
+      ]
+    }
+  ],
+  "ok": true,
+  "finishedAt": "2026-11-29T07:36:50.772Z"
+}

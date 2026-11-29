@@ -1,0 +1,27 @@
+{
+  "request": {
+    "id": "RpcVec000001",
+    "op": "summary",
+    "params": {},
+    "at": 1795896514100
+  },
+  "responseOk": {
+    "id": "RpcVec000001",
+    "ok": true,
+    "result": {
+      "device": "host-v…01",
+      "name": "Vectors dsh host",
+      "version": "0.1.0-vectors-host",
+      "protocol": 1,
+      "workspaces": 1
+    }
+  },
+  "responseErr": {
+    "id": "RpcVec000002",
+    "ok": false,
+    "err": {
+      "code": "not-paired",
+      "message": "this device is not trusted"
+    }
+  }
+}

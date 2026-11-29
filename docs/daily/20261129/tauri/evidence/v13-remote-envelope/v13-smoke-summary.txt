@@ -1,0 +1,16 @@
+v13 最终包 · release 冒烟摘要（emulator-5554；严格 mock dsh 网关在 Mac LAN 192.168.5.2:48080）
+版本：0.3.0-20261129v13 / 26112913（dumpsys 实测）
+1) 账号登录 Remote RPC（真实 App 代码路径，非单测）
+   - 手机 UI 粘贴 launch URL → 点「连接并读取账号」→ App 请求严格 mock 网关（对非 {payload:{args}} 信封返回 gateway/internal 拒绝）：
+     * POST /api/account/getProfile body={"method":"account/getProfile","payload":{"args":{"client":{"locale":"zh","timezoneOffsetSeconds":0,"version":"0.2.2-v2-p0"}}}...} → ACCEPT envelope=OK
+     * POST /api/account/getState  body={"method":"account/getState","payload":{"args":{}}...} → ACCEPT args={} envelope=OK
+     * owner Cookie 携带正确；GET /account-mesh/api/state 正常
+   - UI 结果：状态「已配对 dsh Host (owner Remote)」、账号 Mock 用户 mock-user-1、accountTag 派生、baseUrl 保留（v13-release-03-account-connected.png）
+2) 自动发现 peer（v13 与 Flutter 对齐）
+   - 账号卡显示「自动发现 peer 192.168.5.2:47831 auto（来自账号地址；不覆盖手填 staticPeers）」（v13-release-03）
+   - 网络页「连通与速率」发现 peer 行显示手填/auto 列表 + 端口回退提示（v13-release-04-network-discovery-peer.png）
+3) 回归（v12 已 PASS，v13 仅改 account RPC/mesh 文案，UI/审批/导出代码未改）
+   - input-focus / ui-stability(54/54) / diag-export(21/21) 在 v12 全 PASS；v13 release 冒烟覆盖网络页/账号/自动 peer，无崩溃。
+4) 证据：本目录截图 + mock-gateway.log（含 ACCEPT 行）+ mock-gateway.py（可复跑）；单测 56/56（含真实信封断言 mock host）。
+5) 现有 e2e 回归（debug v13，emulator）：input-focus ok=true；ui-stability 54/54 GREEN ok=true；diag-export 21/21 GREEN ok=true（JSON 同目录）。
+6) 备注：mock 网关对非法信封（平铺/多字段）会返回 gateway/internal 拒绝；本次 App 请求均为合法信封。真实 dsh 桌面网关路径列 [H]（隔离验收实例当前未运行且未暴露 account remote 路由）。

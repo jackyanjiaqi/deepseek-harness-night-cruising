@@ -1,0 +1,21 @@
+{
+  "_comment": "固定测试密钥（仅用于协议样本/单元测试，绝不可用于生产）。Ed25519 签名确定性 → 样本可重复生成。",
+  "ed25519": {
+    "host": {
+      "privateKey": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIGUaS5nLpVEJyK2oneKbVSQKowPGrJdWOk3t5ilAATOQ\n-----END PRIVATE KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnYIIJFqD+1qexStkIVrgOMhTKTkPWdlrvO6pYWArFY4=\n-----END PUBLIC KEY-----\n"
+    },
+    "phone": {
+      "privateKey": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIOA3OXmDOkcbKOgfG8YMk2+QL3G5fb3cnh6iM738JMaE\n-----END PRIVATE KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAiGpudvcLg2A2uYzyv2I3ZhHY2Tn6Y7Vme7uyVqrH9vA=\n-----END PUBLIC KEY-----\n"
+    }
+  },
+  "x25519": {
+    "host": {
+      "publicSpkiDer": "MCowBQYDK2VuAyEAqnYn-DCX7-LFvZdzkmth718rO0Xb80hUr3__FZrtHTM"
+    },
+    "phone": {
+      "publicSpkiDer": "MCowBQYDK2VuAyEAUu91-2pTjlwSy9DCLjzfcUHZhBYuTFw5cbDU24MAaj8"
+    }
+  }
+}

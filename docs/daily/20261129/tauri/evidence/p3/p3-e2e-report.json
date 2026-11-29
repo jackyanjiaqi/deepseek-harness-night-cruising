@@ -1,0 +1,375 @@
+{
+  "acceptance": {
+    "audit": [
+      {
+        "at": "2026-11-28T21:13:47.451Z",
+        "callId": "p3-e2e-allow",
+        "relayId": "ra_59bdd40c-508d-4141-996b-82fbda1bd3bf",
+        "synthetic": true,
+        "toolName": "bash",
+        "type": "acceptance/injected"
+      },
+      {
+        "answerer": "acceptance-worker",
+        "at": "2026-11-28T21:14:08.093Z",
+        "decidedBy": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+        "decisionId": "dec_ca7a052f-6b1f-4492-9c18-ffd19a064048",
+        "outcome": "allowed-once",
+        "realApprovalAudit": false,
+        "relayId": "ra_59bdd40c-508d-4141-996b-82fbda1bd3bf",
+        "synthetic": true,
+        "type": "acceptance/answered"
+      }
+    ],
+    "decidedBy": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+    "outcome": "allowed-once",
+    "realApprovalAudit": false,
+    "realPath": [
+      "relay state machine (src/relay.js observe/decide/ack/cursor)",
+      "phone route /pa/v1/decision with Ed25519 signature, timestamp window and single-use nonce",
+      "owner-gated bridge route fence (connection.requestRejection)",
+      "same duck-typed answer(outcome) call contract the browser client uses"
+    ],
+    "state": "settled",
+    "stubPath": [
+      "the pending/interaction object is synthetic: no dsh session, no agent turn, no PendingApproval instance",
+      "the answerer is this Host-side acceptance worker, not the browser ui-approval bridge (client.js skips synthetic entries)",
+      "no dsh approval/asked or approval/decided audit events are appended to any session log"
+    ]
+  },
+  "account": {
+    "baseUrl": "http://192.168.5.2:64700/",
+    "paired": true,
+    "profile": null
+  },
+  "ack": {
+    "relayId": "ra_59bdd40c-508d-4141-996b-82fbda1bd3bf",
+    "result": "applied"
+  },
+  "appVersion": "0.3.0-20261129v3",
+  "bridge": {
+    "acceptance": {
+      "enabled": true,
+      "mode": "acceptance-synthetic",
+      "pending": [],
+      "settledCount": 18,
+      "worker": "idle"
+    },
+    "pairing": {
+      "code": "890294",
+      "expiresAt": "2026-11-28T21:20:25.755Z",
+      "ttlMs": 600000
+    },
+    "peers": [
+      {
+        "appVersion": null,
+        "deviceId": "ed25519:31x8qbOpbskCSuaOgg-3T_5E",
+        "label": "acceptance-inject-phone",
+        "pairedAt": "2026-11-28T20:47:32.046Z",
+        "platform": "node-acceptance",
+        "revoked": false
+      },
+      {
+        "appVersion": null,
+        "deviceId": "ed25519:k5Hq_vo1iyobC7PZVfXoFb3f",
+        "label": "acceptance-inject-phone",
+        "pairedAt": "2026-11-28T20:47:53.656Z",
+        "platform": "node-acceptance",
+        "revoked": false
+      },
+      {
+        "appVersion": null,
+        "deviceId": "ed25519:85dpfVXaUx-7mBaeSJME58jw",
+        "label": "acceptance-inject-phone",
+        "pairedAt": "2026-11-28T20:48:30.224Z",
+        "platform": "node-acceptance",
+        "revoked": false
+      },
+      {
+        "appVersion": null,
+        "deviceId": "ed25519:kykhO8FD0LtmN135snBAYxdk",
+        "label": "device-A",
+        "pairedAt": "2026-11-28T20:51:04.387Z",
+        "platform": "p0-verifier2",
+        "revoked": true
+      },
+      {
+        "appVersion": null,
+        "deviceId": "ed25519:Ig62P7yx4W2oSwFRwsTC2m4b",
+        "label": "device-B",
+        "pairedAt": "2026-11-28T20:51:04.392Z",
+        "platform": "p0-verifier2",
+        "revoked": true
+      },
+      {
+        "appVersion": null,
+        "deviceId": "ed25519:jfFzFAjYUldAc6kcX_JH46F-",
+        "label": "device-A",
+        "pairedAt": "2026-11-28T20:51:34.003Z",
+        "platform": "p0-verifier2",
+        "revoked": true
+      },
+      {
+        "appVersion": null,
+        "deviceId": "ed25519:A0BGIHY031YH2yQmBGPkGU8I",
+        "label": "device-B",
+        "pairedAt": "2026-11-28T20:51:34.006Z",
+        "platform": "p0-verifier2",
+        "revoked": true
+      },
+      {
+        "appVersion": null,
+        "deviceId": "ed25519:PkGs8gv1DROEd_5ZLjl-XNg8",
+        "label": "acceptance-inject-phone",
+        "pairedAt": "2026-11-28T20:52:24.136Z",
+        "platform": "node-acceptance",
+        "revoked": false
+      },
+      {
+        "appVersion": "0.3.0-20261129v3",
+        "deviceId": "ed25519:5RAyV2xNDXc_eGSq9LXGG4",
+        "label": "night-cruising-flutter-live",
+        "pairedAt": "2026-11-28T21:04:47.944Z",
+        "platform": "android",
+        "revoked": false
+      },
+      {
+        "appVersion": "0.3.0-20261129v3",
+        "deviceId": "ed25519:2J-JznLIHkzCJ_sQvEXw3q",
+        "label": "night-cruising-flutter-live",
+        "pairedAt": "2026-11-28T21:04:52.486Z",
+        "platform": "android",
+        "revoked": false
+      },
+      {
+        "appVersion": "0.3.0-20261129v3",
+        "deviceId": "ed25519:8L0TW3Gva40r7aFyUtM4WW",
+        "label": "night-cruising-flutter-live",
+        "pairedAt": "2026-11-28T21:04:57.401Z",
+        "platform": "android",
+        "revoked": false
+      },
+      {
+        "appVersion": "0.3.0-20261129v3",
+        "deviceId": "ed25519:9SCaUgXvD8WKIO-l1y3c5Y",
+        "label": "夜间巡航 Tauri",
+        "pairedAt": "2026-11-28T21:05:02.968Z",
+        "platform": "android",
+        "revoked": false
+      },
+      {
+        "appVersion": "",
+        "deviceId": "ed25519:Hn3tgox4DVOVCjCRay60Sy",
+        "label": "夜间巡航手机",
+        "pairedAt": "2026-11-28T21:10:25.755Z",
+        "platform": "android",
+        "revoked": false
+      }
+    ],
+    "phone": {
+      "disabled": false,
+      "listen": {
+        "host": "192.168.5.2",
+        "port": 47920
+      }
+    }
+  },
+  "channelHealth": {
+    "name": "dsh-phone-approval",
+    "ok": true,
+    "protocol": 1,
+    "serverTime": "2026-11-28T21:13:45.916Z",
+    "version": "0.1.0-rc.2"
+  },
+  "decision": {
+    "decision": "allowed-once",
+    "result": "forwarded"
+  },
+  "device": {
+    "deviceId": "phone-8lA8C43_820jUFeAJ8gQwR",
+    "paDeviceId": "ed25519:VTVGSBR-h6CnergOp9pRjX"
+  },
+  "errors": [],
+  "finishedAt": "2026-11-28T21:14:16.753Z",
+  "negatives": {
+    "expect": "401 for replay/tampered/unknown/stale; 200 for valid signed request",
+    "ok": true,
+    "replayedNonce": 401,
+    "staleTimestamp": 401,
+    "tamperedSignature": 401,
+    "unknownDevice": 401,
+    "validRequest": 200
+  },
+  "noAutoSettle": {
+    "gotAck": false,
+    "relayId": "ra_aaadccea-7da3-4e9a-af23-79429d5f24fd",
+    "stillPending": true,
+    "waitedMs": 3500
+  },
+  "notification": {
+    "afterPending": {
+      "notified": [
+        "ra_59bdd40c-508d-4141-996b-82fbda1bd3bf"
+      ],
+      "pendingCount": 1,
+      "permission": "granted"
+    },
+    "permission": "granted",
+    "state": {
+      "notified": [],
+      "pendingCount": 0,
+      "permission": "granted"
+    }
+  },
+  "ok": true,
+  "pair": {
+    "baseUrl": "http://192.168.5.2:47920",
+    "deviceId": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+    "paired": true
+  },
+  "pending": {
+    "notificationIds": null,
+    "relayId": "ra_59bdd40c-508d-4141-996b-82fbda1bd3bf",
+    "summary": "P3 mobile E2E：允许路径（synthetic approval）",
+    "synthetic": true,
+    "toolName": "bash"
+  },
+  "permissionDeniedPath": {
+    "note": "外部脚本阶段二 revoke POST_NOTIFICATIONS 后重跑本分支",
+    "permission": "granted"
+  },
+  "rejectPath": {
+    "decidedBy": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+    "forward": "forwarded",
+    "outcome": "rejected",
+    "relayId": "ra_6c3234f3-4795-44b4-a6ec-0f5b95c665d7"
+  },
+  "schema": "night-cruising-tauri/v2-p3/e2e",
+  "selftest": {
+    "canonicalSample": "GET\n/pa/v1/state?after=3\n1795899000000\nabcdefgh\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "decisions": [
+      "allowed-once",
+      "rejected",
+      "cancelled"
+    ],
+    "deviceId": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+    "paired": false,
+    "pollIntervalMs": 1500,
+    "protocol": 1,
+    "pubKey": "bUPDIhkTbsDSSWJ9bJEkVJiRYs-guPFfr7DotpHyshg"
+  },
+  "startedAt": "2026-11-28T21:13:44.366Z",
+  "steps": [
+    {
+      "at": "2026-11-28T21:13:44.438Z",
+      "canonicalSample": "GET\n/pa/v1/state?after=3\n1795899000000\nabcdefgh\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "deviceId": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+      "name": "selftest",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T21:13:44.946Z",
+      "baseUrl": "http://192.168.5.2:64700/",
+      "name": "account_pair",
+      "ok": true,
+      "via": "owner-cookie-only"
+    },
+    {
+      "acceptance": true,
+      "at": "2026-11-28T21:13:45.453Z",
+      "listen": {
+        "host": "192.168.5.2",
+        "port": 47920
+      },
+      "name": "bridge_state",
+      "ok": true,
+      "pairCode": true
+    },
+    {
+      "at": "2026-11-28T21:13:45.959Z",
+      "name": "dsh-phone-approval",
+      "ok": true,
+      "serverTime": "2026-11-28T21:13:45.916Z",
+      "version": "0.1.0-rc.2"
+    },
+    {
+      "at": "2026-11-28T21:13:46.987Z",
+      "deviceId": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+      "name": "pair",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T21:13:46.990Z",
+      "name": "notification_permission",
+      "ok": true,
+      "permission": "granted"
+    },
+    {
+      "at": "2026-11-28T21:13:47.081Z",
+      "mode": "acceptance-synthetic",
+      "name": "inject_pending",
+      "ok": true,
+      "relayId": "ra_59bdd40c-508d-4141-996b-82fbda1bd3bf"
+    },
+    {
+      "at": "2026-11-28T21:13:47.616Z",
+      "name": "pending_visible",
+      "ok": true,
+      "summary": "P3 mobile E2E：允许路径（synthetic approval）",
+      "synthetic": true,
+      "toolName": "bash"
+    },
+    {
+      "at": "2026-11-28T21:13:47.624Z",
+      "name": "notification_posted",
+      "notified": [
+        "ra_59bdd40c-508d-4141-996b-82fbda1bd3bf"
+      ],
+      "ok": true,
+      "permission": "granted"
+    },
+    {
+      "at": "2026-11-28T21:14:08.139Z",
+      "name": "decision_allowed_once",
+      "ok": true,
+      "result": "forwarded"
+    },
+    {
+      "at": "2026-11-28T21:14:08.194Z",
+      "name": "ack_applied",
+      "ok": true,
+      "result": "applied"
+    },
+    {
+      "at": "2026-11-28T21:14:08.700Z",
+      "decidedBy": "ed25519:VTVGSBR-h6CnergOp9pRjX",
+      "name": "acceptance_result",
+      "ok": true,
+      "outcome": "allowed-once",
+      "realApprovalAudit": false
+    },
+    {
+      "at": "2026-11-28T21:14:11.204Z",
+      "name": "reject_path",
+      "ok": true,
+      "outcome": "rejected"
+    },
+    {
+      "at": "2026-11-28T21:14:15.730Z",
+      "gotAck": false,
+      "name": "no_auto_settle",
+      "ok": true,
+      "stillPending": true
+    },
+    {
+      "at": "2026-11-28T21:14:16.749Z",
+      "name": "security_negatives",
+      "ok": true,
+      "replayedNonce": 401,
+      "staleTimestamp": 401,
+      "tamperedSignature": 401,
+      "unknownDevice": 401,
+      "validRequest": 200
+    }
+  ]
+}

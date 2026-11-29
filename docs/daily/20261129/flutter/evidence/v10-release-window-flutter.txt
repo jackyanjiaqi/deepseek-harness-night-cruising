@@ -1,0 +1,15 @@
+--------- beginning of main
+11-29 08:32:49.633  3502  3521 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 08:32:49.790  3502  3502 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 54ms 
+11-29 08:32:49.797  3502  3502 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 08:32:49.831  3502  3502 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.15]
+11-29 08:32:49.831  3502  3502 I flutter : [mesh] 已启动：deviceId=phone-vWQ5QXet07LXM2IiPgmNMZ port=47831 accountTag=(未知，announce 省略 tag)
+11-29 08:32:49.832  3502  3502 I flutter : [dsh-account] DshAccountPhase.error: 刷新失败：SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 192.168.5.2, port = 39526
+11-29 08:32:49.838  3502  3502 I flutter : [mesh] 发现 peer：192.168.5.2 (4852f673-fd20-4ac1-9af2-21c5f462ada6) via lan 10.0.2.2:47831
+11-29 08:33:48.467  3942  3960 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 08:33:48.551  3942  3942 I flutter : [native] JLC 自检：PASS jlc=0.1.0+jlc1+ncv3 ncv=NCV2S/3 golden=true ncv2s=true 29ms 
+11-29 08:33:48.556  3942  3942 I flutter : [native] 自检报告：/data/user/0/com.nightcruising.flutter/files/native-selftest.json
+11-29 08:33:48.575  3942  3942 I flutter : [discovery] 已启动 0.0.0.0:47831 addrs=[10.0.2.15]
+11-29 08:33:48.575  3942  3942 I flutter : [mesh] 已启动：deviceId=phone-vWQ5QXet07LXM2IiPgmNMZ port=47831 accountTag=(未知，announce 省略 tag)
+11-29 08:33:48.582  3942  3942 I flutter : [mesh] 发现 peer：192.168.5.2 (4852f673-fd20-4ac1-9af2-21c5f462ada6) via lan 10.0.2.2:47831
+11-29 08:33:48.586  3942  3942 I flutter : [dsh-account] DshAccountPhase.error: 刷新失败：SocketException: Connection refused (OS Error: Connection refused, errno = 111), address = 192.168.5.2, port = 51798

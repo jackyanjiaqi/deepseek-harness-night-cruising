@@ -1,0 +1,1 @@
+{"pending":[],"decisions":[],"cursor":0,"pairing":{"code":"123456","expiresAt":"2026-11-28T20:39:57.801Z","ttlMs":600000},"phone":{"listen":{"host":"127.0.0.1","port":65030},"disabled":false},"peers":[],"version":"0.1.0-rc.1"}

@@ -1,0 +1,17 @@
+# v8 Flutter release 最终 APK 元数据（2026-11-29 07:29:13，构建脚本 tool/build_apk.sh）
+
+APK: apps/flutter/dist/night-cruising-flutter-0.3.0-20261129v8.apk
+bytes: 110892893（约 110.9MB，含 mobile_scanner bundled ML Kit 条码扫描）
+sha256: 4a33ecce2da43477d097ab17147841a8daf2c97e0f02b925291a430d38e9268d
+versionName: 0.3.0-20261129v8 / versionCode: 26112908 / applicationId: com.nightcruising.flutter
+minSdk/targetSdk/compileSdk: 24 / 36 / 36
+ABI: arm64-v8a, armeabi-v7a, x86_64
+权限: CAMERA（feature required=false）、POST_NOTIFICATIONS、MANAGE_EXTERNAL_STORAGE + 既有网络/组播
+签名: debug keystore（apksigner verify OK；logs/apk-verify-0.3.0-20261129v8.log）
+
+libjlc.so 与 staging 对账：
+arm64-v8a MATCH a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98
+armeabi-v7a MATCH 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2
+x86_64 MATCH 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74
+
+v8 内容：v7 全部内容（扫码登录 + 焦点修复 + fake-account profile 404 降级 + JLC/远端工作区/保险柜/审批）+ 扫码登录网络失败 Tailscale/VPN 提示。v7 为中间版本（已产出并保留元数据 evidence/v7-apk-metadata.txt）。

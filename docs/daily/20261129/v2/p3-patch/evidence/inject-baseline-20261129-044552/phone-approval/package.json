@@ -1,0 +1,41 @@
+{
+  "name": "dsh-phone-approval",
+  "version": "0.1.0-rc.1",
+  "description": "Relay DSH blocking approvals to a paired phone and apply the phone's decision through the same browser-side pending interaction",
+  "license": "MIT",
+  "author": "jackyanjiaqi",
+  "type": "module",
+  "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "approval", "notification", "phone"],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "cordis.patch.yml",
+    "spike",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-session"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "scripts": {
+    "check": "for f in index.js client.js src/*.js spike/*.mjs; do node --check \"$f\" || exit 1; done",
+    "test": "node spike/p0-phone-approval.mjs"
+  }
+}

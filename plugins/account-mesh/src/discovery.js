@@ -99,9 +99,13 @@ export class Discovery {
     this.deviceId = options.deviceId
     this.name = options.name
     this.publicKey = options.publicKey
+    this.deviceType = options.deviceType === 'phone' || options.deviceType === 'desktop' ? options.deviceType : undefined
     this.log = options.log
     this.peers = new Map()
     this.otherAccounts = 0
+    // Peers that announced without an account tag and were admitted only
+    // because `requireAccountTag` is off (P0 debug mode, acceptance S11).
+    this.taglessReplies = 0
     this.tailnet = { available: false, peers: [] }
     this.socket = undefined
     this.timers = []
@@ -200,6 +204,9 @@ export class Discovery {
       tag: this.accountTag,
       dev: this.deviceId,
       name: this.name,
+      // Additive structured device type introduced in rc.18: older peers ignore
+      // unknown fields, and a peer without `dt` is still discovered as before.
+      dt: this.deviceType,
       port: this.port,
       addrs: localAddresses().map(info => info.address),
       pk: b64u(this.publicKey),
@@ -337,6 +344,9 @@ export class Discovery {
         addresses: tailnetAddresses,
       },
       probes: [...this.probeResults.values()],
+      // Peers admitted without an account tag while requireAccountTag is off.
+      tagless: this.taglessReplies,
+      requireAccountTag: this.options.requireAccountTag === true,
     }
   }
 
@@ -391,9 +401,20 @@ export class Discovery {
     const frame = parseJson(message.toString('utf8'))
     if (!frame || frame.v !== PROTOCOL_VERSION || frame.product !== PRODUCT) return
     if (typeof frame.dev === 'string' && frame.dev === this.deviceId) return
-    if (typeof frame.tag === 'string' && frame.tag !== this.accountTag) {
+    const hasTag = typeof frame.tag === 'string'
+    if (hasTag && frame.tag !== this.accountTag) {
       this.otherAccounts += 1
       return
+    }
+    // S11: the tag is self-reported and an optional field, so a peer without
+    // one is admitted only in P0 debug mode. `requireAccountTag: true` (the P1
+    // release default) drops tagless traffic and counts it as another account.
+    if (!hasTag) {
+      if (this.options.requireAccountTag === true) {
+        this.otherAccounts += 1
+        return
+      }
+      this.taglessReplies += 1
     }
     if (frame.t === 'sig') {
       this.options.onSignal?.(frame, remote)
@@ -403,6 +424,7 @@ export class Discovery {
     if (!frame.dev || !frame.pk) return
     const isNew = !this.peers.has(frame.dev)
     const tailnet = TAILNET_V4.test(remote.address)
+    const deviceType = frame.dt === 'phone' ? 'phone' : frame.dt === 'desktop' ? 'desktop' : undefined
     const peer = {
       deviceId: frame.dev,
       name: typeof frame.name === 'string' && frame.name ? frame.name : frame.dev,
@@ -411,6 +433,10 @@ export class Discovery {
       address: remote.address,
       addrs: Array.isArray(frame.addrs) ? frame.addrs.filter(entry => typeof entry === 'string') : [],
       version: frame.ver,
+      // Additive structured field (M2). Unknown values from future peers are
+      // ignored instead of being trusted for display.
+      deviceType,
+      tagless: !hasTag,
       lastSeen: now(),
       source: tailnet ? 'tailnet' : 'lan',
     }

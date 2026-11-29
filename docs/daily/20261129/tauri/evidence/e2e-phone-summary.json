@@ -1,0 +1,52 @@
+{
+  "capturedAtIso": "2026-11-29T04:22:26+08:00",
+  "phone": {
+    "deviceId": "phone-5Yv9qRVtJn7ROr_JwNS7PS",
+    "boundPort": 47831,
+    "accountTag": "V-l3LFwvVx_lVOl1_L9hqH",
+    "accountTagSource": "debug-override"
+  },
+  "peers": [
+    {
+      "deviceId": "host-p0-mac",
+      "name": "P0 dsh host (macOS)",
+      "source": "lan",
+      "address": "10.0.2.2",
+      "port": 47832,
+      "link": "open",
+      "verified": true,
+      "trusted": true,
+      "rttMs": 2,
+      "version": "p2p-p0-host",
+      "pairCode": "206346",
+      "transfer": {
+        "calls": 19,
+        "lastAt": 1795897357497,
+        "receivedBytes": 2803,
+        "sentBytes": 1665
+      }
+    }
+  ],
+  "stats": {
+    "signalsSent": 3,
+    "signalsRecv": 5,
+    "framesSent": 3,
+    "framesRecv": 5,
+    "framesDropped": 0,
+    "udpSentBytes": 13101,
+    "udpRecvBytes": 5877,
+    "dcSentBytes": 1665,
+    "dcRecvBytes": 2803,
+    "lastMeasuredBps": 93833,
+    "measuredAt": 1795897346675,
+    "announcesSent": 7,
+    "announcesRecv": 2,
+    "otherAccounts": 0
+  },
+  "rate": {
+    "at": 1795897357497,
+    "bytesPerSecond": 190,
+    "dcRecvBytes": 2803,
+    "dcSentBytes": 1665
+  }
+}

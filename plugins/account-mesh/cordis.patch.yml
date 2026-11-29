@@ -16,6 +16,16 @@
         # Secure default: pair the first same-account device through the
         # blocking dialog instead of trusting a self-reported account tag.
         autoTrustSameAccount: false
+        # S11/M3: the announce `tag` is self-reported and optional. Leave false
+        # for P0 debug/acceptance (tagless peers are admitted and flagged in the
+        # panel); set true in the P1 release profile to drop tagless traffic.
+        # requireAccountTag: false
+        # M2: structured device type announced as `dt` (phone | desktop).
+        # deviceType: desktop
+        # C-2 device delegation tickets: pairing-code enrollment, 30-day tickets.
+        # enrollmentEnabled: true
+        # deviceTicketTtlDays: 30
+        # pairingTtlMs: 600000
         # Transfer codec (rc.11). `auto` enables JLC only in Night Cruising;
         # standard DSH always stays on JSONL. `off` forces JSONL in both.
         # codec: auto

@@ -1,0 +1,1 @@
+no cookie -> HTTP 401 {"error":"unauthorized"}

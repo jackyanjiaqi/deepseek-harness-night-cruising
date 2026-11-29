@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "tickets": [
+    {
+      "v": 1,
+      "kind": "dsh-mesh/device-ticket",
+      "id": "4Q0gSEFpDOBpmRNU",
+      "host": {
+        "deviceId": "host-mac-0001",
+        "fingerprint": "l3vJimkWGsTu6zJpQ5Ox5e"
+      },
+      "subject": {
+        "deviceId": "phone-b",
+        "publicKey": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTE5QTNPbkQ0NFJEMzR3eDNac3B5UHpEWGlDZDBVRU9WTloybHhyOENwT1U9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "name": "Pixel",
+        "platform": "android"
+      },
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "iat": 1795897989594,
+      "exp": 1798489989594,
+      "sig": "Um1YqNzlT-3TfgZ9ECYysXtYEELRmDSBN7aiVMXSYkZ3OTVvWFGs6CgJZFG68WZ_pzwdbojU2_jawZdP1ijbDw"
+    },
+    {
+      "v": 1,
+      "kind": "dsh-mesh/device-ticket",
+      "id": "dd8-KBfOme-uiX7M",
+      "host": {
+        "deviceId": "host-mac-0001",
+        "fingerprint": "l3vJimkWGsTu6zJpQ5Ox5e"
+      },
+      "subject": {
+        "deviceId": "phone-owner",
+        "publicKey": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTE5QTNPbkQ0NFJEMzR3eDNac3B5UHpEWGlDZDBVRU9WTloybHhyOENwT1U9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "name": "owner phone",
+        "platform": "ios"
+      },
+      "accountTag": "V2AAAAAAAABBBBBBBBBCCC",
+      "iat": 1795897989596,
+      "exp": 1798489989596,
+      "sig": "Xv1--ypoLoyJ-ROfizgxPacSTmz95qZ_O-trQ-r_v7TD-1APxH3dy41hqO68srJXxbIMmvWxMkRGHfJVgdliDA"
+    }
+  ]
+}

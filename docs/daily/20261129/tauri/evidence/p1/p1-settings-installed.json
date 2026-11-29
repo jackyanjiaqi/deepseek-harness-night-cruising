@@ -1,0 +1,13 @@
+{
+  "baseUrl": "https://deepseek-harness.partyplay.top/",
+  "dshBaseUrl": "",
+  "staticPeers": ["10.0.2.2:47900"],
+  "accountTagOverride": "u_rmcvHnSYQbMlUETsuImg",
+  "displayName": "Android · 夜间巡航 (Tauri P1)",
+  "autoTrustSameAccount": true,
+  "discoveryPort": 47831,
+  "autoStartP2p": true,
+  "vaultRoot": "",
+  "vaultAutoStore": true,
+  "updatedAtUnix": 0
+}

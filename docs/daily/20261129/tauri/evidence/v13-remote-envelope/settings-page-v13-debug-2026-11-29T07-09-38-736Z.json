@@ -1,0 +1,490 @@
+{
+  "appVersion": "0.3.0-20261129v13",
+  "generatedAt": "2026-11-29T07:09:48Z",
+  "native": {
+    "account": {
+      "accountTag": null,
+      "baseUrl": "http://192.168.5.2:48080/",
+      "lastError": null,
+      "meshSummary": null,
+      "paired": true,
+      "profile": null
+    },
+    "approval": {
+      "cursor": 0,
+      "deviceId": "",
+      "lastError": {
+        "code": "unauthorized",
+        "error": "bad-code",
+        "message": "bad-code",
+        "status": 401
+      },
+      "lastPollAt": 0,
+      "paired": false
+    },
+    "arch": "aarch64",
+    "device": {
+      "androidRelease": null,
+      "androidSdk": null,
+      "arch": "aarch64",
+      "manufacturer": null,
+      "model": null,
+      "os": "android"
+    },
+    "exportedAtUnixMs": 1795936188956,
+    "identity": {
+      "deviceId": "phone-xIGPo53iYnttrt2zr1JhTh",
+      "fingerprint": "xIGPo53iYnttrt2zr1JhTh"
+    },
+    "notificationPermission": "prompt",
+    "p2p": {
+      "accountTag": null,
+      "accountTagSource": null,
+      "boundPort": 47831,
+      "config": {
+        "accountTag": null,
+        "autoStaticPeers": [
+          "192.168.5.2:47831"
+        ],
+        "autoTrustSameAccount": false,
+        "deviceId": "phone-xIGPo53iYnttrt2zr1JhTh",
+        "discoveryPort": 47831,
+        "name": "Android · 夜间巡航",
+        "staticPeers": [
+          "192.168.5.2:47831"
+        ],
+        "version": "0.2.2-v2-p0"
+      },
+      "deviceId": "phone-xIGPo53iYnttrt2zr1JhTh",
+      "lastError": null,
+      "peers": [
+        {
+          "address": "192.168.5.2",
+          "addrs": [
+            "192.168.5.2",
+            "100.103.126.56"
+          ],
+          "deviceId": "4852f673-fd20-4ac1-9af2-21c5f462ada6",
+          "dshTrust": null,
+          "dshTrustAt": null,
+          "dshTrustSource": null,
+          "fingerprint": "lfMQp7nmvNkv4Pd8U17vL3",
+          "lastSeenAt": 1795936179478,
+          "link": "idle",
+          "localReaffirmed": false,
+          "localTrusted": false,
+          "name": "192.168.5.2",
+          "online": true,
+          "pairCode": null,
+          "port": 47831,
+          "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQXNUUWZZZm8wdERWRzlVVlJOaTBuRGQ1RmN5WHdnaHZ2cFhYdzJwVGZPaFk9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+          "revoked": false,
+          "revokedAt": null,
+          "rttMs": null,
+          "shortId": "4852f673…da6",
+          "signalsRecv": 0,
+          "signalsSent": 0,
+          "source": "lan",
+          "transfer": {
+            "calls": 0,
+            "lastAt": 0,
+            "receivedBytes": 0,
+            "sentBytes": 0
+          },
+          "trusted": false,
+          "trustedAt": null,
+          "verified": false,
+          "version": "0.1.0-rc.20"
+        }
+      ],
+      "rttMs": null,
+      "running": true,
+      "stats": {
+        "announcesRecv": 1,
+        "announcesSent": 3,
+        "connectedAt": null,
+        "dcRecvBytes": 0,
+        "dcSentBytes": 0,
+        "framesDropped": 0,
+        "framesRecv": 0,
+        "framesSent": 0,
+        "lastAnnounceAt": 1795936184482,
+        "lastMeasuredBps": 0,
+        "lastSignalAt": 0,
+        "measuredAt": 0,
+        "otherAccounts": 0,
+        "rate": {
+          "at": 0,
+          "bytesPerSecond": 0,
+          "dcRecvBytes": 0,
+          "dcSentBytes": 0
+        },
+        "signalsRecv": 0,
+        "signalsSent": 0,
+        "udpRecvBytes": 1401,
+        "udpSentBytes": 3347
+      },
+      "trust": []
+    },
+    "packageId": "com.nightcruising.tauri",
+    "platform": "android",
+    "startedAtUnixMs": 1795936179473,
+    "versionCode": 26112913,
+    "versionName": "0.3.0-20261129v13"
+  },
+  "payload": {
+    "account": {
+      "accountTag": null,
+      "baseUrl": "http://192.168.5.2:48080/",
+      "cookiePresent": true,
+      "lastError": null,
+      "lastRefreshAt": null,
+      "meshState": null,
+      "meshSummary": null,
+      "paired": true,
+      "pairedAt": 1795935858606,
+      "profile": null,
+      "securityLevel": "P0：Cookie 经 AES-256-GCM 加密落盘（密钥来自设备 seed，非硬件隔离）；P2 升级 Android Keystore 信封加密",
+      "sessionFile": "/data/user/0/com.nightcruising.tauri/account-session.enc"
+    },
+    "app": {
+      "appVersion": "0.3.0-20261129v13",
+      "currentPage": "settings",
+      "identity": {
+        "accountTag": null,
+        "accountTagSource": null,
+        "createdAt": 1795915557514,
+        "deviceId": "phone-xIGPo53iYnttrt2zr1JhTh",
+        "fingerprint": "xIGPo53iYnttrt2zr1JhTh",
+        "identityFile": "/data/user/0/com.nightcruising.tauri/identity.json",
+        "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQWtVZWRpaGhuaklhS2Y4RStNdVJBcU83Rk5HNm9NM1EwOFhSVm1Reks2dVU9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+        "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAkUedihhnjIaKf8E+MuRAqO7FNG6oM3Q08XRVmQzK6uU=\n-----END PUBLIC KEY-----\n",
+        "securityLevel": "P0: seed 明文 0600（Android Keystore 信封加密为 P2）"
+      },
+      "language": "en-US",
+      "notificationPermission": "prompt",
+      "platform": "tauri-android-webview",
+      "screen": {
+        "devicePixelRatio": 2.625,
+        "height": 915,
+        "viewportHeight": 915,
+        "viewportWidth": 412,
+        "width": 412
+      },
+      "timezone": "Asia/Shanghai",
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; sdk_gphone64_arm64 Build/BE2A.250530.026.F3; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/133.0.6943.137 Mobile Safari/537.36"
+    },
+    "approvals": {
+      "events": [
+        {
+          "at": "2026-11-29T07:09:44.396Z",
+          "codeLength": 6,
+          "name": "pair-start",
+          "source": "click",
+          "url": "http://192.168.5.2:47920"
+        },
+        {
+          "at": "2026-11-29T07:09:44.409Z",
+          "elapsedMs": 13,
+          "error": "配对失败：认证失败（401 bad-code）：bad-code",
+          "name": "pair-failure",
+          "ok": false,
+          "source": "click",
+          "step": "pair"
+        }
+      ],
+      "notification": {
+        "notified": [],
+        "pendingCount": 0,
+        "permission": "prompt"
+      },
+      "view": {
+        "acks": [],
+        "baseUrl": "http://192.168.5.2:47920/",
+        "cursor": 0,
+        "deviceId": "",
+        "lastError": {
+          "code": "unauthorized",
+          "error": "bad-code",
+          "message": "bad-code",
+          "status": 401
+        },
+        "lastPollAt": 0,
+        "notificationPermission": "prompt",
+        "paired": false,
+        "pairedAt": 0,
+        "pending": [],
+        "protocol": 1,
+        "server": null
+      }
+    },
+    "errors": [
+      {
+        "at": "2026-11-29T15:09:48+08:00",
+        "error": {
+          "code": "unauthorized",
+          "error": "bad-code",
+          "message": "bad-code",
+          "status": 401
+        },
+        "source": "approvals"
+      }
+    ],
+    "generatedAt": "2026-11-29T15:09:48+08:00",
+    "generatedAtUtc": "2026-11-29T07:09:48.863Z",
+    "logs": [
+      {
+        "at": "2026-11-29T15:09:39+08:00",
+        "atUtc": "2026-11-29T07:09:39.601Z",
+        "level": "info",
+        "message": "诊断日志模块已加载，全局错误/console 捕获已启用",
+        "source": "diag"
+      },
+      {
+        "at": "2026-11-29T15:09:44+08:00",
+        "atUtc": "2026-11-29T07:09:44.396Z",
+        "extra": {
+          "codeLength": 6,
+          "source": "click",
+          "url": "http://192.168.5.2:47920"
+        },
+        "level": "info",
+        "message": "event pair-start",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T15:09:44+08:00",
+        "atUtc": "2026-11-29T07:09:44.396Z",
+        "level": "info",
+        "message": "配对请求：url=http://192.168.5.2:47920 code=****** source=click",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T15:09:44+08:00",
+        "atUtc": "2026-11-29T07:09:44.409Z",
+        "extra": {
+          "elapsedMs": 13,
+          "error": "配对失败：认证失败（401 bad-code）：bad-code",
+          "ok": false,
+          "source": "click",
+          "step": "pair"
+        },
+        "level": "warn",
+        "message": "event pair-failure",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T15:09:44+08:00",
+        "atUtc": "2026-11-29T07:09:44.409Z",
+        "level": "info",
+        "message": "配对失败（pair）：配对失败：认证失败（401 bad-code）：bad-code",
+        "source": "approvals"
+      },
+      {
+        "at": "2026-11-29T15:09:46+08:00",
+        "atUtc": "2026-11-29T07:09:46.204Z",
+        "level": "warn",
+        "message": "diag-e2e redaction probe token=***&x=1",
+        "source": "console"
+      },
+      {
+        "at": "2026-11-29T15:09:46+08:00",
+        "atUtc": "2026-11-29T07:09:46.204Z",
+        "level": "error",
+        "message": "diag-e2e error probe",
+        "source": "console"
+      },
+      {
+        "at": "2026-11-29T15:09:47+08:00",
+        "atUtc": "2026-11-29T07:09:47.016Z",
+        "level": "info",
+        "message": "用户触发导出诊断日志（source=approvals）",
+        "source": "diag"
+      },
+      {
+        "at": "2026-11-29T15:09:47+08:00",
+        "atUtc": "2026-11-29T07:09:47.030Z",
+        "level": "info",
+        "message": "诊断 payload 大小 6803 B（logs=8）",
+        "source": "diag"
+      },
+      {
+        "at": "2026-11-29T15:09:47+08:00",
+        "atUtc": "2026-11-29T07:09:47.045Z",
+        "level": "info",
+        "message": "诊断日志已导出：/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261129-070947-0.3.0-20261129v13-core.json（source=download）",
+        "source": "diag"
+      },
+      {
+        "at": "2026-11-29T15:09:48+08:00",
+        "atUtc": "2026-11-29T07:09:48.862Z",
+        "level": "info",
+        "message": "用户触发导出诊断日志（source=settings）",
+        "source": "diag"
+      }
+    ],
+    "mesh": {
+      "settings": {
+        "accountTagOverride": "",
+        "autoTrustSameAccount": false,
+        "discoveryPort": 47831,
+        "displayName": "Android · 夜间巡航",
+        "dshBaseUrl": "http://192.168.5.2:48080/",
+        "staticPeers": [],
+        "vaultRoot": ""
+      },
+      "status": {
+        "accountTag": null,
+        "accountTagSource": null,
+        "boundPort": 47831,
+        "config": {
+          "accountTag": null,
+          "autoStaticPeers": [
+            "192.168.5.2:47831"
+          ],
+          "autoTrustSameAccount": false,
+          "deviceId": "phone-xIGPo53iYnttrt2zr1JhTh",
+          "discoveryPort": 47831,
+          "name": "Android · 夜间巡航",
+          "staticPeers": [
+            "192.168.5.2:47831"
+          ],
+          "version": "0.2.2-v2-p0"
+        },
+        "deviceId": "phone-xIGPo53iYnttrt2zr1JhTh",
+        "deviceName": "Android · 夜间巡航",
+        "lastError": null,
+        "localAddrs": [
+          "10.0.2.15"
+        ],
+        "peers": [
+          {
+            "address": "192.168.5.2",
+            "addrs": [
+              "192.168.5.2",
+              "100.103.126.56"
+            ],
+            "deviceId": "4852f673-fd20-4ac1-9af2-21c5f462ada6",
+            "dshTrust": null,
+            "dshTrustAt": null,
+            "dshTrustSource": null,
+            "fingerprint": "lfMQp7nmvNkv4Pd8U17vL3",
+            "lastSeenAt": 1795936179478,
+            "link": "idle",
+            "localReaffirmed": false,
+            "localTrusted": false,
+            "name": "192.168.5.2",
+            "online": true,
+            "pairCode": null,
+            "port": 47831,
+            "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQXNUUWZZZm8wdERWRzlVVlJOaTBuRGQ1RmN5WHdnaHZ2cFhYdzJwVGZPaFk9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+            "revoked": false,
+            "revokedAt": null,
+            "rttMs": null,
+            "shortId": "4852f673…da6",
+            "signalsRecv": 0,
+            "signalsSent": 0,
+            "source": "lan",
+            "transfer": {
+              "calls": 0,
+              "lastAt": 0,
+              "receivedBytes": 0,
+              "sentBytes": 0
+            },
+            "trusted": false,
+            "trustedAt": null,
+            "verified": false,
+            "version": "0.1.0-rc.20"
+          }
+        ],
+        "revoked": [],
+        "rttMs": null,
+        "running": true,
+        "stateFile": "/data/user/0/com.nightcruising.tauri/p2p-state.json",
+        "stats": {
+          "announcesRecv": 1,
+          "announcesSent": 3,
+          "connectedAt": null,
+          "dcRecvBytes": 0,
+          "dcSentBytes": 0,
+          "framesDropped": 0,
+          "framesRecv": 0,
+          "framesSent": 0,
+          "lastAnnounceAt": 1795936184482,
+          "lastMeasuredBps": 0,
+          "lastSignalAt": 0,
+          "measuredAt": 0,
+          "otherAccounts": 0,
+          "rate": {
+            "at": 0,
+            "bytesPerSecond": 0,
+            "dcRecvBytes": 0,
+            "dcSentBytes": 0
+          },
+          "signalsRecv": 0,
+          "signalsSent": 0,
+          "udpRecvBytes": 1401,
+          "udpSentBytes": 3347
+        },
+        "trust": [],
+        "trustEvents": []
+      },
+      "ui": {
+        "links": [],
+        "peers": [
+          {
+            "address": "192.168.5.2",
+            "addrs": [
+              "192.168.5.2",
+              "100.103.126.56"
+            ],
+            "deviceId": "4852f673-fd20-4ac1-9af2-21c5f462ada6",
+            "dshTrust": null,
+            "dshTrustAt": null,
+            "dshTrustSource": null,
+            "fingerprint": "lfMQp7nmvNkv4Pd8U17vL3",
+            "lastSeenAt": 1795936179478,
+            "link": "idle",
+            "localReaffirmed": false,
+            "localTrusted": false,
+            "name": "192.168.5.2",
+            "online": true,
+            "pairCode": null,
+            "port": 47831,
+            "publicKeyB64": "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQXNUUWZZZm8wdERWRzlVVlJOaTBuRGQ1RmN5WHdnaHZ2cFhYdzJwVGZPaFk9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo",
+            "revoked": false,
+            "revokedAt": null,
+            "rttMs": null,
+            "shortId": "4852f673…da6",
+            "signalsRecv": 0,
+            "signalsSent": 0,
+            "source": "lan",
+            "transfer": {
+              "calls": 0,
+              "lastAt": 0,
+              "receivedBytes": 0,
+              "sentBytes": 0
+            },
+            "trusted": false,
+            "trustedAt": null,
+            "verified": false,
+            "version": "0.1.0-rc.20"
+          }
+        ],
+        "rttMs": null
+      }
+    },
+    "moduleLogs": [
+      {
+        "message": "3:09:44 PM 配对失败（pair）：配对失败：认证失败（401 bad-code）：bad-code",
+        "source": "approvals"
+      },
+      {
+        "message": "3:09:44 PM 配对请求：url=http://192.168.5.2:47920 code=****** source=click",
+        "source": "approvals"
+      }
+    ],
+    "schema": "night-cruising-tauri/diagnostics/frontend/v1"
+  },
+  "schema": "night-cruising-tauri/diagnostics/v1"
+}

@@ -1,0 +1,12 @@
+{
+  "page": "approvals",
+  "selector": "#approval-url",
+  "activeNow": "approval-url",
+  "imeNow": "mInputShown=true",
+  "activeLater": "",
+  "imeLater": "mInputShown=false",
+  "viewport": {
+    "innerHeight": 915,
+    "vv": 915.047607421875
+  }
+}

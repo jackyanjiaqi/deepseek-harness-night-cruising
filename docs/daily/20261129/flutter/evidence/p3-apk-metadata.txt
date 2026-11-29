@@ -1,0 +1,18 @@
+# P3 APK 元数据（v3 最终，构建 p3-build-04，含审批确认弹窗文案修复）
+
+APK: apps/flutter/dist/night-cruising-flutter-0.3.0-20261129v3.apk
+bytes: 94315912
+sha256: 02774cc27c67864a85f7dfc77bcf197ccfebfe1b6ac9638c630039265bcaeafa
+versionName: 0.3.0-20261129v3 / versionCode: 26112903 / applicationId: com.nightcruising.flutter
+compileSdk/targetSdk/minSdk: 36 / 36 / 24
+ABI: arm64-v8a, armeabi-v7a, x86_64
+权限新增: POST_NOTIFICATIONS（Android 13+ 运行时；flutter_local_notifications v19 + core library desugaring 2.1.5）
+构建: flutter build apk --release --dart-define=NC_STATIC_PEERS=...（日志 logs/p3-build-04.log）
+签名: debug keystore（apksigner verify OK，logs/apk-verify-0.3.0-20261129v3.log）
+
+libjlc.so 与 staging 对账：
+arm64-v8a MATCH a5ddc66a47a8e6832e5df21af06224f5ec4c348e362e2b5856c17b75bf9c7d98
+armeabi-v7a MATCH 36c286ea2adaec4909eda1c0314bb1b7f075ace06258d838a8e2341323ee03a2
+x86_64 MATCH 7f82faec0fa3eb73bc838f357956746a84fe74d30309fbc580d765a09e22bb74
+
+通知渠道（代码）：approval(HIGH heads-up) / info(LOW)；通知 id = sha256(relayId) 前4B。

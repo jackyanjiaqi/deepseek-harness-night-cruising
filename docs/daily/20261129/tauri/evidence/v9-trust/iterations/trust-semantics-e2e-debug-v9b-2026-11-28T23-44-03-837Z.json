@@ -1,0 +1,23 @@
+{
+  "schema": "night-cruising-tauri/v9/trust-e2e",
+  "tag": "debug-v9b",
+  "startedAt": "2026-11-28T23:44:03.838Z",
+  "appVersion": null,
+  "phoneDeviceId": null,
+  "host": {
+    "ready": {
+      "port": 47930,
+      "deviceId": "host-p1-mac",
+      "version": "p1-host-rc.18",
+      "signalEndpoint": "auto"
+    },
+    "accountTag": null
+  },
+  "scenarios": {},
+  "checks": [],
+  "ok": false,
+  "errors": [
+    "Command failed: bash -lc adb shell am start -n com.nightcruising.tauri/.MainActivity >/dev/null 2>&1"
+  ],
+  "finishedAt": "2026-11-28T23:44:04.049Z"
+}

@@ -1,0 +1,12 @@
+# final acceptance instance state (2026-11-29 05:00:07 +0800) — 一键重启：bash scripts/v2/dsh-acceptance/stop.sh && V2_ACCEPT_BIND=lan bash scripts/v2/dsh-acceptance/start.sh
+pid: 81165 (alive: yes)
+mode: lan (192.168.5.2), web http://192.168.5.2:64700
+web_url_redacted: http://192.168.5.2:64700/?token=<read .toolchain/v2-dsh-acceptance/instance.env URL=>
+discovery_udp: 47832 (announce: 192.168.5.2 / 100.103.126.56)
+phone_channel: http://192.168.5.2:47920
+pairing_code_now: 767952 (10min TTL + single-use; 配对后轮换，按需重读)
+acceptance_enabled: true (phone-approval 0.1.0-rc.2, test-only)
+bridge_pending: 0
+bridge_decisions_accumulated: 4 (历史；干净 P3 E2E 需 stop+start 重启)
+account_mesh: 0.1.0-rc.18 2 P1 live smoke[phone],P1 live smoke[phone] (version tickets peers)
+real_dsh_app: 58048/UDP47831 untouched (pid 93383)

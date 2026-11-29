@@ -1,0 +1,1905 @@
+{
+  "schema": "night-cruising-tauri/v9/trust-e2e",
+  "tag": "debug-v9f",
+  "startedAt": "2026-11-28T23:54:09.725Z",
+  "appVersion": "0.3.0-20261129v9",
+  "phoneDeviceId": "phone-1hLHxchF1njn3U1HcAOG66",
+  "host": {
+    "ready": {
+      "port": 47930,
+      "deviceId": "host-p1-mac",
+      "version": "p1-host-rc.18",
+      "signalEndpoint": "auto"
+    },
+    "accountTag": "u_rmcvHnSYQbMlUETsuImg",
+    "afterARevoked": true
+  },
+  "scenarios": {
+    "initial": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:54:16.733Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": true,
+          "link": "open",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054638,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:17.240Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": true,
+          "link": "open",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054638,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        }
+      ],
+      "state": {
+        "at": "2026-11-28T23:54:16.730Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910054643,
+        "verified": true,
+        "link": "open",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910054638,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054639,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054641,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054643,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910055346,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    "A": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:54:18.271Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:18.280Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:18.787Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:19.294Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:19.801Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:20.311Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:20.820Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:21.327Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:21.833Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:22.341Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:22.849Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910054643,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910054639,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054641,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910054643,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "dsh-revoke-notice"
+            },
+            {
+              "at": 1795910055346,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            },
+            {
+              "at": 1795910057723,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "true",
+              "toState": "false",
+              "source": "user-forget"
+            }
+          ]
+        }
+      ]
+    },
+    "A_restart": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:54:28.855Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:29.669Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:30.475Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:31.281Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:32.097Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:32.903Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:33.711Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:34.521Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:35.330Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:36.137Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:36.943Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        },
+        {
+          "at": "2026-11-28T23:54:37.749Z",
+          "localTrusted": false,
+          "revoked": true,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": []
+        }
+      ]
+    },
+    "C": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:54:37.761Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:38.268Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:38.773Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:39.282Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:39.790Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:40.299Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:40.806Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:41.312Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:41.818Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:54:42.328Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        }
+      ]
+    },
+    "B": {
+      "state": {
+        "at": "2026-11-28T23:55:13.628Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910064025,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910077728,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    "D": {
+      "samples": [
+        {
+          "at": "2026-11-28T23:55:13.960Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:14.469Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:14.978Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:15.487Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:15.995Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:16.506Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:17.014Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:17.524Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:18.032Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:18.540Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:19.048Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:19.556Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:20.064Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:20.572Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:21.080Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:21.588Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:22.097Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:22.603Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:23.110Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T23:55:23.620Z",
+          "localTrusted": true,
+          "revoked": false,
+          "dshTrust": "revoked",
+          "dshTrustAt": 1795910064025,
+          "verified": false,
+          "link": "closed",
+          "online": true,
+          "trustEvents": [
+            {
+              "at": 1795910077728,
+              "deviceId": "host-p1-mac",
+              "field": "localTrusted",
+              "fromState": "false",
+              "toState": "true",
+              "source": "user-pair"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "checks": [
+    {
+      "name": "initial-pair-verified",
+      "ok": true,
+      "state": {
+        "at": "2026-11-28T23:54:16.730Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910054643,
+        "verified": true,
+        "link": "open",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910054638,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054639,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054641,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054643,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910055346,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A-dsh-side-revoked",
+      "ok": true,
+      "hostState": "revoked"
+    },
+    {
+      "name": "A-dsh-trust-revoked-observed",
+      "ok": true,
+      "last": {
+        "at": "2026-11-28T23:54:22.849Z",
+        "localTrusted": false,
+        "revoked": true,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910054643,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910054639,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054641,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054643,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910055346,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          },
+          {
+            "at": 1795910057723,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "user-forget"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A-banner-state-persistent",
+      "ok": true,
+      "last": {
+        "at": "2026-11-28T23:54:22.849Z",
+        "localTrusted": false,
+        "revoked": true,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910054643,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910054639,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054641,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910054643,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "dsh-revoke-notice"
+          },
+          {
+            "at": 1795910055346,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          },
+          {
+            "at": 1795910057723,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "true",
+            "toState": "false",
+            "source": "user-forget"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A-no-jitter-after-converged",
+      "ok": true,
+      "values": [
+        "revoked",
+        "revoked",
+        "revoked",
+        "revoked",
+        "revoked",
+        "revoked"
+      ]
+    },
+    {
+      "name": "A-banner-visible-in-ui",
+      "ok": true,
+      "banner": "dsh 已撤销对本机的信任 这表示 dsh 桌面端已经把你从「同账号互联」信任表里撤销（持久生效）。手机端点「本机重新信任」只影响手机本机，不能恢复 dsh 侧信任； 恢复必须由 dsh 桌面板操作，手机端无法自助恢复。 在 dsh 桌面打开「设置 → 同账号互联」（或手机审批面板所在桌面）。 找到本机设备并点「信任」：host-p1-mac 复制 deviceId host-p1-mac 复制 deviceId 等 dsh 重新发起连"
+    },
+    {
+      "name": "A-restart-stable-no-flap",
+      "ok": true,
+      "last": {
+        "at": "2026-11-28T23:54:37.749Z",
+        "localTrusted": false,
+        "revoked": true,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910064025,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": []
+      }
+    },
+    {
+      "name": "C-local-trusted-after-user-pair",
+      "ok": true,
+      "last": {
+        "at": "2026-11-28T23:54:42.328Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910064025,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910077728,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "C-no-fake-recovery",
+      "ok": true,
+      "last": {
+        "at": "2026-11-28T23:54:42.328Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910064025,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910077728,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "C-local-trust-not-flapping",
+      "ok": true,
+      "values": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "C-banner-still-visible",
+      "ok": true,
+      "banner": "dsh 已撤销对本机的信任 这表示 dsh 桌面端已经把你从「同账号互联」信任表里撤销（持久生效）。手机端点「本机重新信任」只影响手机本机，不能恢复 dsh 侧信任； 恢复必须由 dsh 桌面板操作，手机端无法自助恢复。 在 dsh 桌面打开「设置 → 同账号互联」（或手机审批面板所在桌面）。 找到本机设备并点「信任」：host-p1-mac 复制 deviceId 等 dsh 重新发起连接（手机端会自动接受并完成认证；无需在手机重复点"
+    },
+    {
+      "name": "B-verified-after-dsh-pair",
+      "ok": false,
+      "state": {
+        "at": "2026-11-28T23:55:13.628Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910064025,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910077728,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "B-dsh-trust-verified",
+      "ok": false,
+      "state": {
+        "at": "2026-11-28T23:55:13.628Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910064025,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910077728,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "B-banner-gone",
+      "ok": false,
+      "banner": "dsh 已撤销对本机的信任 这表示 dsh 桌面端已经把你从「同账号互联」信任表里撤销（持久生效）。手机端点「本机重新信任」只影响手机本机，不能恢复 dsh 侧信任； 恢复必须由 dsh 桌面板操作，手机端无法自助恢复。 在 dsh 桌面打开「设置 → 同账号互联」（或手机审批面板所在桌面）。 找到本机设备并点「信任」：host-p1-mac 复制 deviceId 等 dsh 重新发起连接（手机端会自动接受并完成认证；无需在手机重复点"
+    },
+    {
+      "name": "D-local-trusted-false",
+      "ok": false,
+      "last": {
+        "at": "2026-11-28T23:55:23.620Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910064025,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910077728,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "D-dsh-trust-revoked",
+      "ok": true,
+      "last": {
+        "at": "2026-11-28T23:55:23.620Z",
+        "localTrusted": true,
+        "revoked": false,
+        "dshTrust": "revoked",
+        "dshTrustAt": 1795910064025,
+        "verified": false,
+        "link": "closed",
+        "online": true,
+        "trustEvents": [
+          {
+            "at": 1795910077728,
+            "deviceId": "host-p1-mac",
+            "field": "localTrusted",
+            "fromState": "false",
+            "toState": "true",
+            "source": "user-pair"
+          }
+        ]
+      }
+    },
+    {
+      "name": "D-banner-visible",
+      "ok": true,
+      "banner": "dsh 已撤销对本机的信任 这表示 dsh 桌面端已经把你从「同账号互联」信任表里撤销（持久生效）。手机端点「本机重新信任」只影响手机本机，不能恢复 dsh 侧信任； 恢复必须由 dsh 桌面板操作，手机端无法自助恢复。 在 dsh 桌面打开「设置 → 同账号互联」（或手机审批面板所在桌面）。 找到本机设备并点「信任」：host-p1-mac 复制 deviceId 等 dsh 重新发起连接（手机端会自动接受并完成认证；无需在手机重复点"
+    },
+    {
+      "name": "diagnostics-export-works",
+      "ok": true,
+      "path": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261128-235524-0.3.0-20261129v9-core.json"
+    }
+  ],
+  "ok": false,
+  "diagnosticsPath": "/storage/emulated/0/Download/NightCruising-logs/NightCruising-diagnostics-20261128-235524-0.3.0-20261129v9-core.json",
+  "finishedAt": "2026-11-28T23:55:24.190Z"
+}

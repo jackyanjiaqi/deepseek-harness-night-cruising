@@ -1,0 +1,15 @@
+# acceptance instance handoff for P3-mobile (test-only) — updated 2026-11-29 05:00:47 +0800
+# 注意：token 每次 start.sh 重启后变化；完整 URL 以 .toolchain/v2-dsh-acceptance/instance.env 的 URL= 为准
+web_url_redacted: http://192.168.5.2:64700/?token=<read .toolchain/v2-dsh-acceptance/instance.env URL=>
+bind: http://192.168.5.2:64700
+discovery_udp: 47832 (手机 static peer: 192.168.5.2:47832)
+phone_channel: http://192.168.5.2:47920
+pairing_code_now: 767952 (10min TTL + single-use; 配对成功后轮换，按需重读 GET /phone-approval/api/state .pairing.code)
+acceptance_enabled: true (phone-approval 0.1.0-rc.2)
+bridge_decisions_accumulated: 4 (历史累积；干净 E2E 先 bash stop.sh && V2_ACCEPT_BIND=lan bash start.sh)
+inject_route: POST /phone-approval/api/acceptance/approval (owner cookie) body={"tool":"bash","call":"c1","reason":"..."}
+result_route: GET /phone-approval/api/acceptance/result/<relayId>
+reset_route: POST /phone-approval/api/acceptance/reset
+phone_flow: POST /pa/v1/pair {code,deviceId,pubKey,label,platform} -> signed GET /pa/v1/state -> signed POST /pa/v1/decision {relayId,decision} -> acks[] gets applied -> result route
+docs: docs/daily/20261129/v2/p3-patch/验收注入.md ; scripts/v2/dsh-acceptance/README.md §8.1
+instance_state_evidence: docs/daily/20261129/v2/dsh-patch/evidence/acceptance-final-20261129-045949/summary.txt

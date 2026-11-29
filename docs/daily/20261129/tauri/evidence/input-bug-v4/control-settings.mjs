@@ -1,0 +1,23 @@
+import { execFileSync } from 'node:child_process'
+const sh = (cmd) => execFileSync('bash', ['-lc', cmd], { encoding: 'utf8' }).trim()
+const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+const unix = sh('adb shell cat /proc/net/unix')
+const socket = [...unix.matchAll(/@?(webview_devtools_remote_\d+)/g)].map(m => m[1])[0]
+sh(`adb forward tcp:9222 localabstract:${socket} 2>/dev/null || true`)
+const targets = await (await fetch('http://127.0.0.1:9222/json')).json()
+const page = targets.find(t => t.type === 'page')
+const ws = new WebSocket(page.webSocketDebuggerUrl)
+await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }) })
+let id = 1; const pending = new Map()
+ws.addEventListener('message', (e) => { try { const f = JSON.parse(e.data); if (f.id && pending.has(f.id)) { pending.get(f.id)(f); pending.delete(f.id) } } catch {} })
+const call = (m,p={}) => new Promise((res, rej) => { const i = id++; pending.set(i, r => res(r.result)); ws.send(JSON.stringify({ id:i, method:m, params:p })); setTimeout(() => { if (pending.has(i)) { pending.delete(i); rej(new Error('timeout')) } }, 8000) })
+const ev = async (x) => { const r = await call('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true, userGesture: true }); return r?.result?.value }
+const ime = () => sh(`adb shell dumpsys input_method | grep -E 'mInputShown' | head -1`).trim()
+await ev(`window.NCApp.showPage('settings'); 'ok'`); await sleep(800)
+const r = JSON.parse(await ev(`JSON.stringify((()=>{const el=document.querySelector('#set-base-url');el.scrollIntoView({block:'center'});const b=el.getBoundingClientRect();return {cx:b.x+b.width/2,cy:b.y+b.height/2}})())`))
+await sleep(300)
+await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.cx,y:r.cy}]}); await sleep(50); await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+await sleep(800); const a1=await ev('document.activeElement && document.activeElement.id'); const i1=ime()
+await sleep(3500); const a2=await ev('document.activeElement && document.activeElement.id'); const i2=ime()
+console.log(JSON.stringify({ page:'settings', selector:'#set-base-url', activeNow:a1, imeNow:i1, activeLater:a2, imeLater:i2 }, null, 2))
+ws.close()
