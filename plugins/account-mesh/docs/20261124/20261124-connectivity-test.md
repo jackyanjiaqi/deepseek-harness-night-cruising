@@ -105,6 +105,8 @@ account-mesh: found peer admin-jysg-2301-SER (4f122575…054) via lan
 
 ## 验证
 
+> `spike/` 不随 npm 包发布（见 `.npmignore`），以下命令需在仓库检出目录的 `plugins/account-mesh` 下运行。
+
 - `npm test`（`p0-apply.mjs` + `p0-client.mjs`）：ALL PASS。
 - `node spike/p0-mesh.mjs`：ALL PASS。
 - 实测 `mesh.probe('192.168.5.3:47831', 'lan')` 返回 `replied: true`、`peer: admin-jysg-2301-SER`、`elapsedMs: 101`。

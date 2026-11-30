@@ -12,7 +12,7 @@ Read-only mesh between DSH instances signed in to the **same DeepSeek account**,
 - Visibility: the panel shows each peer's connectivity **rate** (difference of the cumulative `transfer` counters between two `/api/state` polls, 2.5 s cadence, protocol unchanged), the authenticated `rttMs`, and a structured `phone` / `desktop` badge from the additive announce field `dt`.
 - Data plane: read-only whitelist — sessions list/read, workspaces list, file list/stat/read. No write, prompt, shell or arbitrary-command path exists.
 - Trust requests: `mesh_peer_pair` answers a pending request; `mesh_peer_forget` revokes durably and sends a signed `revoke` notice so a same-version peer revokes this device too. The blocking dialog lives in the frame-wide `shell.overlay` slot (`id: account-mesh.trust-request`) and posts `POST /account-mesh/api/trust-request` with `{deviceId, decision: "trust" | "refuse"}`.
-- Transfer: JSONL by default in standard DSH; Night Cruising may enable the optional JLC codec after a restart. **The JLC/JSONL switch only selects the dsh-local/internal (dsh↔dsh) transfer and display path; the phone peer is always JLC and is not affected by the switch** (rc.21: Night Cruising loads the native peer handle even when the persisted intent is `off`). The setting page and site-owned download/featured links live in the `transfer` state.
+- Transfer: JSONL by default in standard DSH; Night Cruising may enable the optional JLC codec after a restart. **The JLC/JSONL switch only selects the dsh-local/internal (dsh↔dsh) transfer and display path; peer transfers (phone, remote workspace) are always JLC and are not affected by the switch** (rc.21: Night Cruising loads the native peer handle even when the persisted intent is `off`). **Compression is never edition-gated** (rc.25): any Host with `dsh-account-mesh` installed and a JLC artifact for its platform loads the peer handle, so a standard DSH can still serve JLC archives and pull them with `mesh_session_fetch`; only the local display switch stays Night-Cruising-only. The setting page and site-owned download/featured links live in the `transfer` state.
 
 Full capability notes and limitations: [docs/DETAIL.md](docs/DETAIL.md).
 
@@ -58,10 +58,13 @@ Settings → Account mesh: status, transfer mode (JSONL / JLC), device fingerpri
 
 ## Local development
 
+`spike/` and `scripts/` are not shipped in the npm tarball (see `.npmignore`); run these from a repository checkout:
+
 ```sh
 pnpm install                       # node-datachannel prebuilt for this platform
 node spike/p0-transport.mjs        # two node-datachannel peers in one process
 node spike/p0-mesh.mjs             # two Mesh instances: discovery → auth → read-only RPC
+node scripts/preflight.mjs         # release gate: exports, docs, locale, native binaries
 ```
 
 Design note: this bundle follows the distribution's no-timeout policy — no RPC, connection, or idle deadline; only caller cancellation, real errors and transport state end work. See [docs/DETAIL.md](docs/DETAIL.md).

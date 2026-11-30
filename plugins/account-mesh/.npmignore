@@ -1,0 +1,21 @@
+# npm 打包排除清单（dsh-account-mesh）
+#
+# package.json 的 files 白名单已覆盖发布内容；本文件只兜住白名单之外的
+# 根级散落文件与将来新增的本地产物。npm 始终会带上 package.json / README / LICENSE。
+
+# 本地开发与测试产物
+.tmp/
+.tmp-npm-cache/
+node_modules/
+pnpm-lock.yaml
+*.tgz
+*.log
+
+# 不进包的开发脚本与 spike（README 已改为从仓库检出运行）
+scripts/
+spike/
+
+# 编辑器与系统杂项
+.DS_Store
+.vscode/
+.idea/

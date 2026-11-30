@@ -909,7 +909,9 @@ export class Mesh {
   /** Pull one remote session with JLC into memory and project it. */
   fetchSession(peerId, sessionId, options = {}) {
     const call = (target, op, params) => this.call(target, op, params, options.signal)
-    if (this.codec?.state?.().active === true) {
+    // Compression is never edition-gated: any Host with the native module
+    // loaded (either edition, even with the local intent `off`) pulls JLC.
+    if (this.codec?.getPeerNative?.() != null) {
       const resolvedId = this.resolvePeer(peerId)?.peer.deviceId ?? peerId
       const trusted = this.trust.get(resolvedId)
       const linkEntry = this.links.get(resolvedId)
@@ -925,8 +927,9 @@ export class Mesh {
         unsealVault: (box, aad) => linkEntry?.linkKey ? openLinkBox(linkEntry.linkKey, box, aad) : undefined,
       })
     }
-    // Standard DSH has no JLC native module. Page the projection serially so a
-    // long chat still completes, with one page per task and visible progress.
+    // Only a Host without the native module (no JLC artifact for this platform)
+    // falls back to paging the projection serially, so a long chat still
+    // completes with one page per task and visible progress.
     return this.transfer.fetchJsonl({ peerId, sessionId, call, onProgress: options.onProgress })
   }
 

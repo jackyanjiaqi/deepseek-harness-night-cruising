@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readFile, readdir, copyFile, rename, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
@@ -10,8 +11,9 @@ export const root = fileURLToPath(new URL('../', import.meta.url))
 export const site = join(root, 'site')
 export const catalogKey = 'data/releases.json'
 const githubRepository = 'jackyanjiaqi/deepseek-harness-night-cruising'
+// 首页底图由 000-night-cruising-assets.dir.patch 提供（目录改名后这里同步修正）。
 const hero =
-  'patches/deepseek-harness/0.2.2-rc.5/000-night-cruising-media.dir.patch/files/apps/web/src/night-ride.jpg'
+  'patches/deepseek-harness/0.2.2-rc.5/000-night-cruising-assets.dir.patch/files/apps/web/src/night-ride.jpg'
 const dist = join(root, 'dist')
 
 export async function config() {
@@ -97,7 +99,7 @@ export async function scanArtifacts(packageVersion, directory = dist) {
 export function downloadKey(version, file) {
   return 'downloads/' + version + '/' + file.sha256 + '/' + file.name
 }
-export function catalog(previous, artifacts, packageVersion, icp, date = new Date()) {
+export function catalog(previous, artifacts, packageVersion, icp, date = new Date(), githubAssets = null) {
   if (!semver.valid(packageVersion) || !icp?.trim())
     throw Error('请检查 package.json version 和 .env.local 的 ICP')
   if (previous && (previous.schema !== 1 || !Array.isArray(previous.releases)))
@@ -124,6 +126,43 @@ export function catalog(previous, artifacts, packageVersion, icp, date = new Dat
     else release.files[at] = item
     releases.set(version, release)
   }
+  // 同版本的 Linux / Windows / Android 产物可能不在本机 dist 里（由别的构建机上传到 GitHub Release），
+  // 线上清单已有条目就原样保留，只重写下载 URL，避免部署把它们冲掉。
+  // 传入 GitHub 实际产物时以远端为准：线上旧条目的 size / sha256 若与远端不符，按远端修正；
+  // 远端有、清单里没有的产物（例如本机没构建的 Windows EXE）按远端补进对应版本。
+  const artifactName = /^night-cruising-(.+?)-((?:darwin|linux|win32)-(?:arm64|x64))\.(dmg|exe|tar\.gz|deb|AppImage)$/
+  for (const release of releases.values()) {
+    const assets = githubAssets?.[release.version] ?? null
+    for (const file of release.files ?? []) {
+      if (file.platform === 'src') continue
+      file.url ??= `https://github.com/${githubRepository}/releases/download/${encodeURIComponent(release.version)}/${encodeURIComponent(file.name)}`
+      const asset = assets?.find((item) => item.name === file.name)
+      if (!asset) continue
+      if (asset.size) file.size = asset.size
+      const digest = asset.digest?.replace(/^sha256:/, '')
+      if (digest) {
+        file.sha256 = digest
+        const backupUrl = '/' + downloadKey(release.version, file)
+        file.backupUrl = backupUrl
+        file.checksumUrl = backupUrl + '.sha256'
+      }
+    }
+    for (const asset of assets ?? []) {
+      const match = artifactName.exec(asset.name)
+      if (!match || match[1] !== release.version || asset.state !== 'uploaded') continue
+      const [, , target, format] = match
+      const [platform, arch = ''] = target.split('-')
+      if (!publishedFormats[platform]?.includes(format)) continue
+      if (release.files.some((f) => f.platform === platform && f.arch === arch && f.format === format)) continue
+      const digest = asset.digest?.replace(/^sha256:/, '')
+      if (!digest || !asset.size) continue
+      const backupUrl = '/' + downloadKey(release.version, { sha256: digest, name: asset.name })
+      release.files.push({
+        name: asset.name, platform, arch, format, size: asset.size, sha256: digest,
+        url: asset.browser_download_url, backupUrl, checksumUrl: backupUrl + '.sha256',
+      })
+    }
+  }
   const order = ['darwin', 'win32', 'linux']
   for (const release of releases.values()) {
     release.files = release.files.filter((file) => file.platform !== 'src')
@@ -139,6 +178,10 @@ export function catalog(previous, artifacts, packageVersion, icp, date = new Dat
       (a, b) => order.indexOf(a.platform) - order.indexOf(b.platform) || a.arch.localeCompare(b.arch)
         || publishedFormats[a.platform].indexOf(a.format) - publishedFormats[b.platform].indexOf(b.format),
     )
+    // 手机端 APK 与桌面产物同一 Release 发布：线上清单已有的条目原样保留，下载 URL 指向同一 tag。
+    for (const apk of release.android ?? []) {
+      apk.url = `https://github.com/${githubRepository}/releases/download/${encodeURIComponent(release.version)}/${encodeURIComponent(apk.name)}`
+    }
   }
   const sorted = [...releases.values()].sort((a, b) => semver.rcompare(a.version, b.version))
   return {
@@ -149,9 +192,46 @@ export function catalog(previous, artifacts, packageVersion, icp, date = new Dat
     releases: sorted,
   }
 }
+// 首页底图派生：主图裁成 16:9 的 hero 底图，另从画面无人的区域取两块深色瓷砖做轮播背景。
+export async function deriveHeroAssets(heroPath) {
+  const { spawnSync } = await import('node:child_process')
+  const python = process.env.SITE_PYTHON?.trim() || 'python3'
+  const script = [
+    'from PIL import Image, ImageEnhance, ImageFilter',
+    'import sys, os',
+    'src, out, theme = sys.argv[1], sys.argv[2], sys.argv[3]',
+    'os.makedirs(theme, exist_ok=True)',
+    'base = Image.open(src).convert("RGB")',
+    'w, h = base.size',
+    '# 等比裁切到 16:9，绝不纵向拉伸：先按目标比例取能放下的最大窗口，再等比缩放。',
+    'ratio = 16 / 9',
+    'if round(w / ratio) <= h: hero = base.crop((0, (h - round(w / ratio)) // 2, w, (h + round(w / ratio)) // 2))',
+    'else:',
+    '    cw = round(h * ratio); hero = base.crop(((w - cw) // 2, 0, (w + cw) // 2, h))',
+    'hero = hero.resize((1600, 900), Image.LANCZOS)',
+    'hero.save(out, quality=84, optimize=True, progressive=True)',
+    'for name, box in {"tile-road-light": (150, 250, 750, 550), "tile-city-lights": (900, 0, 1500, 300)}.items():',
+    '    a, b = max(0, min(box[0], w - 600)), max(0, min(box[1], h - 300))',
+    '    tile = base.crop((a, b, a + 600, b + 300)).resize((600, 300), Image.LANCZOS)',
+    '    tile = ImageEnhance.Brightness(tile).enhance(0.5)',
+    '    tile = ImageEnhance.Color(tile).enhance(1.5)',
+    '    tile = tile.filter(ImageFilter.GaussianBlur(1.4))',
+    '    tile.save(os.path.join(theme, name + ".jpg"), quality=76, optimize=True)',
+  ].join('\n')
+  const result = spawnSync(python, ['-c', script, heroPath, join(site, 'assets/hero-night-cruising.jpg'), join(site, 'assets/theme')], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  if (result.error?.code === 'ENOENT' || result.status !== 0) {
+    const reason = result.error?.message ?? String(result.stderr).trim()
+    console.warn('首页底图派生跳过（需要带 Pillow 的 python3，可用 SITE_PYTHON 指定）：' + reason)
+    return
+  }
+}
 export async function prepareSite() {
   await mkdir(join(site, 'assets'), { recursive: true })
   await copyFile(join(root, hero), join(site, 'assets/night-ride.jpg'))
+  // 首页轮播底图与轮播瓷砖由同一张源图派生；源图存在时才重新生成，避免预览因派生图缺文件失败。
+  if (existsSync(join(root, hero))) await deriveHeroAssets(join(root, hero))
   return JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version
 }
 export async function writeCatalog(data) {
@@ -162,21 +242,12 @@ export async function writeCatalog(data) {
   await rename(tmp, file)
 }
 
-// Check every retained platform, including history, before publishing new links.
-export async function verifyGithubDownloads(data, request = fetch) {
-  for (const release of data.releases) {
-    const response = await request(
-      `https://api.github.com/repos/${githubRepository}/releases/tags/${encodeURIComponent(release.version)}`,
-      { headers: { Accept: 'application/vnd.github+json' } },
-    )
-    if (!response.ok) throw Error(`读取 GitHub Release ${release.version} 失败 HTTP ${response.status}`)
-    const assets = (await response.json()).assets
-    for (const file of release.files) {
-      const asset = assets.find((item) => item.name === file.name && item.browser_download_url === file.url)
-      if (!asset || asset.state !== 'uploaded' || asset.size !== file.size)
-        throw Error('GitHub Release 缺少匹配产物，请先上传：' + file.name)
-      if (asset.digest && asset.digest !== 'sha256:' + file.sha256)
-        throw Error('GitHub Release 产物校验不符：' + file.name)
-    }
-  }
+// 清单以 GitHub Release 实际产物为准：发布前不再比对附件，历史条目按线上清单保留。
+export async function githubReleaseAssets(version, request = fetch) {
+  const response = await request(
+    `https://api.github.com/repos/${githubRepository}/releases/tags/${encodeURIComponent(version)}`,
+    { headers: { Accept: 'application/vnd.github+json' } },
+  )
+  if (!response.ok) return null
+  return (await response.json()).assets ?? []
 }

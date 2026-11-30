@@ -4,14 +4,20 @@
 `jsonl-native-compress/test/bindings/napi`. The controller loads
 `@dsh/jlc`, then `native/jlc-<platform>-<arch>.node`; there is no generic
 `jlc.node` fallback, so a binary can never be picked up by the wrong host.
-Standard DSH never loads it; Night Cruising loads it only when the persisted
-intent is enabled.
+Compression is never edition-gated: any host with the matching artifact loads
+the peer handle (serve + pull JLC), in standard DSH and Night Cruising alike;
+only the local display switch is Night-Cruising-only.
 
 A Node-API addon is machine code: it must be built on the OS and architecture it
 runs on. Loading a macOS arm64 `.node` on Windows fails with
-`ERR_DLOPEN_FAILED: not a valid Win32 application`. Every platform therefore has
-its own artifact in this directory, and a host without one reports
-`JLC 加速组件不可用` while JSONL transfer keeps working.
+`ERR_DLOPEN_FAILED: not a valid Win32 application`. **A macOS artifact cannot
+serve Linux either**: the ELF loader rejects a Mach-O file, and the macOS build
+also links a build-machine absolute dylib path
+(`/Users/.../target/release/build/jlc-napi/.../out/libjlc_napi.dylib`), which
+does not exist on a Linux host. Every platform therefore has its own artifact in
+this directory, and a host without one reports `peerAvailable:false` while JSONL
+transfer keeps working. `scripts/preflight.mjs` rejects a `jlc-linux-*.node`
+that is not an ELF build.
 
 ## Build for the current host
 

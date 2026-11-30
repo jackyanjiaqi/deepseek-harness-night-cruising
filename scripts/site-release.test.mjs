@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { catalog, catalogKey, kodoHash, scanArtifacts, verifyGithubDownloads } from './site-release.mjs'
+import { catalog, catalogKey, kodoHash, scanArtifacts } from './site-release.mjs'
 import { publish } from './site.mjs'
 
 test('release history, partial platform uploads and atomic catalog publication', async (t) => {
@@ -126,16 +126,26 @@ test('new artifacts use GitHub and retain content-addressed Qiniu backups', () =
   assert.equal(item.checksumUrl, item.backupUrl + '.sha256')
 })
 
-test('GitHub verification rejects missing, mismatched and inaccessible release assets', async () => {
-  const file = { name: 'night-cruising-1.0.0-src.tar.gz', size: 100, sha256: 'abc', url: 'https://github.com/example/asset' }
-  const data = { releases: [{ version: '1.0.0', files: [file] }] }
-  const asset = { name: file.name, size: 100, digest: 'sha256:abc', state: 'uploaded', browser_download_url: file.url }
-  const request = (assets) => async () => ({ ok: true, json: async () => ({ assets }) })
-  await verifyGithubDownloads(data, request([asset]))
-  await assert.rejects(verifyGithubDownloads(data, request([])), /缺少匹配产物/)
-  await assert.rejects(verifyGithubDownloads(data, request([{ ...asset, size: 99 }])), /缺少匹配产物/)
-  await assert.rejects(verifyGithubDownloads(data, request([{ ...asset, digest: 'sha256:wrong' }])), /校验不符/)
-  await assert.rejects(verifyGithubDownloads(data, async () => ({ ok: false, status: 404 })), /HTTP 404/)
+test('historical entries follow the actual GitHub assets instead of stale catalog values', () => {
+  const name = 'night-cruising-1.0.0-win32-x64.exe'
+  const previous = {
+    schema: 1, siteVersion: '1.0.0-20261121-v1',
+    releases: [{ version: '1.0.0', date: '2026-11-21', files: [{
+      name, platform: 'win32', arch: 'x64', format: 'exe', size: 99, sha256: 'stale',
+      url: `/downloads/1.0.0/stale/${name}`, checksumUrl: `/downloads/1.0.0/stale/${name}.sha256`,
+    }] }],
+  }
+  const date = new Date('2026-11-22T01:00:00Z')
+  const githubAssets = { '1.0.0': [{ name, size: 300043394, digest: 'sha256:fresh', state: 'uploaded' }] }
+  const next = catalog(previous, [], '1.0.0', '备案号', date, githubAssets)
+  const file = next.releases[0].files[0]
+  assert.equal(file.size, 300043394)
+  assert.equal(file.sha256, 'fresh')
+  assert.equal(file.backupUrl, `/downloads/1.0.0/fresh/${name}`)
+  assert.equal(file.checksumUrl, `/downloads/1.0.0/fresh/${name}.sha256`)
+  assert.equal(file.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/1.0.0/${name}`)
+  // 没有远端数据时保持线上原值，不凭空改写
+  assert.equal(catalog(previous, [], '1.0.0', '备案号', date).releases[0].files[0].sha256, 'stale')
 })
 
 test('source archives are excluded from scanning and existing release catalogs', async (t) => {
@@ -186,4 +196,31 @@ test('Linux formats coexist in the catalog and republishing replaces only the ma
   assert.deepEqual(updated.releases[0].files[2], next.releases[0].files[2])
   await writeFile(join(dir, 'night-cruising-1.0.0-linux-x64.deb'), 'tampered')
   await assert.rejects(scanArtifacts('1.0.0', dir), /校验失败/)
+})
+
+test('GitHub-only artifacts are added to the matching release when local dist lacks them', () => {
+  const name = 'night-cruising-1.0.0-win32-x64.exe'
+  const previous = {
+    schema: 1, siteVersion: '1.0.0-20261121-v1',
+    releases: [{ version: '1.0.0', date: '2026-11-21', files: [{
+      name: 'night-cruising-1.0.0-darwin-arm64.dmg', platform: 'darwin', arch: 'arm64', format: 'dmg',
+      size: 100, sha256: 'mac', url: `/downloads/1.0.0/mac/mac.dmg`, checksumUrl: `/downloads/1.0.0/mac/mac.dmg.sha256`,
+    }] }],
+  }
+  const date = new Date('2026-11-22T01:00:00Z')
+  const githubAssets = { '1.0.0': [
+    { name, size: 300073564, digest: 'sha256:win', state: 'uploaded',
+      browser_download_url: `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/1.0.0/${name}` },
+    { name: 'night-cruising-1.0.0-src.tar.gz', size: 1, digest: 'sha256:src', state: 'uploaded' },
+    { name: 'night-cruising-0.9.0-win32-x64.exe', size: 1, digest: 'sha256:other', state: 'uploaded' },
+  ] }
+  const next = catalog(previous, [], '1.0.0', '备案号', date, githubAssets)
+  const files = next.releases[0].files
+  assert.deepEqual(files.map((file) => file.platform), ['darwin', 'win32'])
+  const win = files[1]
+  assert.equal(win.size, 300073564)
+  assert.equal(win.sha256, 'win')
+  assert.equal(win.backupUrl, `/downloads/1.0.0/win/${name}`)
+  assert.equal(win.checksumUrl, `/downloads/1.0.0/win/${name}.sha256`)
+  assert.equal(win.url, githubAssets['1.0.0'][0].browser_download_url)
 })

@@ -229,13 +229,13 @@ window.__ModuleLoader__.load({
         transferJlc: 'JLC',
         transferCruising: '本地到远端 巡航加速中',
         transferRestart: '本地到远端 重启即出发',
-        transferJsonlHint: '原生 DSH 当前为 JSONL 传输方式；夜间巡航版可在 dsh 之间启用 JLC 巡航加速。',
+        transferJsonlHint: '原生 DSH 当前为 JSONL 传输方式；夜间巡航版可在 dsh 之间启用 JLC 巡航加速。远端工作区拉取与手机端传输始终使用 JLC 压缩，不受此开关影响。',
         transferRestartHint: '设置已保存，重启 DSH 后生效。',
         transferEnable: '启用 JLC 巡航加速',
         transferDisable: '改用 JSONL',
         transferUnavailable: 'JLC 加速组件不可用',
-        transferDisabled: 'JLC 巡航加速已关闭：仅影响 dsh 本机/内部（dsh 之间）的传输与展示；手机端固定使用 JLC 传输，不受此开关影响。',
-        transferPeerFixed: '手机端传输固定为 JLC（不受此开关影响，不影响手机拉取与保险柜）。',
+        transferDisabled: 'JLC 巡航加速已关闭：仅影响 dsh 本机/内部（dsh 之间）的传输与展示；手机端与远端工作区固定使用 JLC 压缩，不受此开关影响。',
+        transferPeerFixed: '手机端与远端工作区传输固定为 JLC 压缩（不受此开关影响，不影响拉取与保险柜）。',
         transferLinksUnavailable: '精选配置暂不可用',
         transferEditionDsh: '原生 DSH',
         transferEditionNight: '夜间巡航版',
@@ -243,7 +243,7 @@ window.__ModuleLoader__.load({
         fetchSegmented: '分段拉取完整会话',
         fetching: '拉取中',
         jsonlProgress: '分段拉取中 {received}/{total} 项…',
-        nativePromo: '原生 DSH 的长会话会分段串行拉取，速度较慢；夜间巡航版可用 JLC 加速。',
+        nativePromo: '本机未加载 JLC 原生模块，长会话会分段串行拉取，速度较慢；夜间巡航版可用 JLC 加速。',
         fetchProgress: '拉取中 {received}/{total} 块 · {percent}%',
         fetchFailed: '拉取失败',
         fetchDialogReady: '对话已到，继续拉取其余数据…',
@@ -481,13 +481,13 @@ window.__ModuleLoader__.load({
         transferJlc: 'JLC',
         transferCruising: 'Local → remote: cruising',
         transferRestart: 'Local → remote: restart to take off',
-        transferJsonlHint: 'Standard DSH transfers JSONL; Night Cruising can enable JLC cruising acceleration between dsh instances.',
+        transferJsonlHint: 'Standard DSH transfers JSONL; Night Cruising can enable JLC cruising acceleration between dsh instances. Remote-workspace pulls and phone transfers always use JLC compression, unaffected by this switch.',
         transferRestartHint: 'Saved. Restart DSH to apply.',
         transferEnable: 'Enable JLC cruising',
         transferDisable: 'Switch to JSONL',
         transferUnavailable: 'JLC acceleration component unavailable',
-        transferDisabled: 'JLC cruising is off; this only affects local/internal (dsh-to-dsh) transfer and display. The phone always uses JLC and is not affected by this switch.',
-        transferPeerFixed: 'Phone transfer is always JLC (unaffected by this switch; phone pulls and the vault keep working).',
+        transferDisabled: 'JLC cruising is off; this only affects local/internal (dsh-to-dsh) transfer and display. Phone and remote-workspace transfers always use JLC compression and are not affected by this switch.',
+        transferPeerFixed: 'Phone and remote-workspace transfers are always JLC-compressed (unaffected by this switch; pulls and the vault keep working).',
         transferLinksUnavailable: 'Featured configuration unavailable',
         transferEditionDsh: 'Standard DSH',
         transferEditionNight: 'Night Cruising',
@@ -495,7 +495,7 @@ window.__ModuleLoader__.load({
         fetchSegmented: 'Fetch full session in segments',
         fetching: 'Fetching',
         jsonlProgress: 'Fetching segment {received}/{total} items…',
-        nativePromo: 'Standard DSH pages long sessions serially and can be slow; Night Cruising uses JLC acceleration.',
+        nativePromo: 'This Host has no JLC native module loaded, so long sessions are paged serially and can be slow; Night Cruising uses JLC acceleration.',
         fetchProgress: 'Fetching {received}/{total} blocks · {percent}%',
         fetchFailed: 'Fetch failed',
         fetchDialogReady: 'Dialog is ready; fetching the rest…',
@@ -5061,7 +5061,9 @@ var qrcode = function() {
                   : 0,
               })
           : null
-        const nativeMode = transfer?.active !== true
+        // Peer pulls use JLC whenever the Host has the native module loaded, in
+        // either edition; only a Host without it pages JSONL serially.
+        const nativeMode = transfer?.peerAvailable !== true
         const nativeDownload = transferLink(transfer?.links?.download)
         const nativePromo = fetching && nativeMode
           ? h('div', { style: { ...styles.hint, padding: '6px 14px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
@@ -5424,9 +5426,9 @@ var qrcode = function() {
                     style: styles.button,
                     className: 'am-button',
                     disabled: fetching,
-                    title: transfer?.active === true ? t('fetchFull') : t('nativePromo'),
+                    title: transfer?.peerAvailable === true ? t('fetchFull') : t('nativePromo'),
                     onClick: () => { void startFetch() },
-                  }, fetching ? t('fetching') : transfer?.active === true ? t('fetchFull') : t('fetchSegmented')),
+                  }, fetching ? t('fetching') : transfer?.peerAvailable === true ? t('fetchFull') : t('fetchSegmented')),
                   sessionTotals.get(selection.sessionId) != null
                     ? h(Chip, { tone: 'off' }, `${t('sessionBytesLabel')} ${formatBytes(sessionTotals.get(selection.sessionId).totalBytes)}`)
                     : null,

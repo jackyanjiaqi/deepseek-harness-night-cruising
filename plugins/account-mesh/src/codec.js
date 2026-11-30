@@ -1,15 +1,19 @@
 /**
- * Transfer codec controller: edition gate, persisted intent, optional JLC native
- * module and the site-supplied download / featured links.
+ * Transfer codec controller: edition gate for the local display switch, persisted
+ * intent, optional JLC native module (compression is never edition-gated) and the
+ * site-supplied download / featured links.
  *
  * Codec intent vs peer transfer: the persisted intent only selects the
- * dsh-local / display path (JSONL vs JLC). The phone side ALWAYS transfers JLC
- * in Night Cruising, so the native module is loaded for peers even when the
+ * dsh-local / display path (JSONL vs JLC). Peer transfers (phone, remote
+ * workspace) ALWAYS use JLC compression whenever the native module is present,
+ * in either edition, so the native module is loaded for peers even when the
  * intent is `off` (`getPeerNative()`); `active` keeps reflecting the local
- * intent and stays false when off. Standard DSH never loads the native module
- * and refuses the switch. The plugin never hot-loads the module: enabling JLC
- * persists the intent and reports `pendingRestart`, and the next Host start
- * loads the native module.
+ * intent and stays false when off. Compression is never edition-gated: a
+ * standard DSH with this plugin installed can still encode (serve) and decode
+ * (pull) JLC archives. Only the local display switch is Night-Cruising-only:
+ * standard DSH refuses `setEnabled` and never flips `active`. The plugin never
+ * hot-loads the module: enabling JLC persists the intent and reports
+ * `pendingRestart`, and the next Host start loads the native module.
  *
  * Nothing here throws into the caller: a missing module, a corrupt settings
  * file or an unreachable site configuration all degrade to JSONL plus a reason
@@ -103,9 +107,10 @@ export class CodecController {
       pendingRestart: this.pendingRestart === true,
       reason: this.reason(),
       nativeVersion: this.nativeVersion ?? null,
-      // Peer (phone) transfer is fixed to JLC on Night Cruising and is not
-      // affected by the dsh-local codec intent above.
-      peerMode: night ? 'jlc' : null,
+      // Peer (phone / remote workspace) transfer compression is not affected by
+      // the dsh-local codec intent above and is not edition-gated: it is `jlc`
+      // whenever the native module is loaded, in either edition.
+      peerMode: this.peerNative !== null ? 'jlc' : null,
       peerAvailable: this.peerNative !== null,
       peerNativeVersion: this.peerNativeVersion ?? null,
       links: {
@@ -136,12 +141,13 @@ export class CodecController {
     this.readSettings()
     this.pendingRestart = false
     this.active = false
+    // Compression is never edition-gated: a Host that has the native module
+    // loads it for peer transfers even in standard DSH, so it can still serve
+    // (encode) and pull (decode) JLC archives. `active` stays false for the
+    // local/display path; `peerAvailable` reports this handle.
+    if (this.peerNative === null) this.loadPeerNative()
     if (this.edition === EDITION_NIGHT_CRUISING) {
       if (this.desired === 'on') this.loadNative()
-      // The phone side is fixed to JLC even when the local intent is off, so
-      // the peer handle is loaded regardless of `desired`. `active` stays false
-      // for the local/display path; `peerAvailable` reports the peer handle.
-      if (this.peerNative === null) this.loadPeerNative()
       if (this.desired === 'off') {
         // Keep the panel able to distinguish "disabled" from "component
         // missing" without turning the local path on.
@@ -182,13 +188,14 @@ export class CodecController {
   }
 
   /**
-   * The native module for peer (phone) transfers: always JLC on Night Cruising,
-   * loaded even when the local intent is `off`. Standard DSH returns null.
+   * The native module for peer (phone / remote workspace) transfers: loaded
+   * whenever the native module is present, in either edition, and even when the
+   * local intent is `off`. Compression is a plugin capability, not an edition
+   * gate; only the local display switch is Night-Cruising-only.
    * @returns {object | null}
    */
   getPeerNative() {
     if (this.peerNative !== null) return this.peerNative
-    if (this.edition !== EDITION_NIGHT_CRUISING) return null
     this.loadPeerNative()
     return this.peerNative
   }
@@ -197,9 +204,13 @@ export class CodecController {
    * Load the peer-transfer handle. This is deliberately separate from
    * {@link loadNative}: it never flips `active`/`desired`, so the local/display
    * mode still follows the persisted codec intent.
+   *
+   * Compression is never gated: every edition that actually has the native
+   * module loads it here, so a standard DSH with `dsh-account-mesh` installed
+   * can still encode (push) and decode (pull) JLC archives. Only the local
+   * display switch stays Night-Cruising-only.
    */
   loadPeerNative() {
-    if (this.edition !== EDITION_NIGHT_CRUISING) return false
     if (this.peerNative !== null) return true
     if (this.native !== null) {
       this.peerNative = this.native
@@ -221,7 +232,7 @@ export class CodecController {
         this.peerNativeVersion = readNativeVersion(module)
         this.available = true
         this.loadFailure = null
-        this.info(`JLC peer native module loaded from ${candidate} (phone transfer is always JLC)`)
+        this.info(`JLC peer native module loaded from ${candidate} (peer transfer compression is always enabled)`)
         return true
       } catch (error) {
         errors.push(error)
@@ -401,7 +412,8 @@ export class CodecController {
 
   /**
    * Try the native module candidates. Only reached for Night Cruising with an
-   * enabled intent; standard DSH never calls this.
+   * enabled intent; standard DSH never calls this (its peer handle is loaded by
+   * {@link loadPeerNative} instead).
    */
   loadNative() {
     if (this.edition !== EDITION_NIGHT_CRUISING || this.desired !== 'on') return false

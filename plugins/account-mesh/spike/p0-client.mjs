@@ -964,7 +964,7 @@ try {
   check('night cruising active hides the download link', !nightActiveText.includes('TEST-DOWNLOAD'))
   check('night cruising active offers the JSONL switch', nightActiveText.includes('"children":["改用 JSONL"]'))
   check('night cruising active marks the edition', nightActiveText.includes('夜间巡航版'))
-  check('night cruising card states the phone transfer is fixed to JLC', nightActiveText.includes('手机端传输固定为 JLC'))
+  check('night cruising card states peer transfers are fixed to JLC compression', nightActiveText.includes('手机端与远端工作区传输固定为 JLC 压缩'))
 
   // Night Cruising, saved but not loaded: warning chip + restart copy.
   const nightPendingText = renderSettings({
