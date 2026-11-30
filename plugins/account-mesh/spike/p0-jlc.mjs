@@ -26,7 +26,7 @@ if (process.env.JLC_SESSION) {
   fs.writeFileSync(sessionFile, events.map(event => JSON.stringify(event)).join('\n') + '\n')
 }
 
-const nativePath = path.join(import.meta.dirname, '..', 'native', 'jlc.node')
+const nativePath = path.join(import.meta.dirname, '..', 'native', `jlc-${process.platform}-${process.arch}.node`)
 const log = { info: () => {}, warn: (...args) => console.log('[warn]', ...args), debug: () => {}, error: (...args) => console.log('[error]', ...args) }
 
 function makeCtx({ workspace, deviceId }) {

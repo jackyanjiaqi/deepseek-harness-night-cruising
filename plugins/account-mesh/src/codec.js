@@ -372,10 +372,12 @@ export class CodecController {
     // picking up the bundled development binary.
     if (explicit) return [resolveModulePath(explicit, this.here)]
     candidates.push('@dsh/jlc')
+    // One artifact per platform, selected by name: a `.node` built on another
+    // OS or architecture cannot load here, so there is no generic fallback.
     candidates.push(path.join(this.here, 'native', `jlc-${process.platform}-${process.arch}.node`))
-    candidates.push(path.join(this.here, 'native', 'jlc.node'))
-    // Local sibling checkout for development. Packaged builds use native/ or
-    // the platform package above; this path is absent from an installed plugin.
+    // Local sibling checkout for development. Packaged builds use the platform
+    // package above or the matching file in native/; this path is absent from an
+    // installed plugin.
     candidates.push(path.join(this.here, '..', '..', '..', 'jsonl-native-compress', 'test', 'bindings', 'napi', 'jlc.node'))
     return [...new Set(candidates)]
   }

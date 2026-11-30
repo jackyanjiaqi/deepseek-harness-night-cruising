@@ -10,8 +10,11 @@ cd plugins/account-mesh
 npm run check          # 所有 JS 语法检查
 npm test               # Host / Client 离线冒烟（真实 apply、真实路由、真实工具定义）
 npm run test:mesh      # 双实例 harness，33 秒跨过所有定时器边界
+pnpm build:native      # 仅当本机缺少 native/jlc-<平台>-<架构>.node：本机 cargo 构建 + 冒烟
 node scripts/preflight.mjs
 ```
+
+`preflight` 会校验 `native/` 下每个 `.node` 的文件名与二进制头是否一致（Windows `MZ`、macOS Mach-O、Linux ELF），所以不能把 macOS 产物改名冒充 Windows 产物。原生模块不跨平台，发布多个平台就要在各自系统上各构建一次。
 
 `test:mesh` 会真实建立 WebRTC 连接、做 Ed25519 双向认证、读会话与文件、验证越界拒绝。它跑满 33 秒是**必须**的：之前一次致命的定时器异常只有在 20 秒后才触发。
 
@@ -81,6 +84,7 @@ Node 包一旦发布不能删除重发同名版本，只能发新版本或 `depr
 - 只读：没有写入、prompt、shell 或任意命令通道。
 - 同账号自动信任默认关闭；开启后已信任设备换钥会自动重绑，而 `accountTag` 可被冒充，请只在你信任局域网时开启。
 - 一期只覆盖局域网与 Tailscale tailnet，不含跨公网。
+- JLC 原生模块按平台分发（`native/jlc-<平台>-<架构>.node`）。缺少本机产物时该平台只有 JSONL 传输，面板显示「JLC 加速组件不可用」；连接、只读读取与保险柜不受影响。
 - 同一 `DSH_HOME` 的两个进程 deviceId 相同，会被视为同一设备而互相忽略。
 - 文件读取限制在工作区、会话 cwd 与 `allowRoots` 内，`realpath` 后校验；`$DSH_HOME` 为硬拒绝目录（含插件私钥与保险柜根钥），即使被工作区覆盖也不可读；检查与打开之间的符号链接替换未完全消除。
 - MCP 端点在设置 `mcpPort` 时必须同时设置非空 `mcpToken`，否则拒绝启动。

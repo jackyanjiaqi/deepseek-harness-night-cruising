@@ -21,7 +21,7 @@ const events = [
   { type: 'tool/result', seq: 4, time: 4000, data: { message: { content: [{ type: 'text', text: 'secret tool result' }] } } },
 ]
 fs.writeFileSync(sessionFile, events.map(event => JSON.stringify(event)).join('\n') + '\n')
-const nativePath = path.join(import.meta.dirname, '..', 'native', 'jlc.node')
+const nativePath = path.join(import.meta.dirname, '..', 'native', `jlc-${process.platform}-${process.arch}.node`)
 const log = { info: () => {}, warn: (...args) => console.log('[warn]', ...args), debug: () => {}, error: (...args) => console.log('[error]', ...args) }
 const vaultRoot = path.join(root, 'local-vault-root')
 process.env.DSH_HOME = path.join(root, 'dsh-home')

@@ -69,6 +69,7 @@
   },
   "scripts": {
     "test": "node spike/p0-apply.mjs && node spike/p0-client.mjs && node spike/p0-security.mjs",
+    "build:native": "node scripts/build-native.mjs",
     "test:mesh": "IDLE_MS=33000 node spike/p0-mesh.mjs",
     "check": "for f in index.js client.js src/*.js; do node --check \"$f\" || exit 1; done",
     "test:jlc": "node spike/p0-jlc.mjs",
