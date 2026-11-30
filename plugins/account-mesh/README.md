@@ -83,7 +83,7 @@ The settings page has a **Phone sign-in link (owner URL)** card for scheme-E own
 - **Credential vocabulary (task-39)**: the C-2 card is titled **Device pairing code (C-2)** and says it goes to the phone **Network page → Device trust** (it is *not* the Notification-approvals pairing code); the sign-in card is the plain **owner URL**, not a 6-digit code.
 
 
-## Remote workspace session tree (rc.24: child-session folding / auto-scroll / session filter / one filter dropdown)
+## Remote workspace session tree (rc.25: child-session folding / auto-scroll / session filter / one filter dropdown / panel cache)
 
 The panel's session tree and transcript pane gained three read-only display behaviors; the data plane adds one field, `origin`, to `sessions/list`:
 
@@ -96,6 +96,7 @@ The panel's session tree and transcript pane gained three read-only display beha
 - **"Filter mobile devices"**: peers reporting `deviceType === 'phone'` leave the device list; peers with no reported type (older plugins) stay visible.
 - **"Filter offline devices"**: only reachable peers stay listed; a trusted device that never connected no longer gets its own block.
 - **Title alignment**: the panel title and the "Sessions" heading below it share an 18px left inset (on macOS the frame clearance adds on top).
+- **Switching views keeps the panel**: tree, selection, transcript, folds, splitter width, filters, and scroll offset live in a module-level cache and repaint instantly; a cached mount skips the immediate fetch and only the background poll refreshes, so returning never round-trips the peer for data it already has.
 - To take effect: refreshing the page applies `client.js`; the **version needs the `account-mesh` row switched off and on** (HMR re-activation) or a DSH restart.
 
 State lives in `$DSH_HOME/account-mesh/` (`identity.json`, `peers.json`, `tickets.json`, `mesh.log`, all `0600`).

@@ -672,6 +672,32 @@ try {
   const noScrollText = JSON.stringify(renderElement(panelEntry.Component({})))
   check('the switched-off auto-scroll renders the quiet tab', noScrollText.includes('"data-auto-scroll":"off"') && noScrollText.includes('"aria-pressed":false'))
 
+  // ── The panel keeps its state across a view switch ───────────────────────
+  // DSH renders one main panel at a time, so switching views unmounts the
+  // component. The module-level cache repaints the previous tree, selection,
+  // transcript, filters, folds, splitter width and scroll offset; the peer is
+  // only asked again for data the cache does not have.
+  check('the panel caches its view state outside the component',
+    clientSource.includes('const panelCache = {') &&
+    clientSource.includes("useCachedState('tree', null)") &&
+    clientSource.includes("useCachedState('selection', null)") &&
+    clientSource.includes("useCachedState('transcript', null)") &&
+    clientSource.includes("useCachedState('expanded', {})") &&
+    clientSource.includes("useCachedState('treeWidth', 360)") &&
+    clientSource.includes("useCachedState('filterQuery', '')") &&
+    clientSource.includes("useCachedState('autoScroll', true)"))
+  check('a remount with a cached tree skips the immediate request',
+    clientSource.includes('if (panelCache.tree === null) tick()'))
+  check('a remount with a cached transcript skips the refetch',
+    clientSource.includes('panelCache.transcriptFor = { peer: target.peer, sessionId: target.sessionId }') &&
+    clientSource.includes('cached.peer === selection.peer && cached.sessionId === selection.sessionId'))
+  check('the transcript scroll offset survives the remount',
+    clientSource.includes('panelCache.scrollTop = event.currentTarget.scrollTop') &&
+    clientSource.includes('if (node && panelCache.scrollTop > 0) node.scrollTop = panelCache.scrollTop'))
+  check('the cached selection keeps its transcript instead of clearing it',
+    clientSource.includes('if (panelCache.transcript && cached') &&
+    clientSource.includes('panelCache.selection?.sessionId'))
+
   // Second render: the trajectory tab, with reasoning expanded and full calls/errors.
   React.__stateQueue = panelStates({ tree: presetTree, selection: presetSelection, transcript: presetTranscript, view: 'trajectory', totals: presetTotals })
   const trajectoryPanel = renderElement(panelEntry.Component({}))

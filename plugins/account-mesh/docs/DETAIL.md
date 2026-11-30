@@ -192,7 +192,7 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 - **面板卡**：「手机登录」卡显示 QR（内联 SVG）、URL 文本、复制链接、刷新按钮与安全说明；有 C-2 配对码时同卡显示配对码 + 复制 + 刷新配对码，没有时可一键生成。QR payload 为**纯 URL**（兼容手机端直接当作登录链接），二维码编码器为 vendored `qrcode-generator 1.4.4`（MIT，单文件内联在 `client.js`，无 npm 依赖；byte 模式 + ECC M + 自动版本）。
 - **自测**：`node spike/p0-phone-login.mjs`（QR SVG 结构 + 与 npm `qrcode` byte-mode 矩阵对拍（可选依赖）+ `phoneLoginInfo()` 的 200/503/loopback/publicUrl 分支 + 路由在 owner 围栏之后/不写日志的静态断言）；`spike/p0-client.mjs` 渲染卡片（QR SVG/URL/配对码/回环告警）。真实 HTTP 由 `scripts/v2/dsh-acceptance/smoke.sh` 覆盖（含 401、`token=` URL、no-store、URL 真换 cookie、token 不落 mesh.log）。
 
-## 远端工作区会话树（rc.24：子会话折叠 / 自动滑到底端 / 会话筛选 / 单下拉三过滤 / 标题对齐）
+## 远端工作区会话树（rc.25：子会话折叠 / 自动滑到底端 / 会话筛选 / 单下拉三过滤 / 标题对齐 / 面板缓存）
 
 面板左侧会话树与右侧对话区新增三项交互，全部是**只读展示层**改动，数据面只加一个字段：
 
@@ -216,6 +216,7 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
   - **面板标题左对齐**：`.am-panel-head` 的 `padding-inline-start` 取树 pane 的内缩（pane 8px + pane head 10px = **18px**），「远端工作区」与下方「会话」标题起点一致；macOS 上改为 `calc(var(--dsh-frame-leading-clearance, 0px) + 18px)`，红绿灯 clearance 叠加而不是把内缩清零。
   - **裁决**：窗口外的主会话**整行隐藏**（其子会话随之隐藏），不做「宿主豁免」，以免「今天」标签下出现窗口外父行。
 - **自测**：`spike/p0-client.mjs`（折叠默认隐藏/展开/按钮并排且仅父行、按钮零宽收缩 CSS 与复制按钮同款字形、hover 关系行、自动滚动开关默认开启 + 瞬时跳转 + 加载更多追加再滚、三个筛选维度 + 只筛主会话 + 子会话命中保留宿主链并自动展开（手动折叠优先）+ 空节点逐级隐藏/取消勾选保留 + 「没有匹配的会话」文案规则 + 移动端/离线过滤勾选与取消 + 三开关单下拉的触发计数/关闭态不卸载/打开态 + 面板标题 18px 对齐）；`spike/p0-v2.mjs`（`sessions/list` 透传 `parentSessionId`/`origin`）。
-- **版本号**：rc.24（`package.json`）。面板设置页标题徽标与对端卡片显示 `state.version` / hello `v`。
+- **版本号**：rc.25（`package.json`）。面板设置页标题徽标与对端卡片显示 `state.version` / hello `v`。
+- **面板缓存（rc.25）**：DSH 同一时刻只渲染一个 main 面板，切到别的视图会卸载本组件。`panelCache`（模块级）保存 tree / selection / transcript / transcriptFor / expanded / view / treeWidth / sessionTotals / 5 个筛选状态 / autoScroll / scrollTop，`useCachedState()` 让这些 state 在重挂载时直接取缓存：切回即还原列表、选中会话、对话内容、折叠状态、分栏宽度、筛选条件与滚动位置。重挂载时若已有 cached tree 则**跳过**立即请求（等 15s 轮询刷新）；若缓存的 transcript 正属于当前会话则**不再请求**（换会话、`强制刷新`、`加载更多` 仍会请求）。页面刷新仍从空开始。
 - **生效方式**：`client.js` 是直服源码（`clientModules` 的 `clientPath`），`client-hmr` 按 bundle 统计轮询，编辑后**刷新页面**生效；
   版本号在 Host 模块导入时读取（`index.js` 顶层 `readVersion()`），HMR 不监视包内 `package.json`，故新版本需**把 `account-mesh` 行关闭再开启**（HMR 重激活）或**重启 DSH**。

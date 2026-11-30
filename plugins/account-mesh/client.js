@@ -4605,45 +4605,81 @@ var qrcode = function() {
       return rows.map(renderRow)
     }
 
+    /**
+     * Panel cache: the remote data and view state of the account-mesh panel.
+     *
+     * DSH renders one main panel at a time, so switching to another view unmounts
+     * this component and drops every `useState` it owns. Without a cache the next
+     * visit starts empty and immediately asks the peer for the tree and the
+     * transcript again. This module-level record survives the unmount, so the
+     * panel repaints the previous list, selection, transcript, filters, folds,
+     * splitter width, and scroll position at once; the tree poll then refreshes
+     * it in the background. A page reload still starts empty.
+     */
+    const panelCache = {
+      tree: null,
+      expanded: {},
+      selection: null,
+      transcript: null,
+      transcriptFor: null,
+      view: 'conversation',
+      treeWidth: 360,
+      sessionTotals: new Map(),
+      filterQuery: '',
+      filterDate: 0,
+      hideEmptyNodes: true,
+      filterMobileDevices: true,
+      filterOfflineDevices: true,
+      autoScroll: true,
+      scrollTop: 0,
+    }
+
+    /** `useState` backed by {@link panelCache}, so the value survives a remount. */
+    function useCachedState(key, initial) {
+      const [value, setValue] = React.useState(() => (key in panelCache ? panelCache[key] : (typeof initial === 'function' ? initial() : initial)))
+      React.useEffect(() => { panelCache[key] = value }, [key, value])
+      return [value, setValue]
+    }
+
     const MeshPanel = props => {
       const t = props.translate
       const meshState = useMeshState()
-      const [tree, setTree] = React.useState(null)
+      const [tree, setTree] = useCachedState('tree', null)
       const [error, setError] = React.useState(null)
-      const [expanded, setExpanded] = React.useState({})
-      const [selection, setSelection] = React.useState(null)
-      const [transcript, setTranscript] = React.useState(null)
+      const [expanded, setExpanded] = useCachedState('expanded', {})
+      const [selection, setSelection] = useCachedState('selection', null)
+      const [transcript, setTranscript] = useCachedState('transcript', null)
       const [transcriptError, setTranscriptError] = React.useState(null)
       const [loadingMore, setLoadingMore] = React.useState(false)
-      const [view, setView] = React.useState('conversation')
-      const [treeWidth, setTreeWidth] = React.useState(360)
+      const [view, setView] = useCachedState('view', 'conversation')
+      const [treeWidth, setTreeWidth] = useCachedState('treeWidth', 360)
       const [dragging, setDragging] = React.useState(false)
       const [forcing, setForcing] = React.useState(false)
       const [fetching, setFetching] = React.useState(false)
       const [fetchError, setFetchError] = React.useState(null)
       const [staged, setStaged] = React.useState(false)
       // Known per-session data totals (from the remote index or a page total).
-      const [sessionTotals, setSessionTotals] = React.useState(() => new Map())
+      const [sessionTotals, setSessionTotals] = useCachedState('sessionTotals', () => new Map())
       // Session-list filter: text query and a date bucket (0 = all, else days).
-      const [filterQuery, setFilterQuery] = React.useState('')
-      const [filterDate, setFilterDate] = React.useState(0)
+      const [filterQuery, setFilterQuery] = useCachedState('filterQuery', '')
+      const [filterDate, setFilterDate] = useCachedState('filterDate', 0)
       // Hide nodes with no matching session: on by default, so a filter that
       // matches nothing in a workspace drops that workspace and its device too.
-      const [hideEmptyNodes, setHideEmptyNodes] = React.useState(true)
+      const [hideEmptyNodes, setHideEmptyNodes] = useCachedState('hideEmptyNodes', true)
       // Filter mobile devices: on by default, so the device list shows desktops
       // only unless the user turns it off. A peer with no reported device type
       // is not classified as mobile, so an old peer never disappears by guess.
-      const [filterMobileDevices, setFilterMobileDevices] = React.useState(true)
+      const [filterMobileDevices, setFilterMobileDevices] = useCachedState('filterMobileDevices', true)
       // Filter offline devices: on by default, so only reachable peers show.
       // The pane renders offline peers as their own block with a retry button;
       // hiding them keeps the list to what can actually be read right now.
-      const [filterOfflineDevices, setFilterOfflineDevices] = React.useState(true)
+      const [filterOfflineDevices, setFilterOfflineDevices] = useCachedState('filterOfflineDevices', true)
       // Only one filter dropdown is open at a time: `'filters'` is the switch
       // list, `'more'` the overflow list that saves the row from wrapping.
       const [openFilterMenu, setOpenFilterMenu] = React.useState(null)
       // Auto-scroll switch: on by default, so every newly opened session lands
       // on its bottom edge once the transcript arrives.
-      const [autoScroll, setAutoScroll] = React.useState(true)
+      const [autoScroll, setAutoScroll] = useCachedState('autoScroll', true)
       const resizeRef = React.useRef(null)
       // The transcript body's own overflow container; scrolling acts on it
       // rather than on the window or the pane.
@@ -4708,7 +4744,10 @@ var qrcode = function() {
       React.useEffect(() => {
         let alive = true
         const tick = () => { if (alive) loadTree() }
-        tick()
+        // A first visit has nothing to paint, so fetch at once. A remount with a
+        // cached tree repaints it immediately and lets the poll below refresh it,
+        // so switching views never round-trips the peer.
+        if (panelCache.tree === null) tick()
         const timer = setInterval(tick, 15000)
         return () => {
           alive = false
@@ -4748,6 +4787,7 @@ var qrcode = function() {
       const loadTranscript = React.useCallback(async (target, fromSeq = 0, force = false) => {
         try {
           const body = await getJson('transcript', { peer: target.peer, sessionId: target.sessionId, fromSeq, limit: 200 }, force)
+          if (fromSeq === 0) panelCache.transcriptFor = { peer: target.peer, sessionId: target.sessionId }
           setTranscript(current => {
             if (fromSeq === 0 || !current) return body
             return { ...body, items: [...current.items, ...(body.items ?? [])] }
@@ -4765,6 +4805,14 @@ var qrcode = function() {
       React.useEffect(() => {
         if (!selection) {
           setTranscript(null)
+          return
+        }
+        // The cache already holds this exact session: a remount after a view
+        // switch only repaints it. Choosing another session (or forcing a
+        // refresh) still reads the peer.
+        const cached = panelCache.transcriptFor
+        if (panelCache.transcript && cached
+          && cached.peer === selection.peer && cached.sessionId === selection.sessionId) {
           return
         }
         setTranscript(null)
@@ -4792,7 +4840,9 @@ var qrcode = function() {
        * continues at the new bottom instead of being stranded mid-list.
        * Switching the switch back on scrolls once immediately.
        */
-      const lastScrolledAtRef = React.useRef({ sessionId: null, at: -1 })
+      // Seeded from the cache: a remount keeps the restored scroll position
+      // instead of treating the cached transcript as a freshly opened session.
+      const lastScrolledAtRef = React.useRef({ sessionId: panelCache.selection?.sessionId ?? null, at: panelCache.transcript?.items?.length ?? -1 })
       React.useEffect(() => {
         const sessionId = selection?.sessionId
         if (!autoScroll || !sessionId || !transcript) return
@@ -4806,6 +4856,13 @@ var qrcode = function() {
         lastScrolledAtRef.current = { sessionId, at }
         scrollTranscriptToBottom()
       }, [selection?.sessionId, transcript, autoScroll])
+
+      // A remount restores the cached scroll offset; the auto-scroll effect
+      // above skips because its bookkeeping was seeded from the same cache.
+      React.useEffect(() => {
+        const node = transcriptScrollRef.current
+        if (node && panelCache.scrollTop > 0) node.scrollTop = panelCache.scrollTop
+      }, [])
 
       /** Force refresh: bypass the Host cache and re-pull index and window from the peer. */
       const forceRefresh = async () => {
@@ -5021,7 +5078,13 @@ var qrcode = function() {
           progress ? h('div', { style: { ...styles.hint, padding: '6px 14px' } }, progress) : null,
           staged ? h('div', { style: { ...styles.hint, padding: '0 14px 6px' } }, t('fetchDialogReady')) : null,
           fetchError ? h('div', { style: { ...styles.error, padding: '6px 14px' } }, `${t('fetchFailed')}: ${fetchError}`) : null,
-          h('div', { ref: transcriptScrollRef, style: { flex: 1, overflow: 'auto' } },
+          h('div', {
+            ref: transcriptScrollRef,
+            style: { flex: 1, overflow: 'auto' },
+            // The cache remembers where the reader was, so returning to the
+            // panel lands on the same line instead of the top or the bottom.
+            onScroll: event => { panelCache.scrollTop = event.currentTarget.scrollTop },
+          },
             content.length === 0
               ? h('div', { style: styles.empty }, view === 'conversation' ? t('emptyConversation') : t('emptyTrajectory'))
               : null,
