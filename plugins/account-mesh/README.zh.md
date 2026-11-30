@@ -12,7 +12,7 @@
 - **可见性**：面板对端子行显示连通**速率**（两次 `/api/state` 的 `transfer` 累计字节差分 ÷ 间隔，2.5 s 轮询，协议零改动）、已认证 `rttMs`，以及 announce 新增可选字段 `dt` 带来的「手机 / 桌面」徽标（老对端无感）。
 - **数据面**：只读白名单 —— 会话列表/读取、工作区列表、文件列表/状态/读取。不存在写入、prompt、shell 或任意命令通道。
 - **信任请求**：`mesh_peer_pair` 回答一条待确认请求；`mesh_peer_forget` 执行持久撤销，并发送一条带签名的 `revoke` 通知，让同版本对端也撤销本设备。阻塞式对话框位于 frame 级 `shell.overlay` 槽位（`id: account-mesh.trust-request`），并通过 `POST /account-mesh/api/trust-request` 提交 `{deviceId, decision: "trust" | "refuse"}`。
-- **传输**：原生 DSH 默认 JSONL；夜间巡航版可在重启后启用可选的 JLC 编解码器。**该 JLC/JSONL 开关只影响 dsh 本机/内部（dsh↔dsh）的传输与展示路径；手机端固定使用 JLC，不受此开关影响**（rc.21：夜间巡航版即使持久化意图为 `off` 也会加载 peer native 模块）。设置页与站点提供的下载/精选链接位于 `transfer` 状态中。
+- **传输**：原生 DSH 默认 JSONL；夜间巡航版可在重启后启用可选的 JLC 编解码器。**该 JLC/JSONL 开关只影响 dsh 本机/内部（dsh↔dsh）的传输与展示路径；peer 传输（手机、远端工作区）固定使用 JLC，不受此开关影响**（rc.21：夜间巡航版即使持久化意图为 `off` 也会加载 peer native 模块）。**压缩不设版本门控**（rc.25）：只要装了 `dsh-account-mesh` 且本平台有 JLC 产物，原生 DSH 也会加载 peer 句柄，既能压缩下发也能以 JLC 拉取；只有本地展示开关仍限夜间巡航版。设置页与站点提供的下载/精选链接位于 `transfer` 状态中。
 
 完整能力说明与限制见 [docs/DETAIL.md](docs/DETAIL.md)。
 
@@ -20,7 +20,7 @@
 
 `mesh_status`、`mesh_peers`、`mesh_session_list`、`mesh_session_read`、`mesh_session_summary`、`mesh_session_fetch`、`mesh_workspace_list`、`mesh_file_read`、`mesh_peer_pair`、`mesh_peer_forget`。
 
-`mesh_session_fetch` 通过 JLC 二进制块通道把整份会话拉入本地内存，并返回投影后的 transcript。夜间巡航版的 peer 路径（`sessions/export/prepare` + blocks）始终为 JLC；只要有 `hostedVault` 就会生成托管字段/落盘容器，与本地 codec 意图无关。JLC 档案可能缓存在加密的、进程生命周期的**保险柜**中（`vault/*.ncv`，AES-256-GCM，0600）；它不是用户可见的文件存储，DSH 退出时清除。
+`mesh_session_fetch` 通过 JLC 二进制块通道把整份会话拉入本地内存，并返回投影后的 transcript。peer 路径（`sessions/export/prepare` + blocks）在任一版本、任一 codec 意图下只要本平台有 JLC 产物就始终为 JLC；只要有 `hostedVault` 就会生成托管字段/落盘容器，与本地 codec 意图无关。JLC 档案可能缓存在加密的、进程生命周期的**保险柜**中（`vault/*.ncv`，AES-256-GCM，0600）；它不是用户可见的文件存储，DSH 退出时清除。
 
 跨重启的**托管保险柜**已设计但尚未实现：密文留在本机，开柜密钥仍由远端对端派生并按次发放，每开一次前进一代。见 [docs/托管保险柜与本地缓存.md](docs/托管保险柜与本地缓存.md)。
 
@@ -58,10 +58,13 @@
 
 ## 本地开发
 
+`spike/` 与 `scripts/` 不随 npm 包发布（见 `.npmignore`），需在仓库检出目录下运行：
+
 ```sh
 pnpm install                       # node-datachannel 针对本平台预编译
 node spike/p0-transport.mjs        # 同一进程内的两个 node-datachannel 对端
 node spike/p0-mesh.mjs             # 两个 Mesh 实例：发现 → 认证 → 只读 RPC
+node scripts/preflight.mjs         # 发布闸门：exports、文档、locale、原生二进制
 ```
 
 设计说明：本 bundle 遵循发行版的「无超时」约定 —— 没有 RPC、连接或空闲期限；只有调用方取消、真实错误和传输状态变化会结束工作。见 [docs/DETAIL.md](docs/DETAIL.md)。

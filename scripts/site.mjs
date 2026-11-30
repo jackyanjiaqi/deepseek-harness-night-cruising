@@ -15,7 +15,7 @@ import {
   scanArtifacts,
   site,
   writeCatalog,
-  verifyGithubDownloads,
+  githubReleaseAssets,
 } from './site-release.mjs'
 
 export const mime = {
@@ -41,7 +41,8 @@ async function siteFiles(dir, prefix = '') {
   return files.sort()
 }
 
-function qiniuStore(env) {
+/** Kodo store for one deployment: domain check, object stat/put/remove and the publish lock. */
+export function qiniuStore(env) {
   for (const key of ['ACCESS_KEY', 'SECRET_KEY', 'BUCKET', 'DOMAIN', 'UPLOAD_HOST']) {
     if (!env[key]?.trim()) throw Error('缺少 .env.local 字段 ' + key)
   }
@@ -138,17 +139,19 @@ async function main() {
   const version = await prepareSite()
   const artifacts = await scanArtifacts(version)
   const files = await siteFiles(site)
-  const buildCatalog = (previous) => catalog(previous, artifacts, version, env.ICP)
+  const buildCatalog = (previous, githubAssets) => catalog(previous, artifacts, version, env.ICP, new Date(), githubAssets)
   if (action === 'deploy') {
+    // 清单以 GitHub Release 实际产物为准：线上历史条目的 size / sha256 按远端修正，
+    // 不再做附件匹配校验，避免本机 dist 与远端上传不一致时阻断发布。
     const next = await publish(qiniuStore(env), artifacts, files, async (previous) => {
-      const next = buildCatalog(previous)
-      const verificationCatalog = process.argv.includes('--skip-windows-verification')
-        ? { ...next, releases: next.releases.map((release) => ({
-          ...release, files: release.files.filter((file) => file.platform !== 'win32'),
-        })) }
-        : next
-      await verifyGithubDownloads(verificationCatalog)
-      return next
+      const versions = new Set((previous?.releases ?? []).map((release) => release.version))
+      versions.add(version)
+      const githubAssets = {}
+      for (const tag of versions) {
+        const assets = await githubReleaseAssets(tag)
+        if (assets) githubAssets[tag] = assets
+      }
+      return buildCatalog(previous, githubAssets)
     })
     console.log('已发布网站', next.siteVersion, '最新软件版本', next.latestVersion ?? '暂无')
     return

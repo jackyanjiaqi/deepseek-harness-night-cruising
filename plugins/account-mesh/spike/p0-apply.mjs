@@ -173,7 +173,8 @@ try {
   const state = JSON.parse(responses[0])
   const transfer = state.transfer
   check('state reports the transfer edition', transfer?.edition === 'dsh' && transfer.editionSource === 'config', JSON.stringify(transfer))
-  check('native DSH stays on JSONL', transfer?.mode === 'jsonl' && transfer.active === false && transfer.available === false, JSON.stringify(transfer))
+  check('native DSH stays on JSONL for the local display path', transfer?.mode === 'jsonl' && transfer.active === false, JSON.stringify(transfer))
+  check('native DSH still enables peer JLC compression', transfer?.peerMode === 'jlc' && transfer.peerAvailable === true, JSON.stringify({ peerMode: transfer?.peerMode, peerAvailable: transfer?.peerAvailable }))
   check('native DSH refuses the JLC codec', transfer?.desired === 'off' && transfer.pendingRestart === false && transfer.reason === 'edition-requires-night-cruising', JSON.stringify(transfer))
   check('native DSH exposes the download link from the site config',
     transfer?.links?.download?.url === 'https://deepseek-harness.partyplay.top/downloads.html' &&

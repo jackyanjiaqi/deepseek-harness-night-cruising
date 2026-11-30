@@ -107,7 +107,7 @@ export function registerTools(ctx, mesh, log) {
       define({
         name: 'mesh_session_fetch',
         description:
-          'Fetch one remote session end to end with the JLC block codec and return its projected transcript items. The archive and session bytes stay in local memory; nothing is written to disk. Requires both peers to have JLC active (Night Cruising). Prefer this over paging sessions/events for a full-session read.',
+          'Fetch one remote session end to end with the JLC block codec and return its projected transcript items. The archive and session bytes stay in local memory; nothing is written to disk. Requires the local Host to have the JLC native module loaded (any edition with dsh-account-mesh installed; the local display switch is Night-Cruising-only). Prefer this over paging sessions/events for a full-session read.',
         properties: {
           peer: PEER_PARAM,
           sessionId: { type: 'string', description: 'Session id from mesh_session_list.' },

@@ -64,6 +64,12 @@ for (const file of nativeFiles.filter(name => name.endsWith('.node'))) {
   if (!accepts(bytes)) {
     problems.push(`native/${file} does not look like a ${platform} binary (wrong platform build shipped?)`)
   }
+  // A Mach-O addon is not portable to Linux: the ELF loader rejects it, and a
+  // macOS build also links a build-machine absolute dylib path. Only a real
+  // ELF build can serve linux hosts.
+  if (platform === 'linux' && !MAGIC.linux(bytes)) {
+    problems.push(`native/${file} is not an ELF build; a macOS/Windows artifact cannot load on Linux`)
+  }
 }
 
 if (warnings.length > 0) {

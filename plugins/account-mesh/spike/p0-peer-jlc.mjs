@@ -1,13 +1,17 @@
 /**
- * rc.21: the phone side is fixed to JLC on Night Cruising.
+ * rc.21+: peer transfer compression is never edition-gated.
  *
  * Proves the codec intent only governs the dsh-local/display path:
  *  - Night Cruising + `codec: "off"` → local `native` stays null / `active`
  *    false / state `mode: jsonl`, while `getPeerNative()` is loaded and the
  *    TransferManager uses it (prepare returns a JLC manifest + hosted-vault
  *    fields, a real Mesh pair deposits into the hosted-vault ledger);
- *  - standard DSH + `codec: "off"` → no peer native; `TransferManager.native()`
- *    still fails `jlc-unavailable` (security boundary unchanged);
+ *  - standard DSH + `codec: "off"` → the peer native handle IS loaded (JLC
+ *    compression is a plugin capability, not an edition gate), so a standard
+ *    DSH can still serve and pull JLC archives; the local display path stays
+ *    JSONL and `setEnabled` still refuses;
+ *  - standard DSH without the native module → `TransferManager.native()`
+ *    fails `jlc-unavailable` and `fetchSession` falls back to JSONL paging;
  *  - Night Cruising + `codec: "auto"` → unchanged active JLC behaviour.
  *
  * The integration half mirrors spike/p0-vault2.mjs with the codec intent off.
@@ -71,14 +75,29 @@ check('NC + codec off loads the peer native handle', typeof offCodec.getPeerNati
 const offTransfer = new TransferManager({ config: {}, log: quiet, codec: offCodec })
 check('TransferManager.native() falls back to the peer handle', typeof offTransfer.native().encode === 'function')
 
-// ── standard DSH + intent off: security boundary unchanged ─────────────────
+// ── standard DSH + intent off: compression still enabled, display still off ─
 const dshCodec = makeCodec({ edition: 'dsh', codec: 'off', suffix: 'dsh-off' })
 const dshState = await dshCodec.start()
-check('standard DSH never loads a peer native handle', dshState.peerMode === null && dshState.peerAvailable === false && dshCodec.getPeerNative() === null, JSON.stringify({ peerMode: dshState.peerMode, peerAvailable: dshState.peerAvailable }))
+check('standard DSH loads the peer native handle (compression not edition-gated)', dshState.peerMode === 'jlc' && dshState.peerAvailable === true && typeof dshCodec.getPeerNative()?.encode === 'function', JSON.stringify({ peerMode: dshState.peerMode, peerAvailable: dshState.peerAvailable }))
+check('standard DSH keeps the local display path on JSONL', dshState.active === false && dshState.mode === 'jsonl' && dshCodec.getNative() === null, JSON.stringify({ active: dshState.active, mode: dshState.mode }))
+check('standard DSH still refuses the local JLC switch', dshCodec.setEnabled(true).code === 'edition-requires-night-cruising')
 const dshTransfer = new TransferManager({ config: {}, log: quiet, codec: dshCodec })
+check('standard DSH TransferManager.native() uses the peer handle', typeof dshTransfer.native().encode === 'function')
+
+// ── no native module at all: fail closed, JSONL fallback ───────────────────
+const missingCodec = new CodecController({
+  config: { codec: 'off', nativeModulePath: path.join(root, 'absent-jlc.node'), siteBaseUrl: 'https://invalid.example' },
+  edition: { edition: 'dsh', source: 'config' },
+  dataDir: path.join(root, 'codec-missing'),
+  here,
+  log: quiet,
+})
+const missingState = await missingCodec.start()
+check('missing native module reports peerAvailable false', missingState.peerAvailable === false && missingCodec.getPeerNative() === null, JSON.stringify({ peerAvailable: missingState.peerAvailable }))
+const missingTransfer = new TransferManager({ config: {}, log: quiet, codec: missingCodec })
 let unavailable = null
-try { dshTransfer.native() } catch (error) { unavailable = error.code }
-check('standard DSH still fails closed with jlc-unavailable', unavailable === 'jlc-unavailable', unavailable)
+try { missingTransfer.native() } catch (error) { unavailable = error.code }
+check('missing native module fails closed with jlc-unavailable', unavailable === 'jlc-unavailable', unavailable)
 
 // ── Night Cruising + auto: unchanged ───────────────────────────────────────
 const autoCodec = makeCodec({ edition: 'night-cruising', codec: 'auto', suffix: 'nc-auto' })

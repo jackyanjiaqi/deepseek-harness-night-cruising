@@ -1,6 +1,6 @@
 # 预发布清单（dsh-account-mesh）
 
-当前目标版本：**`0.1.0-rc.1`**，`publishConfig.tag = "next"`，即 `npm publish` 只会写 `next` dist-tag，不会覆盖 `latest`。
+当前目标版本：**`0.1.0-rc.25`**，`publishConfig.tag = "next"`，即 `npm publish` 只会写 `next` dist-tag，不会覆盖 `latest`。
 
 ## 1. 发布前必须全绿
 
@@ -20,39 +20,56 @@ node scripts/preflight.mjs
 
 ## 2. 打包产物自检（改用 tarball 而不是工作目录）
 
-`plugin_manager` 安装本地目录是 `link:`，会掩盖「文件没打进包」的问题。发布前用产物验证：
+`plugin_manager` 安装本地目录是 `link:`，会掩盖「文件没打进包」的问题。发布前用产物验证。
+
+先做一次**不落盘**的清单核对（`files` 白名单 + `.npmignore` 共同决定内容）：
 
 ```sh
-npm pack  # 生成 dsh-account-mesh-0.1.0-rc.1.tgz
+npm pack --dry-run --json --cache "$PWD/.tmp-npm-cache" > /tmp/pack.json
+python3 -c "import json;d=json.load(open('/tmp/pack.json'))[0];print(len(d['files']),d['size'],d['unpackedSize']);print([f['path'] for f in d['files']])"
+```
+
+必须满足：
+
+- 出现 `package.json`、`README.md`、`LICENSE`、`cordis.patch.yml`、`index.js`、`client.js`、`src/`、`locale/en.json`、`locale/zh.json`、`docs/`、`icon.svg`、`site-links.json`、`native/README.md` 与 `native/jlc-*.node`；
+- **不出现** `.tmp/`、`node_modules/`、`pnpm-lock.yaml`、`spike/`、`scripts/`、`*.tgz`、`.tmp-npm-cache/`（这些由 `.npmignore` 兜住；`spike/` 与 `scripts/` 只在仓库检出目录运行）；
+- `native/` 下每个 `.node` 的文件名与二进制头一致（`scripts/preflight.mjs` 已校验）。
+
+`--cache` 指向本地目录是为了绕开 `~/.npm/_cacache` 的权限问题（EPERM）；缓存目录本身也在 `.npmignore` 里。
+
+然后打真实产物并装进临时 profile：
+
+```sh
+npm pack  # 生成 dsh-account-mesh-0.1.0-rc.25.tgz
 
 # 用一个临时 profile 装 tarball，避免污染 desktop profile
 mkdir -p ~/.dsh/profiles/mesh-pack
 dsh --profile mesh-pack --from-default-profile web --dump-config > /dev/null
-dsh plugin --profile mesh-pack add "$PWD/dsh-account-mesh-0.1.0-rc.1.tgz"
+dsh plugin --profile mesh-pack add "$PWD/dsh-account-mesh-0.1.0-rc.25.tgz"
 # 把 dsh-account-mesh 加进 ~/.dsh/profiles/mesh-pack/package.json 的 dsh.profile.bundles
 dsh --profile mesh-pack --port 59396 --no-open
 ```
 
 验收点：
 
-- `~/.dsh/account-mesh/mesh.log` 出现 `starting dsh-account-mesh 0.1.0-rc.1`、`agent tools registered (8)`、`discovery on 47831`、`account ready`；
+- `~/.dsh/account-mesh/mesh.log` 出现 `starting dsh-account-mesh 0.1.0-rc.25`、`agent tools registered (8)`、`discovery on 47831`、`account ready`；
 - 进程存活 **≥ 30 秒**（跨过 5/15/20/30 秒定时器）；
 - `curl -o /dev/null -w '%{http_code}' http://127.0.0.1:59396/account-mesh/api/state` 返回 401（路由已挂载，浏览器信任围栏生效）。
 
-收尾：删掉临时 profile 与 `.tgz`。本次 `0.1.0-rc.1` 已按上述方式验证通过。
+收尾：删掉临时 profile 与 `.tgz`。`0.1.0-rc.1` 曾按上述方式验证通过；`rc.25` 的 tarball 验证需在发布前重跑一次（本轮只做了 `--dry-run` 清单核对）。
 
 ## 3. 发布
 
 ```sh
 npm login
 npm publish            # 因 publishConfig.tag=next，落到 next
-npm view dsh-account-mesh@0.1.0-rc.1 dist-tags
+npm view dsh-account-mesh@0.1.0-rc.25 dist-tags
 ```
 
 安装方式（用户侧）：
 
-- 界面：**Plugins → Add plugin**，填 `dsh-account-mesh@0.1.0-rc.1`；
-- 或 `plugin_manager install_bundle`，target 为 `dsh-account-mesh@0.1.0-rc.1`。
+- 界面：**Plugins → Add plugin**，填 `dsh-account-mesh@0.1.0-rc.25`；
+- 或 `plugin_manager install_bundle`，target 为 `dsh-account-mesh@0.1.0-rc.25`。
 
 预发布阶段不要用 `@latest` 安装，也不要把 `next` 提升为 `latest`。
 
@@ -66,13 +83,13 @@ npm view dsh-account-mesh@0.1.0-rc.1 dist-tags
 然后：
 
 ```sh
-npm dist-tag add dsh-account-mesh@0.1.0-rc.1 latest
+npm dist-tag add dsh-account-mesh@0.1.0-rc.25 latest
 ```
 
 ## 5. 回滚
 
 ```sh
-npm deprecate dsh-account-mesh@0.1.0-rc.1 "reason"
+npm deprecate dsh-account-mesh@0.1.0-rc.25 "reason"
 # 或把用户降回上一个版本：
 npm install dsh-account-mesh@<previous>
 ```

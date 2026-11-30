@@ -33,9 +33,10 @@ ai 侧可用的工具（本地 agent 调用，不会写远端）：
 
 同一份 `dsh-account-mesh` 同时装入原生 DSH 与夜间巡航版，按 Host 启动环境判定版本：
 
-- **原生 DSH**：强制 JSONL 传输，不加载 native 模块；设置页只显示 `[JSONL]`、说明和官网下载链接。`POST /api/codec` 返回 409 `edition-requires-night-cruising`。
+- **原生 DSH**：本地/展示路径强制 JSONL，设置页只显示 `[JSONL]`、说明和官网下载链接。`POST /api/codec` 返回 409 `edition-requires-night-cruising`。**压缩不受版本限制**：只要装了 `dsh-account-mesh` 且本平台有 JLC 原生模块，peer 传输（手机、远端工作区）始终启用 JLC 压缩，可被 JSONL 拉取也可被 JLC 拉取。
 - **夜间巡航版**：启动时若 `codec=auto` 且 `native/` 或 `@dsh/jlc` 可加载，显示 `本地到远端 巡航加速中`；用户在设置页开启但当前进程未加载时显示 `本地到远端 重启即出发`，重启后生效。关闭立即回到 JSONL。
-- **rc.21 起：开关只管 dsh 本机/内部**。夜间巡航版**始终加载 peer native 模块**（`getPeerNative()`，与持久化意图无关），`active/desired/mode` 仍按意图反映 dsh 本地/展示路径；`transfer.native()` 先取本地句柄、否则取 peer 句柄。因此 `codec: off` 时手机（peer）仍走 JLC：`sessions/export/prepare` 返回 JLC manifest + `vault` 托管字段，并发起 hosted-vault deposit；不会出现 `jlc-unavailable`。标准 DSH 仍不加载、`getPeerNative()` 返回 null，非 NC 的 `jlc-unavailable` 语义不变。状态新增 `peerMode:'jlc'` / `peerAvailable` / `peerNativeVersion`。
+- **rc.21 起：开关只管 dsh 本机/内部**。夜间巡航版**始终加载 peer native 模块**（`getPeerNative()`，与持久化意图无关），`active/desired/mode` 仍按意图反映 dsh 本地/展示路径；`transfer.native()` 先取本地句柄、否则取 peer 句柄。因此 `codec: off` 时手机（peer）仍走 JLC：`sessions/export/prepare` 返回 JLC manifest + `vault` 托管字段，并发起 hosted-vault deposit；不会出现 `jlc-unavailable`。状态新增 `peerMode:'jlc'` / `peerAvailable` / `peerNativeVersion`。
+- **rc.25 起：压缩不设版本门控，只有解压/展示开关受限**。`loadPeerNative()`/`getPeerNative()` 不再按 edition 拒绝：原生 DSH 只要本平台有 JLC 产物也会加载 peer 句柄（`peerMode:'jlc'`、`peerAvailable:true`），因此原生 DSH 既能 `sessions/export/prepare` 压缩下发，也能 `mesh_session_fetch` 以 JLC 拉取；`active/desired/mode` 仍为 JSONL，`setEnabled` 仍 409。只有**没有** JLC 产物的 Host 才 `peerAvailable:false`，`TransferManager.native()` 抛 `jlc-unavailable`，`fetchSession` 回退 `fetchJsonl` 分页。
 - **版本判定**：优先 `DSH_DISTRIBUTION=night-cruising`（夜间巡航 Host 注入），再回退环境变量、可执行路径和 `$DSH_HOME/night-cruising` 标记。原生 DSH 不设置该标记。
 - **设置持久化**：`$DSH_HOME/account-mesh/settings.json` 保存 `codec: auto|off`，不改写 profile。
 - **站点链接**：下载/插件精选的 `label`、`url`、`hint` 来自官网同源七牛 OSS 的 `data/account-mesh.json`，由 Host `/account-mesh/api/site-links` 代取并缓存；插件内置 `site-links.json` 作为离线快照，UI 不写死链接文案。
@@ -151,6 +152,7 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 
 - 背景：用户澄清 + lead 读码确认「JLC/JSONL 只在 dsh 之间生效；与手机固定 JLC」。旧实现 `transfer.native()` 只走 `codec.getNative()`，`codec:"off"` → 手机 `sessions/export/prepare` 抛 `jlc-unavailable` → 无 `prepare.vault` → 手机保险柜 0B/重复重拉。
 - 实现：`CodecController.getPeerNative()/loadPeerNative()`（NC 版无条件加载，`active` 不变）；`TransferManager.native()` fallback；`/api/state.transfer` 增 `peerMode/peerAvailable/peerNativeVersion`；设置页传输卡注明「手机端固定 JLC，不受开关影响」。
+- rc.25 更正：peer 句柄加载不再按 edition 拒绝（压缩不设版本门控），原生 DSH 同样 `peerMode:'jlc'`；`spike/p0-peer-jlc.mjs` 与 `spike/p0-apply.mjs` 断言同步更新。
 - 保险柜 0B/重复拉取排查（更正）：对端未提供托管字段（vault 未启用/Host 不支持 hostedVault）、本机保险柜目录不可写或未授权、托管写入失败、本机缓存已删除/首次拉取；**不再把 dsh 的 codec 开关列为原因**。
 - 证据：`night-cruising-apps/scripts/v2/dsh-acceptance/evidence/task42-*`（隔离实例 codec off 状态、spike `p0-peer-jlc` 15 PASS，prepare+ledger 实测）。
 - 本机（A）决定远端数据目录：`vault/host/root` 校验可写；默认目录失败/不可写时产生带倒计时的待确认项（`vault.approvalTimeout`），到期自动拒绝；`vault/host/open` 直接打开目录；`vault/host/delete` 删除内容后才允许更换目录。
@@ -190,7 +192,7 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
   - **URL 与 token 绝不写日志**：该路由没有任何 log 调用；`url` 只在 owner-cookie 响应体里出现一次。dsh 自身的启动行仍会打印带 token 的 launch URL（核心行为，非本插件）。
 - **回环告警**：当 URL 的 host 是 `127.0.0.0/8`、`::1`、`localhost`、`0.0.0.0` 时返回 `loopbackOnly: true`，`note` 说明手机不可达及修复方式（绑定 LAN/Tailscale 地址，或配置 `web-app.publicUrl` + `connection.trustedHosts`）。桌面 App 当前以 `--host 127.0.0.1 --port 0` 启动，因此桌面默认只出「本机可用」链接；要在桌面场景让手机扫码可用，需要可远程访问的 Web 入口（LAN 绑定的 dsh web 实例 / publicUrl 反代）。
 - **面板卡**：「手机登录」卡显示 QR（内联 SVG）、URL 文本、复制链接、刷新按钮与安全说明；有 C-2 配对码时同卡显示配对码 + 复制 + 刷新配对码，没有时可一键生成。QR payload 为**纯 URL**（兼容手机端直接当作登录链接），二维码编码器为 vendored `qrcode-generator 1.4.4`（MIT，单文件内联在 `client.js`，无 npm 依赖；byte 模式 + ECC M + 自动版本）。
-- **自测**：`node spike/p0-phone-login.mjs`（QR SVG 结构 + 与 npm `qrcode` byte-mode 矩阵对拍（可选依赖）+ `phoneLoginInfo()` 的 200/503/loopback/publicUrl 分支 + 路由在 owner 围栏之后/不写日志的静态断言）；`spike/p0-client.mjs` 渲染卡片（QR SVG/URL/配对码/回环告警）。真实 HTTP 由 `scripts/v2/dsh-acceptance/smoke.sh` 覆盖（含 401、`token=` URL、no-store、URL 真换 cookie、token 不落 mesh.log）。
+- **自测**（`spike/` 与 `scripts/` 不随 npm 包发布，需在仓库检出目录运行）：`node spike/p0-phone-login.mjs`（QR SVG 结构 + 与 npm `qrcode` byte-mode 矩阵对拍（可选依赖）+ `phoneLoginInfo()` 的 200/503/loopback/publicUrl 分支 + 路由在 owner 围栏之后/不写日志的静态断言）；`spike/p0-client.mjs` 渲染卡片（QR SVG/URL/配对码/回环告警）。真实 HTTP 由 `scripts/v2/dsh-acceptance/smoke.sh` 覆盖（含 401、`token=` URL、no-store、URL 真换 cookie、token 不落 mesh.log）。
 
 ## 远端工作区会话树（rc.25：子会话折叠 / 自动滑到底端 / 会话筛选 / 单下拉三过滤 / 标题对齐 / 面板缓存）
 
@@ -215,7 +217,7 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
   - **三个开关收进一个下拉列表**：筛选栏只留一个 `「过滤 · N」` 触发按钮（`aria-expanded`/`aria-controls` 的 disclosure 语义，N=生效开关数），点开才是三个勾选项。菜单 `role="group"`、`display:none` 关闭而**不卸载**，因此每个开关的标签、`aria-label` 与勾选状态始终在树中；点菜单外或按 **Escape** 关闭（`pointerdown`/`keydown` 均用 capture 阶段，行内点击处理无法吞掉关闭）。菜单**右对齐到 pane 右缘**（筛选栏是定位上下文，`right: 0`），触发按钮换行后也不会向右溢出。
   - **面板标题左对齐**：`.am-panel-head` 的 `padding-inline-start` 取树 pane 的内缩（pane 8px + pane head 10px = **18px**），「远端工作区」与下方「会话」标题起点一致；macOS 上改为 `calc(var(--dsh-frame-leading-clearance, 0px) + 18px)`，红绿灯 clearance 叠加而不是把内缩清零。
   - **裁决**：窗口外的主会话**整行隐藏**（其子会话随之隐藏），不做「宿主豁免」，以免「今天」标签下出现窗口外父行。
-- **自测**：`spike/p0-client.mjs`（折叠默认隐藏/展开/按钮并排且仅父行、按钮零宽收缩 CSS 与复制按钮同款字形、hover 关系行、自动滚动开关默认开启 + 瞬时跳转 + 加载更多追加再滚、三个筛选维度 + 只筛主会话 + 子会话命中保留宿主链并自动展开（手动折叠优先）+ 空节点逐级隐藏/取消勾选保留 + 「没有匹配的会话」文案规则 + 移动端/离线过滤勾选与取消 + 三开关单下拉的触发计数/关闭态不卸载/打开态 + 面板标题 18px 对齐）；`spike/p0-v2.mjs`（`sessions/list` 透传 `parentSessionId`/`origin`）。
+- **自测**（`spike/` 不随 npm 包发布，需在仓库检出目录运行）：`spike/p0-client.mjs`（折叠默认隐藏/展开/按钮并排且仅父行、按钮零宽收缩 CSS 与复制按钮同款字形、hover 关系行、自动滚动开关默认开启 + 瞬时跳转 + 加载更多追加再滚、三个筛选维度 + 只筛主会话 + 子会话命中保留宿主链并自动展开（手动折叠优先）+ 空节点逐级隐藏/取消勾选保留 + 「没有匹配的会话」文案规则 + 移动端/离线过滤勾选与取消 + 三开关单下拉的触发计数/关闭态不卸载/打开态 + 面板标题 18px 对齐）；`spike/p0-v2.mjs`（`sessions/list` 透传 `parentSessionId`/`origin`）。
 - **版本号**：rc.25（`package.json`）。面板设置页标题徽标与对端卡片显示 `state.version` / hello `v`。
 - **面板缓存（rc.25）**：DSH 同一时刻只渲染一个 main 面板，切到别的视图会卸载本组件。`panelCache`（模块级）保存 tree / selection / transcript / transcriptFor / expanded / view / treeWidth / sessionTotals / 5 个筛选状态 / autoScroll / scrollTop，`useCachedState()` 让这些 state 在重挂载时直接取缓存：切回即还原列表、选中会话、对话内容、折叠状态、分栏宽度、筛选条件与滚动位置。重挂载时若已有 cached tree 则**跳过**立即请求（等 15s 轮询刷新）；若缓存的 transcript 正属于当前会话则**不再请求**（换会话、`强制刷新`、`加载更多` 仍会请求）。页面刷新仍从空开始。
 - **生效方式**：`client.js` 是直服源码（`clientModules` 的 `clientPath`），`client-hmr` 按 bundle 统计轮询，编辑后**刷新页面**生效；
