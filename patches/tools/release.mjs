@@ -33,9 +33,12 @@ export function desktopBuildVersion(releaseVersion) {
   return `${match[1]}.${match[2]}.${match[3]}`
 }
 
-export async function packageDesktop({ work, desktop, dist, releaseVersion, pnpm }) {
+export async function packageDesktop({ work, desktop, dist, releaseVersion, pnpm, formats: requestedFormats }) {
   const { platform, arch } = process
-  const { flag, formats } = nativeTarget(platform, arch)
+  const { flag, formats: nativeFormats } = nativeTarget(platform, arch)
+  const formats = requestedFormats === undefined ? nativeFormats : [...new Set(requestedFormats)]
+  if (!formats.length || formats.some(format => !nativeFormats.includes(format)))
+    throw Error('Unsupported installer format for ' + platform + '-' + arch + ': ' + formats.join(', '))
   const buildVersion = process.env.DSH_DESKTOP_BUILD_VERSION ?? desktopBuildVersion(releaseVersion)
   if (buildVersion !== undefined) console.log('desktop packaging: app version ' + buildVersion)
   const env = {

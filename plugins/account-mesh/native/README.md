@@ -1,5 +1,11 @@
 # native / JLC acceleration
 
+## 申请其他平台编译 / Request a platform build
+
+请在申请中注明操作系统及版本、CPU 架构（如 x64 或 arm64）和夜间巡航版版本号。Linux 用户请附上发行版名称及版本。[提交 JLC 编译申请](https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/issues/new?title=JLC%20platform%20build%20request)
+
+Include your OS version, CPU architecture, and Night Cruising version. On Linux, include the distribution and release. [Open a build request](https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/issues/new?title=JLC%20platform%20build%20request)
+
 `jlc-<platform>-<arch>.node` is the napi-rs build of
 `jsonl-native-compress/test/bindings/napi`. The controller loads
 `@dsh/jlc`, then `native/jlc-<platform>-<arch>.node`; there is no generic

@@ -234,6 +234,7 @@ window.__ModuleLoader__.load({
         transferEnable: '启用 JLC 巡航加速',
         transferDisable: '改用 JSONL',
         transferUnavailable: 'JLC 加速组件不可用',
+        transferRequestBuild: '申请其他平台编译',
         transferDisabled: 'JLC 巡航加速已关闭：仅影响 dsh 本机/内部（dsh 之间）的传输与展示；手机端固定使用 JLC 传输，不受此开关影响。',
         transferPeerFixed: '手机端传输固定为 JLC（不受此开关影响，不影响手机拉取与保险柜）。',
         transferLinksUnavailable: '精选配置暂不可用',
@@ -486,6 +487,7 @@ window.__ModuleLoader__.load({
         transferEnable: 'Enable JLC cruising',
         transferDisable: 'Switch to JSONL',
         transferUnavailable: 'JLC acceleration component unavailable',
+        transferRequestBuild: 'Request a build for another platform',
         transferDisabled: 'JLC cruising is off; this only affects local/internal (dsh-to-dsh) transfer and display. The phone always uses JLC and is not affected by this switch.',
         transferPeerFixed: 'Phone transfer is always JLC (unaffected by this switch; phone pulls and the vault keep working).',
         transferLinksUnavailable: 'Featured configuration unavailable',
@@ -3830,13 +3832,14 @@ var qrcode = function() {
 
       const active = transfer.active === true && transfer.mode === 'jlc'
       const pendingRestart = transfer.pendingRestart === true
+      const unavailable = !active && !pendingRestart && transfer.available === false
       const tone = active ? 'on' : pendingRestart ? 'warn' : 'off'
       const chipLabel = active || pendingRestart ? t('transferJlc') : t('transferJsonl')
       const statusText = active
         ? t('transferCruising')
         : pendingRestart
           ? t('transferRestart')
-          : transfer.available === false
+          : unavailable
             ? t('transferUnavailable')
             : t('transferDisabled')
       const on = transfer.desired === 'on' || active || pendingRestart
@@ -3845,7 +3848,13 @@ var qrcode = function() {
           h('span', { style: styles.label }, t('transferTitle')),
           h(Chip, { tone }, chipLabel),
           editionChip,
-          h('span', { style: { ...styles.value, fontFamily: 'inherit' } }, statusText)),
+          h('span', { style: { ...styles.value, fontFamily: 'inherit' } }, statusText),
+          unavailable ? h('a', {
+            href: 'https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/blob/main/plugins/account-mesh/native/README.md',
+            target: '_blank',
+            rel: 'noreferrer',
+            style: styles.link,
+          }, t('transferRequestBuild')) : null),
         h('p', { style: styles.hint }, t('transferPeerFixed')),
         pendingRestart ? h('p', { style: styles.hint }, t('transferRestartHint')) : null,
         h('div', { style: { ...styles.row, marginTop: '10px' } },

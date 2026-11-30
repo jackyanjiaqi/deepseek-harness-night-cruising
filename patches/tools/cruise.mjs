@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
 import { applyPatch } from './dir-patch.mjs'
 import { checksum } from './release.mjs'
 import { root, submodulePath, settings, build, manifest, patchSet } from './series.mjs'
@@ -100,7 +101,9 @@ function prepare() {
   return work
 }
 
-const action = process.argv[2]
+const { values, positionals } = parseArgs({ options: { format: { type: 'string', multiple: true } }, allowPositionals: true })
+const [action] = positionals
+if (positionals.length !== 1 || (values.format && action !== 'release')) throw Error('Use release --format <format> to select installer formats')
 if (!['prepare','source','build','start','dev','release'].includes(action)) throw Error('Expected prepare, source, build, start, dev or release')
 const work = prepare()
 console.log(work)
@@ -125,6 +128,6 @@ if (action === 'source') {
   if (action === 'release') {
     if (git(work, 'ls-files', '--others', '--exclude-standard') || git(work, 'diff', '--name-only') || git(work, 'write-tree') !== readFileSync(join(work, '.git/night-tree'),'utf8'))
       throw Error('Release requires the reviewed source tree')
-    await (await import('./release.mjs')).packageDesktop({ work, desktop, dist, releaseVersion, pnpm })
+    await (await import('./release.mjs')).packageDesktop({ work, desktop, dist, releaseVersion, pnpm, formats: values.format })
   }
 }

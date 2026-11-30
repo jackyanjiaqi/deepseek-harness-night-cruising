@@ -1002,6 +1002,9 @@ try {
     linksFetchedAt: null,
   })
   check('night cruising unavailable reports the missing component', nightBrokenText.includes('JLC 加速组件不可用'))
+  const buildGuide = 'https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/blob/main/plugins/account-mesh/native/README.md'
+  check('unavailable component links to the platform build guide', nightBrokenText.includes(`"href":"${buildGuide}"`) && nightBrokenText.includes('申请其他平台编译'))
+  check('platform build guide is specific to the unavailable status', [nativeBrokenText, nightActiveText, nightPendingText].every(text => !text.includes(buildGuide)))
   check('night cruising unavailable shows the links fallback', nightBrokenText.includes('精选配置暂不可用'))
   check('night cruising unavailable offers the enable button', nightBrokenText.includes('"children":["启用 JLC 巡航加速"]'))
   React.__stateQueue = []
