@@ -310,15 +310,15 @@ try {
   if (!response.ok) throw Error('HTTP ' + response.status)
   const data = await response.json()
   const footer = document.querySelector('#footer-info')
-  footer.append(el('span', '网站 ' + data.siteVersion), link(data.icp, 'https://beian.miit.gov.cn/'))
+  footer?.append(el('span', '网站 ' + data.siteVersion), link(data.icp, 'https://beian.miit.gov.cn/'))
   const first = data.releases.find((release) => release.version === data.latestVersion)
   const previous = data.releases.filter((release) => release.version !== data.latestVersion)
-  latest.replaceChildren(first ? releaseCard(first) : el('p', '暂无已发布版本。', 'empty'))
+  latest?.replaceChildren(first ? releaseCard(first) : el('p', '暂无已发布版本。', 'empty'))
   if (previous.length && document.querySelector('#history')) {
     document.querySelector('#previous').replaceChildren(...previous.map(releaseCard))
     document.querySelector('#history').hidden = false
   }
-  // 平台下载位按发行清单实际文件点亮：今日已发的平台显示真实文件行，其余保持「即将推出」
+  // 平台下载位按发行清单实际文件点亮：最新已发的平台显示真实文件行，其余保持「即将推出」
   for (const desk of document.querySelectorAll('.desk')) {
     const platform = desk.dataset.platform
     const desktop = first?.files.filter((file) => file.platform === platform && file.platform !== 'src') ?? []
@@ -330,7 +330,7 @@ try {
     if (files.length) {
       badge?.classList.add('today')
       badge?.classList.remove('pending')
-      if (badge) badge.textContent = '今日发布'
+      if (badge) badge.textContent = '最新发布'
       state.textContent = files.map((file) => file.name + '  /  ' + (file.size / 1048576).toFixed(1) + ' MiB').join('；')
     } else {
       badge?.classList.add('pending')
@@ -339,8 +339,36 @@ try {
     }
   }
 } catch {
-  latest.replaceChildren(
+  latest?.replaceChildren(
     el('p', '发行清单暂时无法读取。', 'empty'),
     link('重新加载', location.href, 'text-link'),
   )
+}
+
+// 插件索引源地址一键复制（渐进增强：无 JS 时按钮不出现，地址仍可手选）
+for (const button of document.querySelectorAll('.market-copy')) {
+  button.hidden = false
+  button.addEventListener('click', async () => {
+    const text = button.dataset.copy ?? ''
+    const original = button.textContent
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const area = document.createElement('textarea')
+      area.value = text
+      area.setAttribute('readonly', '')
+      area.style.position = 'fixed'
+      area.style.opacity = '0'
+      document.body.append(area)
+      area.select()
+      document.execCommand('copy')
+      area.remove()
+    }
+    button.textContent = '已复制'
+    button.classList.add('is-copied')
+    setTimeout(() => {
+      button.textContent = original
+      button.classList.remove('is-copied')
+    }, 1600)
+  })
 }

@@ -1,0 +1,124 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Night Cruising Plugin Picks",
+    "zh": "夜间巡航插件精选"
+  },
+  "description": {
+    "en": "Plugins maintained by Night Cruising for DeepSeek Harness: same-account remote mesh, in-session docs, and phone approvals. Independent, standard-DSH compatible, available on npm.",
+    "zh": "夜间巡航为 DeepSeek Harness 维护的插件：同账号互联、会话内文档服务、手机远程审批。均可独立使用、兼容标准 DSH，已发布到 npm。"
+  },
+  "metadata": {
+    "categories": {
+      "mesh": {
+        "title": { "en": "Mesh & Remote", "zh": "互联与远程" }
+      },
+      "docs": {
+        "title": { "en": "Docs & Knowledge", "zh": "文档与知识" }
+      },
+      "approval": {
+        "title": { "en": "Approval & Security", "zh": "审批与安全" }
+      }
+    },
+    "labels": {
+      "featured": {
+        "title": { "en": "Featured", "zh": "精选" }
+      },
+      "night-cruising": {
+        "title": { "en": "Night Cruising", "zh": "夜间巡航" }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-account-mesh",
+      "title": {
+        "en": "Account Mesh · Same-account remote",
+        "zh": "同账号互联 · Account Mesh"
+      },
+      "description": {
+        "en": "Read-only remote access between DSH devices signed in to the same DeepSeek account: LAN and Tailscale discovery, Ed25519-authenticated WebRTC data channels, remote sessions/workspaces/files. Optional JLC cruise acceleration; no write, prompt, or arbitrary-command channel.",
+        "zh": "登录同一 DeepSeek 账号的多台 DSH 设备之间建立只读互联：局域网与 Tailscale 探测发现，Ed25519 认证后经 WebRTC 数据通道读取远端会话、工作区与文件；可选 JLC 巡航加速。没有写入、提示词或任意命令通道。"
+      },
+      "author": "jackyanjiaqi",
+      "homepage": "https://deepseek-harness.partyplay.top/plugins.html",
+      "repository": {
+        "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising",
+        "directory": "plugins/account-mesh"
+      },
+      "metadata": {
+        "category": "mesh",
+        "keywords": ["mesh", "account", "remote", "webrtc", "tailscale", "jlc", "identity"],
+        "labels": ["featured", "night-cruising"]
+      },
+      "versions": [
+        {
+          "version": "0.1.0-rc.27",
+          "publishTimestamp": 1796056848,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.2-rc.5" }
+        }
+      ]
+    },
+    {
+      "name": "dsh-doc-server",
+      "title": {
+        "en": "Doc Server · In-session docs",
+        "zh": "文档服务 · Doc Server"
+      },
+      "description": {
+        "en": "A per-session documentation service: use any working directory as the docs root, jump to files from the context menu, render Markdown/trees/Mermaid, and build a CATALOG.md knowledge graph from the directory.",
+        "zh": "每个会话独立的文档服务：可把任意工作目录设为文档根目录，文件右键直接定位；支持 Markdown、目录树、Mermaid 与目录知识图谱，并据此构建 CATALOG.md。"
+      },
+      "author": "jackyanjiaqi",
+      "homepage": "https://deepseek-harness.partyplay.top/plugins.html",
+      "repository": {
+        "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising",
+        "directory": "plugins/doc-server"
+      },
+      "metadata": {
+        "category": "docs",
+        "keywords": ["docs", "markdown", "mermaid", "catalog", "workspace", "knowledge"],
+        "labels": ["featured", "night-cruising"]
+      },
+      "versions": [
+        {
+          "version": "0.1.2",
+          "publishTimestamp": 1796056867,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.2-rc.5" }
+        }
+      ]
+    },
+    {
+      "name": "dsh-phone-approval",
+      "title": {
+        "en": "Phone Approval · Approve from your phone",
+        "zh": "手机远程审批 · Phone Approval"
+      },
+      "description": {
+        "en": "Relay DSH blocking approvals to a paired phone over a dedicated HTTP channel: long-poll + system notifications, tap to open the approval page, then allow once / reject. The phone decision settles through the same pending-approval path; fail-closed, no auto-approve, no approval timer.",
+        "zh": "把 dsh 的阻塞式审批通过独立 HTTP 通道转发到已配对手机：长轮询 + 系统通知，点通知直达审批页，可「本次允许 / 拒绝」。手机决定经同一条 pending 结算路径应用回 dsh；fail-closed，没有自动同意、没有审批等待计时器。"
+      },
+      "author": "jackyanjiaqi",
+      "homepage": "https://deepseek-harness.partyplay.top/plugins.html",
+      "repository": {
+        "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising",
+        "directory": "plugins/phone-approval"
+      },
+      "metadata": {
+        "category": "approval",
+        "keywords": ["approval", "phone", "notification", "security", "long-poll", "mobile"],
+        "labels": ["featured", "night-cruising"]
+      },
+      "versions": [
+        {
+          "version": "0.1.0-rc.9",
+          "publishTimestamp": 1796056870,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.2-rc.5" }
+        }
+      ]
+    }
+  ]
+}

@@ -207,6 +207,30 @@ p {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.22);
 }
+/* 顶部两颗按钮必须等高对齐：`.light` 自带 margin-top:24px，在 flex 拉伸下会把
+   兄弟按钮撑高（实测 46.33 vs 70.33）。这里统一去掉外边距、补齐 1px 透明边框，
+   并用 min-height 兜住字形差异。 */
+.hero-actions {
+  align-items: flex-start;
+}
+.hero-actions .button {
+  margin-top: 0;
+  min-height: 48px;
+  justify-content: center;
+  border: 1px solid transparent;
+}
+.hero-actions .button.ghost {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+/* 主题标签：宽屏用全称，窄屏换成两字缩写，始终一行不换行。 */
+.n-short {
+  display: none;
+}
+.tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* ── 横向滚动主题轮播 ─────────────────────────────── */
 .showcase-tabs {
   display: grid;
@@ -219,6 +243,9 @@ p {
   display: flex;
   align-items: baseline;
   gap: 9px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
   padding: 11px 14px 13px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-bottom-width: 3px;
@@ -842,13 +869,17 @@ p {
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 .showcase-index a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
   gap: 8px;
   padding: 8px 12px;
   border-radius: 999px;
@@ -1204,7 +1235,12 @@ footer {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   }
   .showcase-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .topic-tab {
+    gap: 6px;
+    padding: 10px 10px 12px;
+    font-size: 0.88rem;
   }
 }
 @media (max-width: 700px) {
@@ -1226,6 +1262,12 @@ footer {
   .hero h1 {
     font-size: clamp(2.2rem, 9vw, 3rem);
   }
+  .n-full {
+    display: none;
+  }
+  .n-short {
+    display: inline;
+  }
   .release-band {
     gap: 8px 10px;
   }
@@ -1243,15 +1285,25 @@ footer {
     overflow: hidden;
   }
   .showcase-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
   }
   .topic-tab {
-    padding: 9px 11px 11px;
-    font-size: 0.86rem;
+    gap: 4px;
+    padding: 9px 6px 10px;
+    font-size: 0.8rem;
+    justify-content: center;
   }
   .topic-tab .tab-count {
     display: none;
+  }
+  .showcase-index ol {
+    gap: 5px;
+  }
+  .showcase-index a {
+    gap: 4px;
+    padding: 7px 6px;
+    font-size: 0.76rem;
   }
   .slide {
     grid-template-columns: minmax(0, 1fr);
@@ -1346,4 +1398,64 @@ footer {
   #footer-info {
     gap: 8px 14px;
   }
+}
+
+/* 插件页：DSH 插件索引醒目入口（2026-12-01） */
+.market-index {
+  margin-top: 26px;
+  padding: 22px 26px;
+  border-radius: 6px;
+  background: #10151b;
+  color: #f9f8f4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.market-index-copy { max-width: 720px; flex: 1 1 420px; min-width: 0; }
+.market-index strong { display: block; font-size: 1.12rem; letter-spacing: .02em; }
+.market-index p { margin: 8px 0 0; color: #cdd5db; font-size: .9rem; line-height: 1.65; }
+.market-index .market-url { margin-top: 10px; }
+.market-index code {
+  display: inline-block;
+  padding: 9px 12px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: .82rem;
+}
+.market-index .market-cta {
+  flex: 0 0 auto;
+  padding: 10px 18px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #17140d;
+  font-size: .86rem;
+  font-weight: 700;
+}
+.market-index .market-cta:hover { text-decoration: underline; text-underline-offset: 4px; }
+.market-index-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.market-index .market-copy {
+  padding: 10px 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f9f8f4;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.market-index .market-copy:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.market-index .market-copy.is-copied {
+  border-color: var(--accent);
+  color: var(--accent);
 }
