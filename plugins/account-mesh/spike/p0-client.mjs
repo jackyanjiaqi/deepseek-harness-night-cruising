@@ -200,11 +200,39 @@ try {
     }
     return { ...node, children: Array.isArray(node.children) ? node.children.map(renderElement) : node.children }
   }
-  // MeshPanel consumes eight states (tree, error, expanded, selection,
-  // transcript, transcriptError, loadingMore, view), then the two tree copy
-  // buttons, the toolbar copy button, and one reasoning block.
+  // MeshPanel consumes twenty-three states, in declaration order: mesh state,
+  // tree, error, expanded, selection, transcript, transcriptError,
+  // loadingMore, view, treeWidth, dragging, forcing, fetching, fetchError,
+  // staged, sessionTotals, filterQuery, filterDate, hideEmptyNodes,
+  // filterMobileDevices, filterOfflineDevices, openFilterMenu, autoScroll. The
+  // queue is filled positionally, so it must stay exactly that long and ordered.
+  // `openFilterMenu` is the id of the open dropdown ('filters' | 'more' | null).
+  const panelStates = ({
+    tree = null,
+    expanded = {},
+    selection = null,
+    transcript = null,
+    view = 'conversation',
+    treeWidth = 360,
+    totals = new Map(),
+    filterQuery = '',
+    filterDate = 0,
+    hideEmptyNodes = true,
+    filterMobileDevices = true,
+    filterOfflineDevices = true,
+    filterMenuOpen = false,
+    filterMoreOpen = false,
+    autoScroll = true,
+  } = {}) => [
+    { data: null, error: null },
+    tree, null, expanded, selection, transcript, null, false, view, treeWidth,
+    false, false, false, null, false, totals,
+    filterQuery, filterDate, hideEmptyNodes, filterMobileDevices, filterOfflineDevices,
+    filterMenuOpen ? 'filters' : filterMoreOpen ? 'more' : null,
+    autoScroll,
+  ]
   const presetTotals = new Map([['sim-session-alpha', { totalBytes: 4096, totalItems: 4 }]])
-  React.__stateQueue = [{ data: null, error: null }, presetTree, null, {}, presetSelection, presetTranscript, null, false, 'conversation', 360, false, false, false, null, false, presetTotals, false, false, false, false]
+  React.__stateQueue = panelStates({ tree: presetTree, expanded: {}, selection: presetSelection, transcript: presetTranscript, totals: presetTotals })
   const richPanel = renderElement(panelEntry.Component({}))
   const richText = JSON.stringify(richPanel)
   check('rich panel renders both session rows', richText.includes('Simulated remote session: workspace tour') && richText.includes('Simulated remote session: projection rules'))
@@ -329,19 +357,323 @@ try {
     ],
     generatedAt: 1763000000000,
   }
-  React.__stateQueue = [{ data: null, error: null }, filteredTree, null, {}, null, null, null, false, 'conversation', 360, false, false, false, null, false, new Map(), false, false, false, false]
+  React.__stateQueue = panelStates({ tree: filteredTree })
   const filteredPanel = renderElement(panelEntry.Component({}))
   const filteredText = JSON.stringify(filteredPanel)
   check('empty untitled zero-byte sessions are filtered out', !filteredText.includes('sim-session-empty'))
   check('a workspace whose sessions were all filtered is dropped', !filteredText.includes('empty-workspace') && !filteredText.includes('Empty workspace'))
   check('an untitled session with content survives the filter', filteredText.includes('sim-session-untitled-bytes'))
   check('a titled session survives the filter', filteredText.includes('Kept session'))
-  check('a peer with only filtered sessions keeps its empty state', filteredText.includes('sim-blank-peer') && filteredText.includes('这个对端没有可展示的会话。'))
-  check('a peer with no workspace keeps its empty state', filteredText.includes('sim-no-workspace-peer') && filteredText.includes('这个对端没有工作区。'))
-  check('offline peers sort after online peers', filteredText.indexOf('sim-keep-peer') < filteredText.indexOf('sim-offline-peer'))
+  check('an emptied peer is hidden while the empty-node rule is on', !filteredText.includes('sim-blank-peer') && !filteredText.includes('sim-no-workspace-peer'))
+  // Unchecked: the pane keeps every peer with its own zero-session state, so
+  // the reader can still see which device simply has nothing to show.
+  React.__stateQueue = panelStates({ tree: filteredTree, hideEmptyNodes: false })
+  const keepEmptyText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('an emptied peer keeps its empty state when the rule is off', keepEmptyText.includes('sim-blank-peer') && keepEmptyText.includes('这个对端没有可展示的会话。'))
+  check('a peer with no workspace keeps its empty state when the rule is off', keepEmptyText.includes('sim-no-workspace-peer') && keepEmptyText.includes('这个对端没有工作区。'))
+  check('the empty-node rule never names a no-match reason on an unfiltered tree', !keepEmptyText.includes('没有匹配的会话'))
+  // Offline peers keep their block only while the offline filter is off (it is
+  // on by default), then they sort after the online peers.
+  React.__stateQueue = panelStates({ tree: filteredTree, filterOfflineDevices: false })
+  const offlineKeptText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('the offline filter drops offline peers by default', !filteredText.includes('sim-offline-peer'))
+  check('offline peers sort after online peers', offlineKeptText.indexOf('sim-keep-peer') < offlineKeptText.indexOf('sim-offline-peer'))
+
+  // ── Child-session subtrees: folded by default, hover-only fold toggle ──────
+  // A parent session hosts subagent / Agent Teams teammate sessions (both are
+  // subagent-origin headers carrying `parentSession`), so the tree folds them
+  // under the parent instead of listing them beside it.
+  const DAY = 86_400_000
+  const nowMs = Date.now()
+  const childTree = {
+    peers: [{
+      online: true,
+      verified: true,
+      deviceId: 'sim-child-peer',
+      shortId: 'sim-chi…001',
+      name: 'sim-child-peer',
+      source: 'lan',
+      address: '127.0.0.1',
+      rttMs: 1,
+      workspaces: [{
+        id: 'sim-ws-child',
+        title: 'Child workspace',
+        name: 'child-workspace',
+        path: '/tmp/sim/child',
+        sessions: [
+          { id: 'sim-main-recent', title: 'Lead session today', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: null },
+          { id: 'sim-main-old', title: 'Lead session ten days ago', createdAt: nowMs - 10 * DAY, live: false, persisted: true, parentSessionId: null },
+          { id: 'sim-child-sub', title: 'Subagent run', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: 'sim-main-recent', origin: 'subagent' },
+          { id: 'sim-child-team', title: 'Team teammate', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: 'sim-main-recent', origin: 'subagent' },
+          { id: 'sim-grandchild', title: 'Nested subagent run', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: 'sim-child-sub', origin: 'subagent' },
+          { id: 'sim-child-of-old', title: 'Subagent of the old lead', createdAt: nowMs - 10 * DAY, live: false, persisted: true, parentSessionId: 'sim-main-old', origin: 'subagent' },
+          { id: 'sim-orphan-child', title: 'Subagent whose parent is gone', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: 'sim-missing-parent', origin: 'subagent' },
+          { id: 'sim-solo', title: 'Standalone session', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: null },
+        ],
+      }],
+      error: null,
+      lastSeenAt: null,
+    }],
+    generatedAt: nowMs,
+  }
+  React.__stateQueue = panelStates({ tree: childTree, expanded: {} })
+  const foldedText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('child sessions stay hidden by default', !foldedText.includes('Subagent run') && !foldedText.includes('Team teammate') && !foldedText.includes('Nested subagent run'))
+  check('main sessions render at the top of the tree', foldedText.includes('Lead session today') && foldedText.includes('Lead session ten days ago') && foldedText.includes('Standalone session'))
+  check('a parent row counts its child sessions in the meta', foldedText.includes('3 个子会话') && foldedText.includes('1 个子会话'))
+  check('only a parent row carries the fold toggle', foldedText.includes('data-subtree-toggle') && foldedText.includes('"data-subtree-toggle":"sim-main-recent"'))
+  check('the standalone row carries no fold toggle', !foldedText.includes('"data-subtree-toggle":"sim-solo"'))
+  check('an older parent with children still carries the fold toggle', foldedText.includes('"data-subtree-toggle":"sim-main-old"'))
+  check('the fold toggle sits beside the copy button in the hover action slot', /am-tree-actions.*am-subtree-toggle.*复制会话 ID/.test(foldedText))
+  check('the fold toggle is collapsed by default', foldedText.includes('"data-subtree-open":"false"') && foldedText.includes('展开子会话'))
+  check('the fold toggle carries its accessible state', foldedText.includes('"aria-expanded":false') && foldedText.includes('"aria-label":"3 个子会话"'))
+  check('a child whose parent is gone stays a top-level row', foldedText.includes('Subagent whose parent is gone') && foldedText.includes('"data-subtree-toggle":"sim-orphan-child"') === false)
+  check('hover detail counts the folded subtree descendants', foldedText.includes('子会话: 3 个子会话'))
+  check('an orphan child hover names its missing parent', foldedText.includes('子会话: 会话 ID: sim-missing-parent'))
+  check('a child hover names the child kind', foldedText.includes('会话 ID: 子agent'))
+  check('fold affordances collapse to zero width until hover or focus',
+    clientSource.includes('.am-tree-inline-actions') &&
+    clientSource.includes('.am-tree-inline-actions { max-width: 0; overflow: hidden; margin-left: 0;') &&
+    /\.am-tree-row:hover \.am-tree-inline-actions,\s+\.am-tree-row:focus-within \.am-tree-inline-actions \{ max-width: 44px; margin-left: 6px; \}/.test(clientSource) &&
+    clientSource.includes('.am-tree-inline-actions > .am-subtree-toggle { opacity: 0; pointer-events: none;') &&
+    !clientSource.includes('padding-right: 58px'))
+  check('the fold toggle lives in the flow beside the copy button, not over the title',
+    clientSource.includes('className: \'am-tree-inline-actions\'') &&
+    clientSource.includes('inlineActions: children.length > 0') &&
+    // The toggle rides the inline slot; the copy button rides the absolute strip.
+    /inlineActions:\s*children\.length > 0[\s\S]{0,400}?className: 'am-copy am-subtree-toggle'/.test(clientSource) &&
+    /actions: h\(CopyButton, \{ text: session\.id/.test(clientSource))
+  check('the fold toggle reuses the compact copy button styling and glyph convention',
+    clientSource.includes('styles.copyButton, ...styles.copyIconButton') &&
+    clientSource.includes('className: \'am-copy am-subtree-toggle\'') &&
+    clientSource.includes('\'▸\'') && clientSource.includes('\'▾\'') &&
+    !clientSource.includes('FoldIcon') && !clientSource.includes('styles.subtreeToggle'))
+  check('child subtree draws a fold line in the indent gutter', clientSource.includes('.am-tree-sub::before'))
+  check('dictionaries expose the fold copy strings', dicts.every(entry =>
+    typeof entry.dict.childSessionsLabel === 'string' &&
+    typeof entry.dict.childSessionsCount === 'string' &&
+    typeof entry.dict.expandChildSessions === 'string' &&
+    typeof entry.dict.collapseChildSessions === 'string' &&
+    typeof entry.dict.subagentSessionTag === 'string'))
+
+  // Opened subtree: the parent's key turns it on, and the children render.
+  React.__stateQueue = panelStates({ tree: childTree, expanded: { 'sub:sim-main-recent': true } })
+  const openedText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('opening the subtree reveals the child sessions', openedText.includes('Subagent run') && openedText.includes('Team teammate'))
+  check('the opened parent still folds deeper children', openedText.includes('"data-subtree-toggle":"sim-child-sub"') && openedText.includes('收起子会话'))
+  check('a nested child stays folded inside the opened subtree', !openedText.includes('Nested subagent run'))
+  check('the opened subtree renders child rows a step deeper', openedText.includes('"className":"am-tree-sub"') && openedText.includes('"data-subtree-of":"sim-main-recent"'))
+  check('a child row hover names its direct parent', openedText.includes('子会话: 会话 ID: sim-main-recent'))
+
+  // Date buckets apply to main sessions only; a child rides with its parent.
+  React.__stateQueue = panelStates({ tree: childTree, filterDate: 1 })
+  const todayText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('the today bucket keeps main sessions created today', todayText.includes('Lead session today'))
+  check('the today bucket hides an older main session', !todayText.includes('Lead session ten days ago'))
+  check('date buckets keep the peer and workspace structure nodes', todayText.includes('sim-child-peer') && todayText.includes('child-workspace'))
+  check('date buckets leave child sessions unfiltered', todayText.includes('"data-subtree-toggle":"sim-main-old"') === false && todayText.includes('"data-subtree-toggle":"sim-main-recent"'))
+  React.__stateQueue = panelStates({ tree: childTree, filterDate: 7 })
+  const sevenText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('the seven-day bucket hides a ten-day-old main session', !sevenText.includes('Lead session ten days ago'))
+  React.__stateQueue = panelStates({ tree: childTree, filterDate: 0 })
+  const allText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('the all bucket restores every main session', allText.includes('Lead session ten days ago'))
+
+  // Text filter: title, session id and device name, keeping the structure.
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'standalone' })
+  const titleFilterText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a title filter keeps only the matching row', titleFilterText.includes('Standalone session') && !titleFilterText.includes('Lead session today'))
+  check('a title filter keeps the peer and workspace nodes', titleFilterText.includes('sim-child-peer') && titleFilterText.includes('child-workspace'))
+  check('a title filter shows the match count', titleFilterText.includes('1 个会话在筛选结果中'))
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'sim-main-recent' })
+  const idFilterText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a session-id filter keeps the matching row and its parent host', idFilterText.includes('Lead session today') && !idFilterText.includes('Standalone session'))
+  check('a session-id filter renders a clear-filter action', idFilterText.includes('am-filter-clear') && idFilterText.includes('清除筛选'))
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'sim-child-peer' })
+  const deviceFilterText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a device-name filter admits every main session of that peer', deviceFilterText.includes('Lead session today') && deviceFilterText.includes('Lead session ten days ago') && deviceFilterText.includes('Standalone session'))
+  check('a device-name filter never promotes a child to the top level', deviceFilterText.includes('"data-subtree-toggle":"sim-orphan-child"') === false)
+
+  // A search hit on a child session keeps its host chain: device → workspace →
+  // main session → child session, opened down to the hit.
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'Nested subagent run' })
+  const childHitText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a child-session search keeps its parent main session', childHitText.includes('Nested subagent run') && childHitText.includes('Lead session today'))
+  check('a child-session search keeps the device and workspace nodes', childHitText.includes('sim-child-peer') && childHitText.includes('child-workspace'))
+  check('a child-session search opens the host subtree down to the hit', childHitText.includes('"data-subtree-open":"true"'))
+  check('a child-session search keeps the intermediate parent that matched below', childHitText.includes('Subagent run'))
+  check('a child-session search drops non-matching siblings', !childHitText.includes('Team teammate'))
+  check('a child-session search drops unrelated main sessions', !childHitText.includes('Lead session ten days ago') && !childHitText.includes('Standalone session'))
+  check('a child-session search reports the host-chain count', childHitText.includes('3 个会话在筛选结果中'))
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'Team teammate' })
+  const teamHitText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a first-level child hit opens its parent only to that child',
+    teamHitText.includes('Team teammate') && teamHitText.includes('Lead session today') && !teamHitText.includes('Subagent run'))
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'Nested subagent run', expanded: { 'sub:sim-main-recent': false } })
+  const collapsedHitText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('an explicit collapse wins over the search auto-open',
+    collapsedHitText.includes('"data-subtree-open":"false"') && !collapsedHitText.includes('Subagent run'))
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'no-such-session' })
+  const noMatchText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a no-match filter hides every empty node while the rule is on', !noMatchText.includes('sim-child-peer') && !noMatchText.includes('child-workspace'))
+  check('a no-match filter names the reason once every peer is hidden', noMatchText.includes('没有匹配的会话'))
+  // Unchecked: the structure stays, each node carries a zero count, and the
+  // pane never claims a no-match line while empty nodes are still visible.
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'no-such-session', hideEmptyNodes: false })
+  const keptNoMatchText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('an unchecked no-match filter keeps the structure with zero counts', keptNoMatchText.includes('sim-child-peer') && keptNoMatchText.includes('child-workspace') && keptNoMatchText.includes('0 个会话'))
+  check('an unchecked no-match filter never shows the no-match line', !keptNoMatchText.includes('没有匹配的会话'))
+  check('a no-match filter reports zero hits', noMatchText.includes('0 个会话在筛选结果中'))
+  check('the filter bar offers every date bucket', richText.includes('今天') && richText.includes('最近 3 天') && richText.includes('最近 7 天') && richText.includes('全部'))
+  check('the filter bar carries a text query input', richText.includes('"type":"search"') && richText.includes('am-filter-input') && richText.includes('筛选会话：标题 / 会话 ID / 设备名'))
+  check('an unfiltered tree shows no clear-filter action', !richText.includes('am-filter-clear'))
+  check('dictionaries expose the filter copy strings', dicts.every(entry =>
+    typeof entry.dict.sessionFilterPlaceholder === 'string' &&
+    typeof entry.dict.sessionFilterToday === 'string' &&
+    typeof entry.dict.sessionFilter3d === 'string' &&
+    typeof entry.dict.sessionFilter7d === 'string' &&
+    typeof entry.dict.sessionFilterAll === 'string' &&
+    typeof entry.dict.sessionFilterClear === 'string' &&
+    typeof entry.dict.sessionFilterNoMatch === 'string' &&
+    typeof entry.dict.sessionFilterHint === 'string' &&
+    typeof entry.dict.hideEmptyNodes === 'string' &&
+    typeof entry.dict.hideEmptyNodesHint === 'string' &&
+    typeof entry.dict.filterMobileDevices === 'string' &&
+    typeof entry.dict.filterMobileDevicesHint === 'string'))
+
+  // ── Device list: phones filtered by default, empty nodes hidden by default ─
+  const phoneTree = {
+    peers: [
+      {
+        online: true, verified: true, deviceType: 'desktop',
+        deviceId: 'sim-desktop-peer', shortId: 'sim-des…001', name: 'sim-desktop-peer',
+        source: 'lan', address: '127.0.0.1', rttMs: 1, error: null, lastSeenAt: null,
+        workspaces: [{
+          id: 'sim-ws-desktop', title: 'Desktop workspace', name: 'desktop-workspace',
+          path: '/tmp/sim/desktop',
+          sessions: [{ id: 'sim-session-desktop', title: 'Desktop session', createdAt: 1763000500000, live: false }],
+        }],
+      },
+      {
+        online: true, verified: true, deviceType: 'phone',
+        deviceId: 'sim-phone-peer', shortId: 'sim-pho…002', name: 'sim-phone-peer',
+        source: 'lan', address: '127.0.0.1', rttMs: 2, error: null, lastSeenAt: null,
+        workspaces: [{
+          id: 'sim-ws-phone', title: 'Phone workspace', name: 'phone-workspace',
+          path: '/tmp/sim/phone',
+          sessions: [{ id: 'sim-session-phone', title: 'Phone session', createdAt: 1763000600000, live: false }],
+        }],
+      },
+      {
+        online: false, verified: false, deviceType: 'phone',
+        deviceId: 'sim-phone-offline-peer', shortId: 'sim-pho…003', name: 'sim-phone-offline-peer',
+        source: 'lan', address: null, rttMs: null, error: null, lastSeenAt: 1763000000000,
+        workspaces: [],
+      },
+      {
+        online: true, verified: true, deviceType: null,
+        deviceId: 'sim-legacy-peer', shortId: 'sim-leg…004', name: 'sim-legacy-peer',
+        source: 'lan', address: '127.0.0.1', rttMs: 3, error: null, lastSeenAt: null,
+        workspaces: [{
+          id: 'sim-ws-legacy', title: 'Legacy workspace', name: 'legacy-workspace',
+          path: '/tmp/sim/legacy',
+          sessions: [{ id: 'sim-session-legacy', title: 'Legacy session', createdAt: 1763000700000, live: false }],
+        }],
+      },
+    ],
+    generatedAt: 1763000000000,
+  }
+  React.__stateQueue = panelStates({ tree: phoneTree })
+  const phoneText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('the empty-node rule is checked by default', phoneText.includes('"checked":true') && phoneText.includes('隐藏无会话的设备-工作空间'))
+  check('the mobile-device filter is checked by default', phoneText.includes('过滤移动设备') && phoneText.includes('"aria-label":"过滤移动设备"'))
+  check('a phone peer leaves the device list by default', !phoneText.includes('sim-phone-peer') && !phoneText.includes('Phone session') && !phoneText.includes('sim-phone-offline-peer'))
+  check('desktop peers and peers of unknown type stay listed', phoneText.includes('sim-desktop-peer') && phoneText.includes('Desktop session') && phoneText.includes('sim-legacy-peer') && phoneText.includes('Legacy session'))
+  check('the device count counts the surviving devices', phoneText.includes('2'))
+  React.__stateQueue = panelStates({ tree: phoneTree, filterMobileDevices: false, filterOfflineDevices: false })
+  const mobileKeptText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('an unchecked mobile filter lists phone devices again', mobileKeptText.includes('sim-phone-peer') && mobileKeptText.includes('Phone session') && mobileKeptText.includes('sim-phone-offline-peer'))
+
+  // ── One dropdown carries the three list switches ─────────────────────────
+  check('the three list switches collapse into one dropdown trigger',
+    phoneText.includes('am-filter-menu-button') && phoneText.includes('过滤 · 3'))
+  check('the closed dropdown keeps every switch in the tree',
+    phoneText.includes('"display":"none"') &&
+    phoneText.includes('隐藏无会话的设备-工作空间') &&
+    phoneText.includes('过滤移动设备') &&
+    phoneText.includes('过滤离线设备'))
+  check('the dropdown trigger reports the active switch count',
+    mobileKeptText.includes('过滤 · 1'))
+  React.__stateQueue = panelStates({ tree: phoneTree, filterMenuOpen: true })
+  const openMenuText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('the open dropdown renders as a visible group',
+    openMenuText.includes('"display":"flex"') &&
+    openMenuText.includes('"role":"group"') &&
+    openMenuText.includes('"aria-expanded":true') &&
+    openMenuText.includes('am-filter-menu'))
+  // ── The filter row never wraps; overflow folds into the "…" list ──────────
+  check('the filter row never wraps', phoneText.includes('"flexWrap":"nowrap"'))
+  check('a narrow pane keeps the more trigger on the row', phoneText.includes('am-filter-more-button') && phoneText.includes('…'))
+  check('the more trigger names itself for assistive tech', phoneText.includes('"aria-label":"更多"'))
+  check('the narrow more list carries every date bucket',
+    phoneText.includes('am-filter-more') && phoneText.includes('今天') && phoneText.includes('最近 3 天') && phoneText.includes('最近 7 天'))
+  check('a narrow row keeps the more list even without an active filter', richText.includes('am-filter-more-button'))
+  React.__stateQueue = panelStates({ tree: phoneTree, treeWidth: 540 })
+  const wideFilterText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a wide pane puts the date buckets back on the row',
+    wideFilterText.includes('am-tab') && wideFilterText.includes('今天') && !wideFilterText.includes('am-filter-more-button'))
+  React.__stateQueue = panelStates({ tree: phoneTree, treeWidth: 540, filterQuery: 'Desktop' })
+  const wideActiveText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a wide active filter keeps the clear action in the more list',
+    wideActiveText.includes('am-filter-more-button') && wideActiveText.includes('am-filter-clear'))
+  React.__stateQueue = panelStates({ tree: phoneTree, filterMoreOpen: true })
+  const openMoreText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('the open more list renders as a visible right-aligned group',
+    openMoreText.includes('am-filter-more') &&
+    openMoreText.includes('"role":"group"') &&
+    openMoreText.includes('"aria-expanded":true') &&
+    openMoreText.includes('"position":"absolute","top":"calc(100% + 4px)","right":0'))
+  // The hint must carry its inset inside `style`: a sibling `padding` prop is
+  // dropped by React, which left the line at the pane's raw 8px edge.
+  check('the filter hint keeps its inset inside the style object',
+    clientSource.includes("style: { ...styles.treeMeta, padding: '0 10px 6px' }") &&
+    !clientSource.includes("style: styles.treeMeta, padding: '0 10px 6px'"))
+  check('the filter hint renders with the pane inset',
+    childHitText.includes('"flex":"none","padding":"0 10px 6px"'))
+  // The menu is flush with the pane's right edge (the filter bar is its
+  // positioning context), never left-aligned to a trigger that may wrap.
+  check('the dropdown right-aligns to the pane edge',
+    openMenuText.includes('"position":"absolute","top":"calc(100% + 4px)","right":0') &&
+    !openMenuText.includes('"top":"calc(100% + 4px)","left":0') &&
+    phoneText.includes('"padding":"6px 10px 8px","position":"relative"'))
+  // The panel head's inset must match the tree pane's heading inset (pane 8px
+  // + pane head 10px = 18px), and darwin adds the frame clearance on top.
+  check('the panel head insets like the tree pane heading',
+    clientSource.includes('.am-panel-head { padding: 12px 16px; padding-inline-start: 18px; }') &&
+    clientSource.includes('padding-inline-start: calc(var(--dsh-frame-leading-clearance, 0px) + 18px);'))
+
+  // ── Auto-scroll to bottom: on by default, once per newly opened session ──
+  check('the auto-scroll switch is on by default', richText.includes('"data-auto-scroll":"on"') && richText.includes('"aria-pressed":true') && richText.includes('自动滑到底端'))
+  check('the auto-scroll switch explains itself', richText.includes('新打开的会话加载完成后自动滚动到最底端'))
+  check('the auto-scroll switch uses the hoverable tab styling', /am-tab am-tab-active[^"]*"[^>]*自动滑到底端|自动滑到底端/.test(richText) && richText.includes('am-tab-active'))
+  check('auto-scroll acts on the transcript container ref', clientSource.includes('transcriptScrollRef') && clientSource.includes('scrollTranscriptToBottom') && clientSource.includes('node.scrollHeight'))
+  check('auto-scroll never scrolls the window', !clientSource.includes('window.scrollTo'))
+  check('auto-scroll jumps to the bottom edge without smooth traversal',
+    clientSource.includes('node.scrollTop = node.scrollHeight') && !clientSource.includes('behavior: \'smooth\''))
+  check('auto-scroll scrolls on a newly opened session and on an appended window',
+    clientSource.includes('lastScrolledAtRef.current = { sessionId, at }') &&
+    clientSource.includes('const at = transcript.items?.length ?? 0') &&
+    clientSource.includes('if (last.sessionId === sessionId && last.at === at) return') &&
+    !clientSource.includes('autoScrolledRef'))
+  check('a load-more append extends the same transcript body', clientSource.includes('items: [...current.items, ...(body.items ?? [])]'))
+  check('dictionaries expose the auto-scroll copy strings', dicts.every(entry =>
+    typeof entry.dict.autoScrollToBottom === 'string' && typeof entry.dict.autoScrollHint === 'string'))
+  React.__stateQueue = panelStates({ tree: presetTree, selection: presetSelection, transcript: presetTranscript, autoScroll: false })
+  const noScrollText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('the switched-off auto-scroll renders the quiet tab', noScrollText.includes('"data-auto-scroll":"off"') && noScrollText.includes('"aria-pressed":false'))
 
   // Second render: the trajectory tab, with reasoning expanded and full calls/errors.
-  React.__stateQueue = [{ data: null, error: null }, presetTree, null, {}, presetSelection, presetTranscript, null, false, 'trajectory', 360, false, false, false, null, false, presetTotals, false, false, false, true]
+  React.__stateQueue = panelStates({ tree: presetTree, selection: presetSelection, transcript: presetTranscript, view: 'trajectory', totals: presetTotals })
   const trajectoryPanel = renderElement(panelEntry.Component({}))
   const trajectoryText = JSON.stringify(trajectoryPanel)
   check('trajectory tab shows tool calls and arguments', trajectoryText.includes('工具调用 · mesh_workspace_list') && trajectoryText.includes('参数:') && trajectoryText.includes('sim-remote-workspace'))

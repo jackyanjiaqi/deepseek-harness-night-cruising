@@ -130,6 +130,26 @@ export class TrustStore {
   }
 
   /**
+   * Record the structured device type the peer announces (`dt`).
+   *
+   * A peer that was trusted before it ever announced — the manual pairing path
+   * stores `peer.deviceType`, which is null for a device that had not announced
+   * yet — keeps `deviceType: null` until it is re-upserted. Since the panel's
+   * mobile filter reads the stored type when the peer is offline, an announce
+   * has to be able to fill that null in without touching trust, revocation or
+   * the binding itself. Only a changed value is written, and a revoked entry is
+   * left exactly as it was.
+   */
+  rememberDeviceType(deviceId, deviceType) {
+    const entry = this.entries.get(deviceId)
+    if (!entry || entry.revoked === true) return
+    if (deviceType !== 'phone' && deviceType !== 'desktop') return
+    if (entry.deviceType === deviceType) return
+    entry.deviceType = deviceType
+    this.save()
+  }
+
+  /**
    * Keep the binding but mark it revoked. The account rule must not re-trust a
    * revoked device; `pair()` is the only way back.
    */

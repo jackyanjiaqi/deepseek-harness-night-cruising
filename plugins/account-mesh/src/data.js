@@ -197,6 +197,10 @@ export class DataPlane {
         live: record.live === true,
         persisted: record.persisted === true,
         parentSessionId: record.header.parentSession ?? null,
+        // Child sessions (subagents, and Agent Teams teammates created by the
+        // subagent tools) carry `origin: 'subagent'`; a seeded fork has
+        // `parentSession` but no origin, so the panel can tell them apart.
+        origin: record.header.origin ?? null,
       })),
     }
   }

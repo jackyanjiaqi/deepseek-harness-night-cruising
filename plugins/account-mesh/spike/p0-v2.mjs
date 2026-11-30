@@ -129,6 +129,21 @@ check('a ticket entry is not trusted after expiry', trust.isTrusted('ticket-devi
 const manual = trust.upsert({ deviceId: 'manual-device', name: 'manual', publicKey: identity.publicKey, fingerprint: 'f4', accountTag, via: 'manual' })
 check('manual trust clears stale ticket fields', manual.entry.ticketId === null && manual.entry.expiresAt === null)
 check('only an explicit upsert clears a revocation', (() => { trust.revoke('old-device'); const revoked = trust.isTrusted('old-device') === false; trust.upsert({ deviceId: 'old-device', name: 'old', publicKey: phone.publicKey, fingerprint: 'f1', accountTag, via: 'manual' }); return revoked && trust.isTrusted('old-device') })())
+// A device trusted before it ever announced keeps `deviceType: null`; an
+// announce must be able to fill that in without touching trust or the binding.
+trust.upsert({ deviceId: 'late-announce', name: 'late', publicKey: identity.publicKey, fingerprint: 'f5', accountTag, via: 'manual', deviceType: null })
+trust.rememberDeviceType('late-announce', 'phone')
+check('an announce fills in a stored null device type', trust.get('late-announce').deviceType === 'phone')
+check('filling in the device type keeps the binding and trust intact',
+  trust.isTrusted('late-announce') === true && trust.get('late-announce').via === 'manual' && trust.get('late-announce').fingerprint === 'f5')
+trust.rememberDeviceType('late-announce', 'bogus')
+check('an unknown announced device type is ignored', trust.get('late-announce').deviceType === 'phone')
+trust.rememberDeviceType('unknown-device', 'phone')
+check('an unknown device gains no entry', trust.get('unknown-device') === undefined)
+trust.revoke('late-announce')
+trust.rememberDeviceType('late-announce', 'desktop')
+check('a revoked device keeps its revoked entry and recorded type',
+  trust.get('late-announce').revoked === true && trust.get('late-announce').deviceType === 'phone')
 
 // ─────────────────────────── 3. enrollment ───────────────────────────
 console.log('\n## pairing-code enrollment')
@@ -252,7 +267,12 @@ function makeCtx({ workspace, deviceId }) {
   })
   services.set('sessionQuery', {
     async listSessions() {
-      return [{ header: { id: 'session-remote', createdAt: 1000, cwd: workspace }, live: false, persisted: true }]
+      // A main session plus its subagent child: the panel folds children by
+      // `parentSessionId` and tags the subagent kind from `origin`.
+      return [
+        { header: { id: 'session-remote', createdAt: 1000, cwd: workspace }, live: false, persisted: true },
+        { header: { id: 'session-child', createdAt: 1100, cwd: workspace, parentSession: 'session-remote', origin: 'subagent' }, live: false, persisted: true },
+      ]
     },
     async readTitleSnapshots(ids) {
       return ids.map(sessionId => ({ sessionId, status: 'fulfilled', value: { title: { title: 'Remote session' } } }))
@@ -346,7 +366,14 @@ try {
   await meshB.call('device-alpha', 'workspaces/list', {})
   await meshB.call('device-alpha', 'summary', {})
   const after = meshA.peerViews().find(peer => peer.deviceId === 'device-beta')?.transfer
-  check('the phone RPC returns data', Array.isArray(sessions?.sessions) && sessions.sessions.length === 1, JSON.stringify(sessions).slice(0, 120))
+  check('the phone RPC returns data', Array.isArray(sessions?.sessions) && sessions.sessions.length === 2, JSON.stringify(sessions).slice(0, 120))
+  // sessions/list carries the parent link and the subagent kind, so the panel
+  // can fold child sessions under their parent instead of listing them flat.
+  const childEntry = sessions?.sessions?.find(session => session.id === 'session-child')
+  const mainEntry = sessions?.sessions?.find(session => session.id === 'session-remote')
+  check('sessions/list carries the parent session id', childEntry?.parentSessionId === 'session-remote', JSON.stringify(childEntry))
+  check('sessions/list carries the subagent origin', childEntry?.origin === 'subagent', JSON.stringify(childEntry))
+  check('a main session reports no parent and no origin', mainEntry?.parentSessionId === null && mainEntry?.origin === null, JSON.stringify(mainEntry))
   check('A counts served calls (A1)', (after?.calls ?? 0) >= before.calls + 3, JSON.stringify(after))
   check('A counts bytes received from the phone (A1)', (after?.receivedBytes ?? 0) > 0, JSON.stringify(after))
   check('A counts bytes sent to the phone (A1)', (after?.sentBytes ?? 0) > 0, JSON.stringify(after))

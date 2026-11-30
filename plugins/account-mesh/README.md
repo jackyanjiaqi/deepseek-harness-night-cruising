@@ -83,4 +83,19 @@ The settings page has a **Phone sign-in link (owner URL)** card for scheme-E own
 - **Credential vocabulary (task-39)**: the C-2 card is titled **Device pairing code (C-2)** and says it goes to the phone **Network page → Device trust** (it is *not* the Notification-approvals pairing code); the sign-in card is the plain **owner URL**, not a 6-digit code.
 
 
+## Remote workspace session tree (rc.24: child-session folding / auto-scroll / session filter / one filter dropdown)
+
+The panel's session tree and transcript pane gained three read-only display behaviors; the data plane adds one field, `origin`, to `sessions/list`:
+
+- **Child-session subtrees**: subagent sessions and Agent Teams shared-task-board teammates are both subagent sessions, folded under their parent by `parentSessionId` and **collapsed by default**; only a parent row with children shows the fold toggle on hover/focus, beside the copy-id button. The toggle sits in the row's inline flow (`.am-tree-inline-actions`) and **collapses to zero width at rest** (`max-width: 0`) so it never covers the title; on hover/focus it expands to `44px`. It reuses the compact copy button's styling and glyphs (`▸`/`▾`, text glyphs, no hand-drawn SVG). Children whose cwd differs still hang under the parent; orphan children stay as plain rows.
+- **Auto-scroll to bottom**: the switch is **on by default**; a newly opened session **jumps instantly** to its bottom (`scrollTop = scrollHeight`, no smooth traversal that would read as scrolling up first), and a "load more" append scrolls again so the reader stays at the new bottom.
+- **Session filter**: by title / session id / peer device name plus a date bucket (all / today / last 3 days / last 7 days); dates test main sessions only, children are exempt; a main session outside the window is hidden entirely. **A hit on a child session** pulls its parent chain back and opens down to the hit, keeping the device → workspace → main session → child session hierarchy.
+- **The filter row never wraps**: when it runs out of room the date buckets and the clear action move into the right-aligned "…" list (a wide pane returns them to the row at 520px and up).
+- **One "Filters · N" dropdown holds three switches (all checked by default)**: hide devices-workspaces without sessions, filter mobile devices, filter offline devices. The trigger shows how many are active; an outside press or `Escape` closes it, and closing only hides the menu, so every switch keeps its checked state and accessible name in the tree.
+- **No-match line rule**: unchecked never shows "No matching sessions"; it appears only when the hide-empty rule is checked and every device is hidden.
+- **"Filter mobile devices"**: peers reporting `deviceType === 'phone'` leave the device list; peers with no reported type (older plugins) stay visible.
+- **"Filter offline devices"**: only reachable peers stay listed; a trusted device that never connected no longer gets its own block.
+- **Title alignment**: the panel title and the "Sessions" heading below it share an 18px left inset (on macOS the frame clearance adds on top).
+- To take effect: refreshing the page applies `client.js`; the **version needs the `account-mesh` row switched off and on** (HMR re-activation) or a DSH restart.
+
 State lives in `$DSH_HOME/account-mesh/` (`identity.json`, `peers.json`, `tickets.json`, `mesh.log`, all `0600`).

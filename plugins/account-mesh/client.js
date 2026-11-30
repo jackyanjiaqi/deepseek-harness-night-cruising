@@ -139,6 +139,11 @@ window.__ModuleLoader__.load({
         trajectoryTab: '轨迹',
         sessionIdLabel: '会话 ID',
         copySessionId: '复制会话 ID',
+        childSessionsLabel: '子会话',
+        childSessionsCount: '{n} 个子会话',
+        expandChildSessions: '展开子会话',
+        collapseChildSessions: '收起子会话',
+        subagentSessionTag: '子agent',
         copied: '已复制',
         copyFailed: '复制失败',
         messageEvent: '消息',
@@ -165,6 +170,8 @@ window.__ModuleLoader__.load({
         sessionBytesLabel: '数据量',
         forceRefresh: '强制刷新',
         forceRefreshHint: '强制刷新绕过缓存，重新从对端拉取会话数据。',
+        autoScrollToBottom: '自动滑到底端',
+        autoScrollHint: '新打开的会话加载完成后自动滚动到最底端。',
         fromCache: '缓存',
         fromRemote: '远端',
         peerVersionLabel: '插件版本',
@@ -247,6 +254,24 @@ window.__ModuleLoader__.load({
         vaultUsage: '已加密 {bytes} · {entries} 个容器',
         vaultClear: '清空保险柜',
         vaultCleared: '保险柜已清空',
+        sessionFilterPlaceholder: '筛选会话：标题 / 会话 ID / 设备名',
+        sessionFilterToday: '今天',
+        sessionFilter3d: '最近 3 天',
+        sessionFilter7d: '最近 7 天',
+        sessionFilterAll: '全部',
+        sessionFilterClear: '清除筛选',
+        sessionFilterNoMatch: '没有匹配的会话',
+        sessionFilterHint: '{n} 个会话在筛选结果中',
+        hideEmptyNodes: '隐藏无会话的设备-工作空间',
+        hideEmptyNodesHint: '勾选后，筛选结果里没有会话的工作空间与该设备逐级隐藏，避免空节点占用空间。',
+        filterMobileDevices: '过滤移动设备',
+        filterMobileDevicesHint: '勾选后，设备列表里的移动端（手机）设备不展示；桌面设备照常显示。',
+        filterOfflineDevices: '过滤离线设备',
+        filterOfflineDevicesHint: '勾选后，离线设备（含尚未连上的已信任设备）不展示；在线设备照常显示。',
+        filterMenuLabel: '过滤',
+        filterMoreLabel: '更多',
+        filterMoreHint: '放不下这一行时，日期筛选与清除筛选收进这里。',
+        filterMenuHint: '把「隐藏无会话节点」「过滤移动设备」「过滤离线设备」三个开关收进一个下拉列表。',
       },
       en: {
         title: 'Account mesh',
@@ -366,6 +391,11 @@ window.__ModuleLoader__.load({
         trajectoryTab: 'Trajectory',
         sessionIdLabel: 'Session ID',
         copySessionId: 'Copy session ID',
+        childSessionsLabel: 'Child sessions',
+        childSessionsCount: '{n} child session(s)',
+        expandChildSessions: 'Expand child sessions',
+        collapseChildSessions: 'Collapse child sessions',
+        subagentSessionTag: 'subagent',
         copied: 'Copied',
         copyFailed: 'Copy failed',
         messageEvent: 'Message',
@@ -392,6 +422,8 @@ window.__ModuleLoader__.load({
         sessionBytesLabel: 'Data',
         forceRefresh: 'Force refresh',
         forceRefreshHint: 'Force refresh bypasses the cache and pulls the session data again.',
+        autoScrollToBottom: 'Auto-scroll to bottom',
+        autoScrollHint: 'A newly opened session scrolls to the bottom once its content has loaded.',
         fromCache: 'cached',
         fromRemote: 'remote',
         peerVersionLabel: 'Plugin version',
@@ -474,6 +506,24 @@ window.__ModuleLoader__.load({
         vaultUsage: '{bytes} encrypted · {entries} containers',
         vaultClear: 'Clear vault',
         vaultCleared: 'Vault cleared',
+        sessionFilterPlaceholder: 'Filter sessions: title / session ID / device',
+        sessionFilterToday: 'Today',
+        sessionFilter3d: 'Last 3 days',
+        sessionFilter7d: 'Last 7 days',
+        sessionFilterAll: 'All',
+        sessionFilterClear: 'Clear filter',
+        sessionFilterNoMatch: 'No matching sessions',
+        sessionFilterHint: '{n} sessions in the filtered tree',
+        hideEmptyNodes: 'Hide devices and workspaces without sessions',
+        hideEmptyNodesHint: 'When checked, workspaces and their device with no matching session are hidden level by level, so empty nodes take no room.',
+        filterMobileDevices: 'Filter mobile devices',
+        filterMobileDevicesHint: 'When checked, mobile (phone) devices leave the device list; desktop devices stay.',
+        filterOfflineDevices: 'Filter offline devices',
+        filterOfflineDevicesHint: 'When checked, offline devices (including trusted devices that never connected) leave the list; online devices stay.',
+        filterMenuLabel: 'Filters',
+        filterMoreLabel: 'More',
+        filterMoreHint: 'Date buckets and the clear action move here when the row runs out of room.',
+        filterMenuHint: 'All three list switches — empty nodes, mobile devices, and offline devices — in one dropdown.',
       },
     }
 
@@ -546,6 +596,9 @@ window.__ModuleLoader__.load({
       // Row meta hugs the right edge; the copy affordance floats over it on
       // hover/focus instead of reserving a permanent slot beside the title.
       treeMetaRight: { color: 'var(--dsw-alias-label-secondary)', fontSize: secondaryFont, flex: 'none', marginLeft: 'auto' },
+      // Flow-space hover action beside the row meta: zero width and no padding
+      // at rest, real width on hover/focus (PANEL_CSS drives the transition).
+      treeInlineActions: { display: 'inline-flex', alignItems: 'center', flex: 'none', marginLeft: '6px' },
       treeActions: { position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center' },
       msg: { padding: '10px 16px', borderBottom: '1px solid var(--dsw-alias-border-l2)' },
       msgRole: { fontSize: secondaryFont, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--dsw-alias-label-secondary)', marginBottom: '4px' },
@@ -569,6 +622,39 @@ window.__ModuleLoader__.load({
       paneHead: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '8px 10px', borderBottom: '1px solid var(--dsw-alias-border-l2)', position: 'sticky', top: 0, background: 'var(--dsw-alias-bg-layer-1)', zIndex: 1 },
       paneTitle: { fontSize: contentFont, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
       paneSub: { color: 'var(--dsw-alias-label-secondary)', fontSize: secondaryFont, flex: 'none', minWidth: 0, padding: '4px 10px 8px', lineHeight: secondaryLine },
+      // Session-list filter bar: text query plus a date bucket, above the tree.
+      // Relative so the dropdown below can right-align to the pane edge even
+      // when its trigger wraps onto a later row.
+      filterBar: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', padding: '6px 10px 8px', position: 'relative' },
+      filterInput: { minWidth: 0, flex: '1 1 72px', width: 'auto' },
+      // Filter checkboxes: a small inline label that keeps the host's secondary
+      // tier, so the filter bar reads as one quiet control row.
+      filterCheck: { display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: secondaryFont, color: 'var(--dsw-alias-label-secondary)', cursor: 'pointer', flex: 'none', whiteSpace: 'nowrap' },
+      // One dropdown trigger carries the three list switches, so the filter bar
+      // stays a single quiet row. The menu floats under the bar, flush with the
+      // pane's right edge, and is only hidden (never unmounted), keeping every
+      // switch's label and checked state in the tree while it is closed.
+      filterMenuWrap: { flex: 'none', display: 'inline-flex' },
+      filterMenu: {
+        position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 20,
+        flexDirection: 'column', alignItems: 'flex-start', gap: '7px',
+        minWidth: '236px', padding: '9px 11px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 'var(--dsw-radius-md, 8px)',
+        boxShadow: '0 10px 26px rgba(0, 0, 0, .18)',
+      },
+      // Rows inside the overflow list: the checked date bucket carries the same
+      // quiet hover/focus affordance as the other menu buttons.
+      filterMenuItem: {
+        font: 'inherit', fontSize: secondaryFont, cursor: 'pointer', width: '100%',
+        display: 'flex', alignItems: 'center', gap: '4px',
+        padding: '4px 8px', borderRadius: 'var(--dsw-radius-sm, 6px)',
+        border: '1px solid transparent', background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)', textAlign: 'left', whiteSpace: 'nowrap',
+      },
+      filterMenuItemActive: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600, background: 'var(--dsw-alias-interactive-bg-hover)' },
+      filterMenuRule: { width: '100%', borderTop: '1px solid var(--dsw-alias-border-l2)', margin: '2px 0' },
       tabBar: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', padding: '8px 10px', borderBottom: '1px solid var(--dsw-alias-border-l2)', position: 'sticky', top: 0, background: 'var(--dsw-alias-bg-layer-1)', zIndex: 1 },
       tab: (active) => ({
         font: 'inherit', fontSize: secondaryFont, cursor: 'pointer', padding: '4px 14px', borderRadius: 'var(--dsw-radius-sm, 6px)',
@@ -2954,19 +3040,23 @@ var qrcode = function() {
 
     /** Hover/focus affordances the inline style objects cannot express. */
     const PANEL_CSS = `
-      .am-panel-head { padding: 12px 16px; }
+      /* The head's inset matches the tree pane's own headings: the pane adds
+         8px of frame padding and its head adds 10px, so this title starts at
+         the same x as the "会话" title below it. */
+      .am-panel-head { padding: 12px 16px; padding-inline-start: 18px; }
       /* macOS desktop: the main panel can reach the top-left corner while the
          sidebar is collapsed, so the head yields the traffic-light band. The
-         clearance replaces the ordinary inset instead of stacking on it, and
-         the rule stays inert on every other platform. */
+         clearance adds to the heading inset instead of stacking on the whole
+         shorthand, and the rule stays inert on every other platform. */
       html[data-platform="darwin"] .am-panel-head {
         padding-top: var(--dsh-frame-top-clearance, 0px);
-        padding-inline-start: var(--dsh-frame-leading-clearance, 0px);
+        padding-inline-start: calc(var(--dsh-frame-leading-clearance, 0px) + 18px);
       }
       .am-button { background: var(--dsw-alias-bg-layer-1); }
       .am-copy { background: var(--dsw-alias-bg-layer-1); }
       .am-tab { background: var(--dsw-alias-bg-layer-1); }
       .am-tab-active, .am-tree-row-active { background: var(--dsw-alias-interactive-bg-hover); }
+      .am-filter-menu-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
       .am-tree-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
       .am-tree-row:has(.am-tree-button:focus-visible) { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
       .am-tree-button:focus-visible { outline: none; }
@@ -2983,6 +3073,25 @@ var qrcode = function() {
       .am-tree-actions { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
       .am-tree-row:hover .am-tree-actions, .am-tree-row:focus-within .am-tree-actions { opacity: 1; pointer-events: auto; }
       .am-tree-row:hover .am-tree-meta, .am-tree-row:focus-within .am-tree-meta { padding-right: 30px; }
+      /* The child-session fold toggle sits in flow beside the meta instead of
+         over the row. At rest it collapses to zero width and zero padding, so
+         the row reads exactly like a row without children; on hover or focus it
+         expands to the same size as the compact copy button it sits next to.
+         Width (not opacity) drives the reveal, so the button never covers the
+         title, and the meta shifts left only while the button is shown. */
+      .am-tree-inline-actions { max-width: 0; overflow: hidden; margin-left: 0; transition: max-width 120ms ease, margin-left 120ms ease; }
+      .am-tree-inline-actions > .am-subtree-toggle { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+      .am-tree-row:hover .am-tree-inline-actions,
+      .am-tree-row:focus-within .am-tree-inline-actions { max-width: 44px; margin-left: 6px; }
+      .am-tree-row:hover .am-tree-inline-actions > .am-subtree-toggle,
+      .am-tree-row:focus-within .am-tree-inline-actions > .am-subtree-toggle { opacity: 1; pointer-events: auto; }
+      /* Child-session subtree: a fold line drawn in the indent gutter keeps the
+         parent-child relation readable without extra glyphs in the rows. */
+      .am-tree-sub { position: relative; }
+      .am-tree-sub::before {
+        content: ''; position: absolute; left: 20px; top: 0; bottom: 10px;
+        border-left: 1px solid var(--dsw-alias-border-l2);
+      }
       /* Only a label wider than its box scrolls: the inner text keeps its full
          width (no ellipsis) and slides left until its end is visible. The
          overflow flag is measured on hover, so short labels never animate.
@@ -3169,8 +3278,11 @@ var qrcode = function() {
       ])
     }
 
-    /** Session hover details: full title, id, cwd, created time, live state and data volume. */
-    function sessionDetail(session, t, totals) {
+    /**
+     * Session hover details: full title, id, cwd, created time, live state,
+     * data volume, and the parent/child relation when the session has one.
+     */
+    function sessionDetail(session, t, totals, relation) {
       const total = totals?.totalBytes ?? session.totalBytes
       return detailText([
         [t('untitled'), session.title || t('untitled')],
@@ -3179,7 +3291,156 @@ var qrcode = function() {
         [t('sessionCreatedLabel'), session.createdAt ? formatTime(session.createdAt) : null],
         [t('sessionLiveLabel'), session.live ? t('sessionLiveValue') : null],
         [t('sessionBytesLabel'), total != null ? formatBytes(total) : null],
+        // detailText drops a pair whose value is empty, so every relation line
+        // keeps a fixed label and puts the presence test on the value column:
+        // a null label would otherwise print as "null: ...".
+        [t('childSessionsLabel'),
+          relation?.parentId ? `${t('sessionIdLabelShort')}: ${relation.parentId}${relation.parentTitle ? ` · ${relation.parentTitle}` : ''}` : null],
+        [t('sessionIdLabelShort'),
+          relation?.parentId ? childSessionLabel(session, t) : null],
+        [t('childSessionsLabel'),
+          relation?.children?.length ? fill(t('childSessionsCount'), { n: relation.children.length }) : null],
       ])
+    }
+
+    /**
+     * What a DSH `parentSession` header field means on a session row.
+     * Child sessions (subagent runs, including Agent Teams shared-task-board
+     * teammates: DSH creates teammates with the subagent tools, so a teammate
+     * is an ordinary subagent session with `parentSession` set) point at their
+     * direct creator; `origin: 'subagent'` tags those headers. A seeded fork
+     * (continue/fork of a session) carries `parentSession` and `isSeeded` but no
+     * `origin`, so it is not a subagent child even though it shares the field.
+     * `origin` is optional here because older peers' sessions/list may omit it;
+     * with the key absent, a row is treated as a child session rather than
+     * asserting which kind it is. An explicit `origin: null` means the header
+     * had no origin, which is exactly the seeded-fork case, so it is not a child
+     * kind at all.
+     */
+    function childSessionKind(session) {
+      if (session.origin === 'subagent') return 'subagent'
+      if (Object.hasOwn(session, 'origin')) return null
+      return 'child'
+    }
+
+    /**
+     * One line naming what a child session is: the subagent kind (which is also
+     * how Agent Teams teammates are created — a teammate is an ordinary
+     * subagent session from its Team Lead), or the neutral child kind when the
+     * peer does not report `origin`. A teammate cannot be told apart from a
+     * plain subagent from `sessions/list` alone, because Team mode is recorded
+     * on the root session, not on the child header.
+     */
+    function childSessionLabel(session, t) {
+      const kind = childSessionKind(session)
+      if (kind === 'subagent') return t('subagentSessionTag')
+      if (kind === 'child') return t('childSessionsLabel')
+      return null
+    }
+
+    /** Main session: the tree's top-level row, with no parent session id. */
+    function isMainSession(session) {
+      const parentId = session.parentSessionId
+      return parentId === null || parentId === undefined || parentId === ''
+    }
+
+    /**
+     * Index a peer's sessions by their direct parent. Every child points at its
+     * exact creator, so nesting follows the `parentSessionId` chain as deep as
+     * the chain goes. A child whose parent is not in this peer's sessions is
+     * left unindexed: it stays a plain top-level session under its own cwd, so
+     * a session never disappears from the tree.
+     */
+    function indexChildSessions(sessions) {
+      const present = new Map(sessions.map(session => [session.id, session]))
+      const childrenOf = new Map()
+      for (const session of sessions) {
+        const parentId = session.parentSessionId
+        if (isMainSession(session) || !present.has(parentId)) continue
+        const siblings = childrenOf.get(parentId) ?? []
+        siblings.push(session)
+        childrenOf.set(parentId, siblings)
+      }
+      for (const siblings of childrenOf.values()) siblings.sort(compareSessions)
+      return childrenOf
+    }
+
+    /**
+     * Rows of one peer's workspace tree. Main sessions keep their workspace
+     * placement; child sessions leave the workspace's flat list and hang under
+     * their parent instead, so a child whose cwd differs from its parent's (and
+     * therefore grouped into another workspace) still appears under the parent
+     * rather than as a separate top-level row. A workspace keeps a row only when
+     * it owns at least one main session; the parent's own row count includes its
+     * descendants.
+     */
+    function buildWorkspaceTree(workspace, workspaces, childrenOf, keep, promoteChildMatches = false) {
+      // /api/tree carries bare workspace nodes; the panel's entries wrap one as
+      // `entry.workspace`. Both shapes resolve to the same id/path pair.
+      const pathOf = new Map(workspaces.map(entry => {
+        const node = entry.workspace ?? entry
+        return [node.id, node.path ?? null]
+      }))
+      /**
+       * Does a search hit sit anywhere below this session? When a query matches a
+       * child session, the matched row alone would lose its host: the tree only
+       * nests children under a rendered parent, so every ancestor has to come
+       * back as a host row and open up to the hit, keeping the normal
+       * device → workspace → main session → child session chain.
+       */
+      const matchesBelow = (session, seen) => {
+        if (seen.has(session.id)) return false
+        seen.add(session.id)
+        return (childrenOf.get(session.id) ?? []).some(child =>
+          keep(child) || matchesBelow(child, seen))
+      }
+      const hostsHit = session => promoteChildMatches && matchesBelow(session, new Set())
+      const keepRow = session => keep(session) || hostsHit(session)
+      const treeOf = (parentId, depth, seen) => {
+        if (seen.has(parentId)) return []
+        seen.add(parentId)
+        return (childrenOf.get(parentId) ?? [])
+          .filter(child => keepRow(child))
+          .map(child => ({
+            session: child,
+            depth,
+            path: child.cwd ?? pathOf.get(workspace.id) ?? null,
+            // A parent opened only because a descendant matched must show that
+            // hit without a manual fold; an explicit collapse still wins there.
+            forceOpen: hostsHit(child),
+            children: treeOf(child.id, depth + 1, seen),
+          }))
+      }
+      // A main session owns a top-level row. An orphan child (its parent is not
+      // in the peer's list) has no host row, so it stays a plain session row in
+      // its own workspace instead of vanishing from the tree; a child with a
+      // present parent is never listed here, only under that parent.
+      const rows = [...(workspace.sessions ?? [])]
+        .filter(session => isMainSession(session) || !childrenOf.has(session.parentSessionId))
+        .sort(compareSessions)
+        .map(session => ({
+          session,
+          depth: 2,
+          path: session.cwd ?? pathOf.get(workspace.id) ?? null,
+          forceOpen: hostsHit(session),
+          children: isMainSession(session) ? treeOf(session.id, 3, new Set()) : [],
+        }))
+      // Text and date filters keep only matching rows. A date bucket tests main
+      // sessions alone: a parent whose createdAt falls outside the window keeps
+      // no row, so its children lose their host and are hidden with it. A text
+      // hit on a descendant is the exception (see `hostsHit`).
+      return rows.filter(node => keepRow(node.session))
+    }
+
+    /** Descendants in a folded subtree, parents before their children. */
+    function descendantSessions(treeOf) {
+      const rows = []
+      const walk = (node) => {
+        rows.push(node.session)
+        for (const child of node.children) walk(child)
+      }
+      for (const node of treeOf) walk(node)
+      return rows
     }
 
     function fill(template, values) {
@@ -3212,6 +3473,70 @@ var qrcode = function() {
       const live = (right.live === true ? 1 : 0) - (left.live === true ? 1 : 0)
       if (live !== 0) return live
       return (Number(right.createdAt) || 0) - (Number(left.createdAt) || 0)
+    }
+
+    const SESSION_FILTER_DAYS = [0, 1, 3, 7]
+    // The filter dropdown's stable DOM id; the trigger points its
+    // `aria-controls` at this one group. The overflow list below the row gets
+    // its own id for the same reason.
+    const FILTER_MENU_ID = 'am-filter-menu'
+    const FILTER_MORE_ID = 'am-filter-more'
+    // The filter row never wraps. Below this pane width the date buckets and the
+    // clear action move into the "…" overflow list; at or above it they fit on
+    // one line beside the query box, the overflow trigger, and the switch menu.
+    const FILTER_BAR_INLINE_MIN_WIDTH = 520
+    const DAY_MS = 86_400_000
+
+    /**
+     * Start of the local calendar day for `ms`; `bucket` 1 is today, 3 and 7 are
+     * rolling windows. The date test uses the browser time zone, never a UTC
+     * day boundary, and runs only on main sessions (no parentSessionId).
+     */
+    function sessionDateFloor(bucket, now) {
+      if (bucket === 1) return new Date(now).setHours(0, 0, 0, 0)
+      return now - bucket * DAY_MS
+    }
+
+    /**
+     * Session-tree filter: text query (title / session id / device name) plus a
+     * date bucket (all / today / last 3 days / last 7 days). Date buckets test
+     * main sessions only (`parentSessionId` empty); a child rides along with its
+     * parent, so it is never date-filtered, and a device-name hit admits every
+     * main session under that peer.
+     */
+    function createSessionFilter({ query, dateBucket, now }) {
+      const needle = String(query ?? '').trim().toLowerCase()
+      const matchesText = value => String(value ?? '').toLowerCase().includes(needle)
+      /** Date bucket test for a main session: local-day floor for today, rolling windows otherwise. */
+      const matchesDate = session => sessionDateFloor(dateBucket, now) <= (Number(session.createdAt) || 0)
+      /** Does this peer's own identity (name / shortId / deviceId) match the query? */
+      const peerMatches = peer => matchesText(peer.name) || matchesText(peer.shortId) || matchesText(peer.deviceId)
+      /**
+       * Session-row test. The date bucket applies to main sessions only; a child
+       * session rides along with its parent and is not date-filtered. Text
+       * applies to every row; a device-name hit lets every main session under
+       * that peer through.
+       */
+      const matchesSession = (session, peer, isMainRow) => {
+        if (isMainRow && dateBucket > 0 && !matchesDate(session)) return false
+        if (needle === '') return true
+        if (matchesText(session.title) || matchesText(session.id)) return true
+        return peerMatches(peer) && isMainRow
+      }
+      /**
+       * Keep test for the shared tree builder (`buildWorkspaceTree`). Main
+       * sessions take both filters; child sessions skip the date bucket, and a
+       * device-name hit never promotes a child to a top-level row.
+       */
+      const keepFor = peer => session => matchesSession(session, peer, isMainSession(session))
+      /**
+       * A text query that matches a child session pulls its ancestors back as
+       * host rows, so a hit never arrives without its device → workspace → main
+       * session chain. A date bucket alone does not promote: the windowed-out
+       * parent stays hidden and its children with it.
+       */
+      const promoteChildMatches = needle !== ''
+      return { active: needle !== '' || dateBucket > 0, keepFor, promoteChildMatches }
     }
 
     /** Newest session timestamp in a peer's tree; peers without sessions fall back to last seen. */
@@ -4146,7 +4471,7 @@ var qrcode = function() {
     }
 
     /** One tree row: hover tooltip carries full details, overflowing labels marquee on hover. */
-    function TreeRow({ depth, label, meta, active, expandable, expanded, onClick, actions, detail, icon }) {
+    function TreeRow({ depth, label, meta, active, expandable, expanded, onClick, actions, inlineActions, detail, icon }) {
       const nameRef = React.useRef(null)
       const textRef = React.useRef(null)
       // Measure on hover: only a label wider than its box scrolls, so short
@@ -4185,8 +4510,99 @@ var qrcode = function() {
           icon ? h('span', { style: styles.treeIcon }, icon) : null,
           h('span', { ref: nameRef, style: styles.treeName, className: 'am-tree-name' },
             h('span', { ref: textRef, className: 'am-tree-text' }, label)),
+          // Flow-space hover action: it takes its real width on hover/focus and
+          // collapses to zero width otherwise, so the title and meta keep the
+          // full row when the row is at rest and never overlap the button.
+          inlineActions
+            ? h('span', { style: styles.treeInlineActions, className: 'am-tree-inline-actions' }, inlineActions)
+            : null,
           meta ? h('span', { style: styles.treeMetaRight, className: 'am-tree-meta' }, meta) : null),
         actions ? h('span', { style: styles.treeActions, className: 'am-tree-actions' }, actions) : null)
+    }
+
+    /**
+     * Fold state of one child-session subtree. Unlike peers and workspaces
+     * (open unless explicitly closed), a subtree is closed until it is
+     * explicitly opened, so child sessions stay hidden by default.
+     */
+    const subtreeKey = sessionId => `sub:${sessionId}`
+
+    /** Toggle one child-session subtree without touching the default-open keys. */
+    function toggleSubtree(setExpanded, sessionId, open) {
+      const key = subtreeKey(sessionId)
+      // The caller passes what the row currently shows: a search hit can force a
+      // folded parent open even though no explicit `true` is stored, so flipping
+      // the stored value alone would leave the toggle visually dead.
+      setExpanded(current => ({ ...current, [key]: !open }))
+    }
+
+    /**
+     * Session rows of one peer workspace, folded by parent. A parent session's
+     * own row keeps its copy button and gains a fold toggle beside it (inside
+     * `.am-tree-actions`, so it shows only on hover/focus); its child subtree is
+     * rendered as siblings of the row, indented one step deeper, so each child
+     * row keeps its own hover actions and can fold its own children in turn.
+     * A parent row sits at `depth`; its direct children at `depth + 1`.
+     */
+    function renderSessionTree({ rows, peerKey, depth, expanded, setExpanded, selection, onSelect, translate, sessionTotals }) {
+      const t = translate
+      // Hover relation: a child names its parent, and a parent names its whole
+      // folded subtree size (nested children included, like the row meta).
+      const relationOf = (session, children) => ({
+        parentId: session.parentSessionId ?? null,
+        parentTitle: null,
+        children: children.length > 0 ? descendantSessions(children) : [],
+      })
+      const renderRow = node => {
+        const session = node.session
+        const children = node.children
+        const foldKey = subtreeKey(session.id)
+        // A search hit below this row is force-opened so the match is visible
+        // without a manual fold; an explicit collapse still overrides it.
+        const open = expanded[foldKey] === true || (node.forceOpen === true && expanded[foldKey] !== false)
+        const active = selection?.peer === peerKey && selection?.sessionId === session.id
+        const total = sessionTotals.get(session.id)?.totalBytes ?? session.totalBytes
+        const meta = [
+          session.live ? t('live') : formatRelative(session.createdAt, t),
+          total != null ? formatBytes(total) : null,
+          // The parent's count covers its whole folded subtree (nested
+          // children included), so the number names everything the toggle hides.
+          children.length > 0 ? fill(t('childSessionsCount'), { n: descendantSessions(children).length }) : null,
+        ].filter(Boolean).join(' · ')
+        return h(React.Fragment, { key: session.id },
+          h(TreeRow, {
+            depth: node.depth,
+            label: session.title || t('untitled'),
+            meta,
+            detail: sessionDetail(session, t, sessionTotals.get(session.id), relationOf(session, children)),
+            active,
+            onClick: () => onSelect(session),
+            // The fold toggle lives in the row's flow, not the absolute hover
+            // strip: it collapses to zero width at rest and expands to its real
+            // width on hover/focus, so it never covers the title or meta. Its
+            // styling and glyph follow the compact copy button exactly.
+            inlineActions: children.length > 0
+              ? h('button', {
+                  style: { ...styles.copyButton, ...styles.copyIconButton },
+                  className: 'am-copy am-subtree-toggle',
+                  title: open ? t('collapseChildSessions') : t('expandChildSessions'),
+                  // Same count as the row meta: the whole folded subtree, so
+                  // the accessible label and the visible meta agree.
+                  'aria-label': fill(t('childSessionsCount'), { n: descendantSessions(children).length }),
+                  'aria-expanded': open,
+                  'data-subtree-toggle': session.id,
+                  'data-subtree-open': open ? 'true' : 'false',
+                  onClick: event => { event.stopPropagation(); toggleSubtree(setExpanded, session.id, open) },
+                }, open ? '▾' : '▸')
+              : null,
+            actions: h(CopyButton, { text: session.id, label: t('copySessionId'), t, compact: true }),
+          }),
+          open && children.length > 0
+            ? h('div', { className: 'am-tree-sub', 'data-subtree-of': session.id },
+                children.map(child => renderRow({ ...child, depth: node.depth + 1 })))
+            : null)
+      }
+      return rows.map(renderRow)
     }
 
     const MeshPanel = props => {
@@ -4208,7 +4624,54 @@ var qrcode = function() {
       const [staged, setStaged] = React.useState(false)
       // Known per-session data totals (from the remote index or a page total).
       const [sessionTotals, setSessionTotals] = React.useState(() => new Map())
+      // Session-list filter: text query and a date bucket (0 = all, else days).
+      const [filterQuery, setFilterQuery] = React.useState('')
+      const [filterDate, setFilterDate] = React.useState(0)
+      // Hide nodes with no matching session: on by default, so a filter that
+      // matches nothing in a workspace drops that workspace and its device too.
+      const [hideEmptyNodes, setHideEmptyNodes] = React.useState(true)
+      // Filter mobile devices: on by default, so the device list shows desktops
+      // only unless the user turns it off. A peer with no reported device type
+      // is not classified as mobile, so an old peer never disappears by guess.
+      const [filterMobileDevices, setFilterMobileDevices] = React.useState(true)
+      // Filter offline devices: on by default, so only reachable peers show.
+      // The pane renders offline peers as their own block with a retry button;
+      // hiding them keeps the list to what can actually be read right now.
+      const [filterOfflineDevices, setFilterOfflineDevices] = React.useState(true)
+      // Only one filter dropdown is open at a time: `'filters'` is the switch
+      // list, `'more'` the overflow list that saves the row from wrapping.
+      const [openFilterMenu, setOpenFilterMenu] = React.useState(null)
+      // Auto-scroll switch: on by default, so every newly opened session lands
+      // on its bottom edge once the transcript arrives.
+      const [autoScroll, setAutoScroll] = React.useState(true)
       const resizeRef = React.useRef(null)
+      // The transcript body's own overflow container; scrolling acts on it
+      // rather than on the window or the pane.
+      const transcriptScrollRef = React.useRef(null)
+      // Bounds of both filter dropdowns, so an outside press can tell whether a
+      // menu itself was the target.
+      const filterMenuRef = React.useRef(null)
+      const moreMenuRef = React.useRef(null)
+
+      // The filter dropdowns are light-dismiss: an outside press or Escape
+      // closes whichever is open. Both listeners run in the capture phase so a
+      // row's own handler cannot swallow the dismissal before it reaches them.
+      React.useEffect(() => {
+        if (openFilterMenu === null) return undefined
+        const contains = (ref, target) => ref.current && typeof ref.current.contains === 'function' && ref.current.contains(target)
+        const onPointerDown = event => {
+          if (!contains(filterMenuRef, event.target) && !contains(moreMenuRef, event.target)) setOpenFilterMenu(null)
+        }
+        const onKeyDown = event => {
+          if (event.key === 'Escape') setOpenFilterMenu(null)
+        }
+        document.addEventListener('pointerdown', onPointerDown, true)
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          document.removeEventListener('keydown', onKeyDown, true)
+        }
+      }, [openFilterMenu])
 
       const onSplitterDown = event => {
         if (event.button !== 0) return
@@ -4309,6 +4772,41 @@ var qrcode = function() {
         loadTranscript(selection, 0, false)
       }, [selection, loadTranscript])
 
+      /**
+       * Jump the transcript body to its bottom edge; no window scrolling and no
+       * smooth traversal. A smooth scroll from scrollTop 0 would animate through
+       * the whole transcript, which reads as scrolling up to the top first, so
+       * the jump is instant and lands on the last item at once.
+       */
+      const scrollTranscriptToBottom = () => {
+        const node = transcriptScrollRef.current
+        if (!node) return
+        node.scrollTop = node.scrollHeight
+      }
+
+      /**
+       * Auto-scroll after a session's transcript has arrived or been appended.
+       * Runs after the DOM is committed so `scrollHeight` already includes the
+       * rendered items. Opening a session scrolls once; a "load more" append
+       * scrolls again after the appended items are committed, so the reader
+       * continues at the new bottom instead of being stranded mid-list.
+       * Switching the switch back on scrolls once immediately.
+       */
+      const lastScrolledAtRef = React.useRef({ sessionId: null, at: -1 })
+      React.useEffect(() => {
+        const sessionId = selection?.sessionId
+        if (!autoScroll || !sessionId || !transcript) return
+        const node = transcriptScrollRef.current
+        if (!node) return
+        // Scroll on a newly opened session or on an appended window; the same
+        // transcript body without new items has nothing to scroll.
+        const at = transcript.items?.length ?? 0
+        const last = lastScrolledAtRef.current
+        if (last.sessionId === sessionId && last.at === at) return
+        lastScrolledAtRef.current = { sessionId, at }
+        scrollTranscriptToBottom()
+      }, [selection?.sessionId, transcript, autoScroll])
+
       /** Force refresh: bypass the Host cache and re-pull index and window from the peer. */
       const forceRefresh = async () => {
         if (!selection) return
@@ -4327,26 +4825,106 @@ var qrcode = function() {
       const isOpen = key => expanded[key] !== false
 
       const peers = [...(tree?.peers ?? [])].sort(comparePeers)
-      const offlinePeers = peers.filter(peer => peer.online !== true)
-      const verifiedPeers = peers.filter(peer => peer.online === true && !peer.error)
+      // With `filterMobileDevices` on (the default), phones leave the device
+      // list entirely: no device block, no offline block, no session count. Only
+      // an explicit `deviceType: 'phone'` is dropped, so a peer that reports no
+      // device type (an older plugin) keeps its block instead of vanishing.
+      const shownDevicePeers = filterMobileDevices
+        ? peers.filter(peer => peer.deviceType !== 'phone')
+        : peers
+      // With `filterOfflineDevices` on (the default), only reachable peers stay:
+      // the offline block (including a trusted device that never connected) is
+      // dropped entirely, so the pane lists what can be read right now. Turning
+      // it off brings the offline block and its retry button back.
+      const reachablePeers = filterOfflineDevices
+        ? shownDevicePeers.filter(peer => peer.online === true)
+        : shownDevicePeers
+      const offlinePeers = reachablePeers.filter(peer => peer.online !== true)
+      const verifiedPeers = reachablePeers.filter(peer => peer.online === true && !peer.error)
       /**
        * Filtered tree: sessions that carry neither a title nor a known byte
        * total are dropped, and a workspace whose every session was dropped is
        * dropped too. Peers stay listed even when nothing survives, so the pane
        * shows an empty state instead of losing the device.
        */
-      const visibleWorkspaces = peer => (peer.workspaces ?? [])
-        .map(workspace => ({
-          workspace,
-          sessions: [...(workspace.sessions ?? [])]
-            .filter(session => isVisibleSession(session, sessionTotals, t))
-            .sort(compareSessions),
-        }))
-        .filter(entry => entry.sessions.length > 0)
-      const totalSessions = verifiedPeers.reduce(
-        (sum, peer) => sum + visibleWorkspaces(peer).reduce((count, entry) => count + entry.sessions.length, 0),
+      const sessionFilter = createSessionFilter({ query: filterQuery, dateBucket: filterDate, now: Date.now() })
+      /**
+       * Filtered tree. `sessions` is the list the workspace owns (main sessions
+       * only: child sessions hang under their parent instead of occupying a
+       * workspace row), `matched` counts its visible sessions, and `tree` is
+       * the folded row list that renderSessionTree renders: main sessions as
+       * top-level rows, child sessions under their parent.
+       *
+       * Without a filter, sessions that carry neither a title nor a known byte
+       * total are dropped, and a workspace whose every session was dropped is
+       * dropped too. Peers stay listed even when nothing survives, so the pane
+       * shows an empty state instead of losing the device.
+       *
+       * While the session filter is active, every peer and every workspace node
+       * is kept by default (a workspace with no matching row still renders with
+       * a zero count). With `hideEmptyNodes` on (the default), the same level-by-
+       * level rule applies to a filtered tree: a workspace with no matching row
+       * is dropped, and a device whose every workspace was dropped is dropped
+       * too, so filtering never leaves empty nodes taking room.
+       */
+      const visibleWorkspaces = peer => {
+        const workspaces = peer.workspaces ?? []
+        // Every session of this peer, noise filter only: a child whose parent
+        // sits in another workspace must still nest under that parent, and the
+        // text/date filters are applied by the builder below.
+        const allSessions = workspaces.flatMap(workspace => workspace.sessions ?? [])
+        const entries = workspaces.map(workspace => {
+          // Noise filter first: title-less zero-byte sessions never reach a row.
+          const visible = (workspace.sessions ?? []).filter(session => isVisibleSession(session, sessionTotals, t))
+          // Text and date filter keep test, composed with the noise filter.
+          const filterKeep = sessionFilter.keepFor(peer)
+          const keep = session => isVisibleSession(session, sessionTotals, t) && filterKeep(session)
+          const matched = visible.filter(filterKeep)
+          // Child sessions are indexed from every visible session of the peer,
+          // so a child whose parent sits in another workspace still nests under
+          // that parent; date buckets test main sessions only.
+          const childrenOf = indexChildSessions(allSessions)
+          // The builder renders main sessions as top-level rows and nests child
+          // sessions under their parent. Text and date filters keep only matching
+          // rows: a parent outside the date window keeps no row, so its children
+          // lose their host and are hidden with it.
+          // It takes the raw workspace list so path fallbacks resolve.
+          const tree = buildWorkspaceTree(workspace, workspaces, childrenOf, keep, sessionFilter.promoteChildMatches)
+          return {
+            workspace,
+            // The workspace count names the rows this workspace owns: its main
+            // session rows after every filter, not its child descendants.
+            sessions: tree.map(node => node.session),
+            matched: matched.length,
+            tree,
+          }
+        })
+        if (sessionFilter.active && !hideEmptyNodes) return entries
+        return entries.filter(entry => entry.tree.length > 0)
+      }
+      // Peers with no surviving workspace leave the pane while `hideEmptyNodes`
+      // is on, so a filter matching one device does not keep the other devices'
+      // empty structure. Offline peers keep their own block as before.
+      const shownPeers = hideEmptyNodes
+        ? verifiedPeers.filter(peer => visibleWorkspaces(peer).length > 0)
+        : verifiedPeers
+      const totalSessions = shownPeers.reduce(
+        (sum, peer) => sum + visibleWorkspaces(peer).reduce(
+          (count, entry) => count + descendantSessions(entry.tree).length,
+          0,
+        ),
         0,
       )
+      // How many of the three list switches are on: the dropdown trigger shows
+      // it so the closed menu still reports the active filter strength.
+      const activeFilterCount = (hideEmptyNodes ? 1 : 0) + (filterMobileDevices ? 1 : 0) + (filterOfflineDevices ? 1 : 0)
+      // The row stays a single line: wide panes fit the four date buckets beside
+      // the query box, narrower panes fold them (and the clear action) into "…".
+      const filterMenuOpen = openFilterMenu === 'filters'
+      const moreMenuOpen = openFilterMenu === 'more'
+      const showDateTabs = treeWidth >= FILTER_BAR_INLINE_MIN_WIDTH
+      const moreItemCount = (showDateTabs ? 0 : SESSION_FILTER_DAYS.length) + (sessionFilter.active ? 1 : 0)
+      const moreMenuActive = showDateTabs ? sessionFilter.active : (filterDate !== 0 || sessionFilter.active)
       const retry = async deviceId => {
         try {
           await post('reconnect', { deviceId })
@@ -4443,7 +5021,7 @@ var qrcode = function() {
           progress ? h('div', { style: { ...styles.hint, padding: '6px 14px' } }, progress) : null,
           staged ? h('div', { style: { ...styles.hint, padding: '0 14px 6px' } }, t('fetchDialogReady')) : null,
           fetchError ? h('div', { style: { ...styles.error, padding: '6px 14px' } }, `${t('fetchFailed')}: ${fetchError}`) : null,
-          h('div', { style: { flex: 1, overflow: 'auto' } },
+          h('div', { ref: transcriptScrollRef, style: { flex: 1, overflow: 'auto' } },
             content.length === 0
               ? h('div', { style: styles.empty }, view === 'conversation' ? t('emptyConversation') : t('emptyTrajectory'))
               : null,
@@ -4468,7 +5046,7 @@ var qrcode = function() {
         h('div', { style: styles.panelHead, className: 'am-panel-head' },
           h('span', { style: { ...styles.title, margin: 0 } }, t('panelTitle')),
           h(Chip, { tone: 'off' }, t('readOnlyTag')),
-          h('span', { style: styles.treeMeta }, fill(t('devicesCount'), { n: verifiedPeers.length })),
+          h('span', { style: styles.treeMeta }, fill(t('devicesCount'), { n: shownPeers.length })),
           h('span', { style: { flex: 1 } }),
           error ? h('span', { style: styles.treeMeta }, `${t('error')}: ${error}`) : null,
           h('button', { style: styles.button, className: 'am-button', onClick: () => loadTree() }, t('refresh'))),
@@ -4476,13 +5054,162 @@ var qrcode = function() {
           h('div', { style: styles.treePane(treeWidth) },
             h('div', { style: styles.paneHead },
               h('span', { style: styles.paneTitle }, t('sessionsPane')),
-              h('span', { style: styles.treeMeta, title: fill(t('sessionsCount'), { n: totalSessions }) },
-                tree === null ? t('waiting') : String(totalSessions))),
+              h('span', {
+                style: styles.treeMeta,
+                title: sessionFilter.active ? t('sessionFilterHint') : fill(t('sessionsCount'), { n: totalSessions }),
+              }, tree === null ? t('waiting') : String(totalSessions))),
             h('div', { style: styles.paneSub }, t('panelHint')),
-            verifiedPeers.length === 0 && tree !== null
+            // Filter bar: text query over titles/session ids/device names plus a
+            // date bucket. It only narrows session rows; peer and workspace nodes
+            // stay listed so the tree keeps its shape while filtering.
+            h('div', { style: styles.filterBar },
+              h('input', {
+                type: 'search',
+                style: { ...styles.input, ...styles.filterInput },
+                className: 'am-input am-filter-input',
+                value: filterQuery,
+                placeholder: t('sessionFilterPlaceholder'),
+                'aria-label': t('sessionFilterPlaceholder'),
+                onChange: event => setFilterQuery(event.currentTarget.value),
+                onKeyDown: event => {
+                  if (event.key === 'Escape') setFilterQuery('')
+                },
+              }),
+              // Wide panes fit the four date buckets on the row; narrower panes
+              // fold them into the "…" list instead of wrapping to a second line.
+              showDateTabs
+                ? SESSION_FILTER_DAYS.map(bucket => h('button', {
+                    key: bucket,
+                    style: { ...styles.tab(filterDate === bucket), flex: 'none', padding: '4px 10px' },
+                    className: filterDate === bucket ? 'am-tab am-tab-active' : 'am-tab',
+                    onClick: () => setFilterDate(bucket),
+                    'aria-pressed': filterDate === bucket,
+                  }, t(bucket === 0 ? 'sessionFilterAll' : bucket === 1 ? 'sessionFilterToday' : bucket === 3 ? 'sessionFilter3d' : 'sessionFilter7d')))
+                : null,
+              // Overflow list: whatever no longer fits on the filter row — the
+              // date buckets on a narrow pane, and the clear action whenever a
+              // filter is active. The trigger is the "…" affordance itself.
+              moreItemCount > 0
+                ? h('div', { ref: moreMenuRef, style: styles.filterMenuWrap, className: 'am-filter-more-wrap' },
+                    h('button', {
+                      type: 'button',
+                      style: { ...styles.tab(moreMenuOpen || moreMenuActive), flex: 'none', padding: '4px 10px' },
+                      className: moreMenuOpen ? 'am-tab am-tab-active am-filter-more-button' : 'am-tab am-filter-more-button',
+                      'aria-expanded': moreMenuOpen,
+                      'aria-controls': FILTER_MORE_ID,
+                      title: t('filterMoreHint'),
+                      'aria-label': t('filterMoreLabel'),
+                      onClick: () => setOpenFilterMenu(open => open === 'more' ? null : 'more'),
+                    }, '…'),
+                    h('div', {
+                      id: FILTER_MORE_ID,
+                      role: 'group',
+                      'aria-label': t('filterMoreLabel'),
+                      className: 'am-filter-more',
+                      style: { ...styles.filterMenu, display: moreMenuOpen ? 'flex' : 'none' },
+                    },
+                      showDateTabs
+                        ? null
+                        : SESSION_FILTER_DAYS.map(bucket => h('button', {
+                            key: bucket,
+                            type: 'button',
+                            style: { ...styles.filterMenuItem, ...(filterDate === bucket ? styles.filterMenuItemActive : null) },
+                            className: filterDate === bucket ? 'am-filter-menu-item am-filter-menu-item-active' : 'am-filter-menu-item',
+                            'aria-pressed': filterDate === bucket,
+                            onClick: () => {
+                              setFilterDate(bucket)
+                              setOpenFilterMenu(null)
+                            },
+                          }, `${filterDate === bucket ? '✓' : '\u00a0'} ${t(bucket === 0 ? 'sessionFilterAll' : bucket === 1 ? 'sessionFilterToday' : bucket === 3 ? 'sessionFilter3d' : 'sessionFilter7d')}`)),
+                      !showDateTabs && sessionFilter.active ? h('div', { style: styles.filterMenuRule }) : null,
+                      sessionFilter.active
+                        ? h('button', {
+                            type: 'button',
+                            style: styles.filterMenuItem,
+                            className: 'am-filter-menu-item am-filter-clear',
+                            onClick: () => {
+                              setFilterQuery('')
+                              setFilterDate(0)
+                              setOpenFilterMenu(null)
+                            },
+                          }, t('sessionFilterClear'))
+                        : null))
+                : null,
+              // The three list switches share one dropdown trigger so the filter
+              // bar stays a single quiet row. Each switch keeps its own label,
+              // hint, and accessible name, and the menu is only hidden while
+              // closed, so its controls never leave the tree.
+              h('div', { ref: filterMenuRef, style: styles.filterMenuWrap, className: 'am-filter-menu-wrap' },
+                h('button', {
+                  type: 'button',
+                  style: { ...styles.tab(filterMenuOpen), flex: 'none', padding: '4px 10px' },
+                  className: filterMenuOpen ? 'am-tab am-tab-active am-filter-menu-button' : 'am-tab am-filter-menu-button',
+                  'aria-expanded': filterMenuOpen,
+                  'aria-controls': FILTER_MENU_ID,
+                  title: t('filterMenuHint'),
+                  onClick: () => setOpenFilterMenu(open => open === 'filters' ? null : 'filters'),
+                }, `${t('filterMenuLabel')} · ${activeFilterCount}`),
+                h('div', {
+                  id: FILTER_MENU_ID,
+                  role: 'group',
+                  'aria-label': t('filterMenuLabel'),
+                  className: 'am-filter-menu',
+                  style: { ...styles.filterMenu, display: filterMenuOpen ? 'flex' : 'none' },
+                },
+                  // Hide nodes with no matching session: checked by default, so
+                  // the filtered tree drops empty workspaces and devices level by level.
+                  h('label', {
+                    style: styles.filterCheck,
+                    className: 'am-filter-check',
+                    title: t('hideEmptyNodesHint'),
+                  },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: hideEmptyNodes,
+                      'aria-label': t('hideEmptyNodes'),
+                      onChange: event => setHideEmptyNodes(event.currentTarget.checked),
+                    }),
+                    h('span', null, t('hideEmptyNodes'))),
+                  // Filter mobile devices: checked by default, so phone peers
+                  // leave the device list and desktop peers stay.
+                  h('label', {
+                    style: styles.filterCheck,
+                    className: 'am-filter-check',
+                    title: t('filterMobileDevicesHint'),
+                  },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: filterMobileDevices,
+                      'aria-label': t('filterMobileDevices'),
+                      onChange: event => setFilterMobileDevices(event.currentTarget.checked),
+                    }),
+                    h('span', null, t('filterMobileDevices'))),
+                  // Filter offline devices: checked by default, so the offline
+                  // block (and a trusted device that never connected) stays out.
+                  h('label', {
+                    style: styles.filterCheck,
+                    className: 'am-filter-check',
+                    title: t('filterOfflineDevicesHint'),
+                  },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: filterOfflineDevices,
+                      'aria-label': t('filterOfflineDevices'),
+                      onChange: event => setFilterOfflineDevices(event.currentTarget.checked),
+                    }),
+                    h('span', null, t('filterOfflineDevices')))))),
+            sessionFilter.active && tree !== null
+              ? h('div', { style: { ...styles.treeMeta, padding: '0 10px 6px' }, className: 'am-filter-hint' }, fill(t('sessionFilterHint'), { n: totalSessions }))
+              : null,
+            // Every peer hidden by the empty-node rule: name why, so the pane
+            // never looks broken when a filter matched nothing anywhere.
+            verifiedPeers.length > 0 && shownPeers.length === 0 && tree !== null
+              ? h('div', { style: styles.empty }, t('sessionFilterNoMatch'))
+              : null,
+            shownPeers.length === 0 && verifiedPeers.length === 0 && tree !== null
               ? h('div', { style: styles.empty }, t('noPeersOnline'))
               : null,
-            verifiedPeers.map(peer => {
+            shownPeers.map(peer => {
               const peerKey = peer.deviceId
               const peerOpen = isOpen(peerKey)
               const workspaces = visibleWorkspaces(peer)
@@ -4505,10 +5232,8 @@ var qrcode = function() {
                 }),
                 peer.error ? h('div', { style: { ...styles.empty, padding: '4px 20px' } }, peer.error) : null,
                 peerOpen
-                  ? (workspaces.length === 0
-                      ? h('div', { style: { ...styles.empty, padding: '4px 20px' } },
-                          peer.workspaces.length === 0 ? t('noWorkspaces') : t('noVisibleWorkspaces'))
-                      : workspaces.map(entry => {
+                  ? (sessionFilter.active
+                      ? workspaces.map(entry => {
                           const workspace = entry.workspace
                           const workspaceKey = `${peerKey}/${workspace.id}`
                           const workspaceOpen = isOpen(workspaceKey)
@@ -4524,23 +5249,51 @@ var qrcode = function() {
                               onClick: () => toggle(workspaceKey),
                             }),
                             workspaceOpen
-                              ? entry.sessions.map(session => {
-                                  const active = selection?.peer === peerKey && selection?.sessionId === session.id
-                                  const total = sessionTotals.get(session.id)?.totalBytes ?? session.totalBytes
-                                  const meta = `${session.live ? t('live') : formatRelative(session.createdAt, t)}${total != null ? ` · ${formatBytes(total)}` : ''}`
-                                  return h(TreeRow, {
-                                    key: session.id,
-                                    depth: 2,
-                                    label: session.title || t('untitled'),
-                                    meta,
-                                    detail: sessionDetail(session, t, sessionTotals.get(session.id)),
-                                    active,
-                                    onClick: () => setSelection({ peer: peerKey, sessionId: session.id, title: session.title, workspaceKey }),
-                                    actions: h(CopyButton, { text: session.id, label: t('copySessionId'), t, compact: true }),
-                                  })
+                              ? renderSessionTree({
+                                  rows: entry.tree,
+                                  peerKey,
+                                  depth: 2,
+                                  expanded,
+                                  setExpanded,
+                                  selection,
+                                  onSelect: session => setSelection({ peer: peerKey, sessionId: session.id, title: session.title, workspaceKey }),
+                                  translate: t,
+                                  sessionTotals,
                                 })
                               : null)
-                        }))
+                        })
+                      : (workspaces.length === 0
+                          ? h('div', { style: { ...styles.empty, padding: '4px 20px' } },
+                              peer.workspaces.length === 0 ? t('noWorkspaces') : t('noVisibleWorkspaces'))
+                          : workspaces.map(entry => {
+                              const workspace = entry.workspace
+                              const workspaceKey = `${peerKey}/${workspace.id}`
+                              const workspaceOpen = isOpen(workspaceKey)
+                              return h('div', { key: workspaceKey },
+                                h(TreeRow, {
+                                  depth: 1,
+                                  label: workspace.name || workspace.title || t('workspaceUnknown'),
+                                  meta: fill(t('sessionsCount'), { n: entry.sessions.length }),
+                                  detail: workspaceDetail(workspace, t),
+                                  icon: h(FolderIcon, { open: workspaceOpen, selected: selection?.workspaceKey === workspaceKey }),
+                                  expandable: true,
+                                  expanded: workspaceOpen,
+                                  onClick: () => toggle(workspaceKey),
+                                }),
+                                workspaceOpen
+                                  ? renderSessionTree({
+                                      rows: entry.tree,
+                                      peerKey,
+                                      depth: 2,
+                                      expanded,
+                                      setExpanded,
+                                      selection,
+                                      onSelect: session => setSelection({ peer: peerKey, sessionId: session.id, title: session.title, workspaceKey }),
+                                      translate: t,
+                                      sessionTotals,
+                                    })
+                                  : null)
+                            })))
                   : null)
             }),
             offlinePeers.map(peer => h('div', { key: `offline:${peer.deviceId}`, style: { ...styles.empty, padding: '6px 10px' } },
@@ -4584,7 +5337,18 @@ var qrcode = function() {
                 onClick: () => setView('trajectory'),
                 'aria-pressed': view === 'trajectory',
               }, t('trajectoryTab')),
-              h(Chip, { tone: 'off' }, t('readOnlyTag'))),
+              h(Chip, { tone: 'off' }, t('readOnlyTag')),
+              h('span', { style: { flex: 1 } }),
+              // Auto-scroll switch: on by default; the tab styling carries the
+              // pressed/quiet state, and am-tab supplies hover/focus affordances.
+              h('button', {
+                style: styles.tab(autoScroll),
+                className: autoScroll ? 'am-tab am-tab-active' : 'am-tab',
+                onClick: () => setAutoScroll(current => !current),
+                title: t('autoScrollHint'),
+                'aria-pressed': autoScroll,
+                'data-auto-scroll': autoScroll ? 'on' : 'off',
+              }, t('autoScrollToBottom'))),
             h('div', { style: styles.paneSub }, view === 'conversation' ? t('conversationHint') : t('trajectoryHint')),
             selection
               ? h('div', { style: styles.toolbar },

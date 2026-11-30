@@ -270,6 +270,11 @@ export class Mesh {
       this.trust.touch(peer.deviceId)
     }
     this.trust.rememberEndpoint(peer.deviceId, peer.address, peer.port)
+    // An announce that carries a valid `dt` refreshes the stored device type,
+    // so a device trusted before it ever announced (manual pairing stores a
+    // null type) is classified as soon as it announces — the offline view then
+    // reads the right type instead of staying null forever.
+    this.trust.rememberDeviceType(peer.deviceId, peer.deviceType)
     const stored = this.trust.get(peer.deviceId)
     const keyChanged = stored !== undefined && stored.publicKey !== peer.publicKey
     if (this.config.autoTrustSameAccount && stored?.revoked !== true && keyChanged) {

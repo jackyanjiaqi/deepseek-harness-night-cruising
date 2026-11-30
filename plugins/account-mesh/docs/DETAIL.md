@@ -164,6 +164,7 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 - **面板连通速率（M1）**：设置页对端子行显示 `↓ {received}/s · ↑ {sent}/s`。面板每 2.5 s 轮询一次 `/account-mesh/api/state`，用两次快照的 `transfer.sentBytes/receivedBytes` 差分 ÷ 实际间隔计算；协议零改动。链路重建后计数器归零时该次采样按“未知”处理，不显示负速率；悬停详情同样显示速率。
 - **入站流量计数（A1）**：此前只有本机主动 `mesh.call()` 才累计 `transfer`，手机作为调用方时 Host 侧恒为 0。现在 `serve()` 成功回包时同样累计“收到请求字节 / 发出响应字节”，`peerViews[].transfer` 对双向都如实反映。
 - **结构化设备类型（M2）**：announce/query 增加可选字段 `dt: "phone" | "desktop"`；接收端写入 `peer.deviceType`，`peerViews[].deviceType` 透出，面板显示「手机 / 桌面」徽标。未带 `dt` 的老对端行为与之前完全一致（`deviceType: null`）。
+  - **rc.23 补齐：announce 回填持久化类型**。此前 `deviceType` 只在「设备密钥变更」（account 规则重绑）或「设备委派票」路径写进 `peers.json`；通过**手动配对**（`/api/pair` / 信任请求）信任的设备在配对那一刻若尚未 announce，`deviceType` 就被冻结为 `null`，此后即使正常 announce `dt:'phone'` 也不会更新持久化条目。对端离线时 `peerViews` 走 `peer.deviceType ?? stored?.deviceType ?? null` 兜底，于是该设备**永远显示 `null`**，面板的「过滤移动设备」判据 `deviceType === 'phone'` 对它失效。现在 `onPeer()` 每次 announce 都调用 `trust.rememberDeviceType()`：仅当对端报出合法 `dt` 且与已存值不同时写盘，不触碰绑定、`via`、信任状态或 `expiresAt`；已撤销条目原样不动。因此设备一旦正常 announce，离线视图与移动端过滤即按真实类型判定。
 - **tag 缺失（S11）**：`requireAccountTag` 默认 `false`（P0 调试兼容，tagless 对端在状态里标 `tagless: true`）；P1 发布 profile 设为 `true`，缺失 tag 的报文按其它账号丢弃并计数。`state.policy` 暴露当前取值，`channels.tagless` 是放行计数。
 
 ## 设备委派票与配对登记（rc.18，方案 C-2）
@@ -190,3 +191,31 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 - **回环告警**：当 URL 的 host 是 `127.0.0.0/8`、`::1`、`localhost`、`0.0.0.0` 时返回 `loopbackOnly: true`，`note` 说明手机不可达及修复方式（绑定 LAN/Tailscale 地址，或配置 `web-app.publicUrl` + `connection.trustedHosts`）。桌面 App 当前以 `--host 127.0.0.1 --port 0` 启动，因此桌面默认只出「本机可用」链接；要在桌面场景让手机扫码可用，需要可远程访问的 Web 入口（LAN 绑定的 dsh web 实例 / publicUrl 反代）。
 - **面板卡**：「手机登录」卡显示 QR（内联 SVG）、URL 文本、复制链接、刷新按钮与安全说明；有 C-2 配对码时同卡显示配对码 + 复制 + 刷新配对码，没有时可一键生成。QR payload 为**纯 URL**（兼容手机端直接当作登录链接），二维码编码器为 vendored `qrcode-generator 1.4.4`（MIT，单文件内联在 `client.js`，无 npm 依赖；byte 模式 + ECC M + 自动版本）。
 - **自测**：`node spike/p0-phone-login.mjs`（QR SVG 结构 + 与 npm `qrcode` byte-mode 矩阵对拍（可选依赖）+ `phoneLoginInfo()` 的 200/503/loopback/publicUrl 分支 + 路由在 owner 围栏之后/不写日志的静态断言）；`spike/p0-client.mjs` 渲染卡片（QR SVG/URL/配对码/回环告警）。真实 HTTP 由 `scripts/v2/dsh-acceptance/smoke.sh` 覆盖（含 401、`token=` URL、no-store、URL 真换 cookie、token 不落 mesh.log）。
+
+## 远端工作区会话树（rc.24：子会话折叠 / 自动滑到底端 / 会话筛选 / 单下拉三过滤 / 标题对齐）
+
+面板左侧会话树与右侧对话区新增三项交互，全部是**只读展示层**改动，数据面只加一个字段：
+
+- **数据面字段**：`sessions/list` 每条会话新增 `origin: header.origin ?? null`（子 agent 会话为 `'subagent'`）。`parentSessionId` 此前已有。旧版对端不返回 `origin` 时，面板按「中性子会话」处理，不臆造类型。
+- **子会话折叠子树**：DSH 的 `parentSession` 即直接创建者；子 agent 会话与 **Agent Teams 共享任务板 teammate** 都是 subagent 会话（teammate 由 subagent 工具创建），故一律按 `parentSessionId` 挂到父会话下，**默认收起**（`expanded['sub:<id>'] === true` 才展开）。只有**存在子会话**的父行，在 hover/focus 时才显示折叠按钮；该按钮位于行**流式内联槽** `.am-tree-inline-actions`（紧接标题、在 meta 前），与「复制会话 ID」按钮**并排**。
+  - **零宽收缩，不覆盖文字**：`.am-tree-inline-actions` 静止时 `max-width: 0; overflow: hidden; margin-left: 0`，hover/focus 时 `max-width: 44px; margin-left: 6px`（120ms 过渡），按钮本身同步 `opacity: 0/1`。宽度（不是绝对定位）驱动显隐，所以标题与 meta 在静止时占满整行、悬停时 meta 向左让位，按钮绝不压在标题上；此前的 `padding-right: 58px` 与绝对定位 `.am-subtree-toggle` 规则已移除。
+  - **与复制按钮同款**：折叠按钮复用 `styles.copyButton + styles.copyIconButton`（同「复制会话 ID」的紧凑图标按钮），`className: 'am-copy am-subtree-toggle'`，图标取文本字形 `open ? '▾' : '▸'`（与复制按钮的 `⧉` 字形一致，**不自行绘制 SVG**；DSH 自身 `JsonBlock` 也用同一对字形）。旧的 `FoldIcon` 与 `styles.subtreeToggle` 已删除。
+  - 子行缩进一格、可继续折叠更深；跨 cwd 的子会话仍挂到父行；父会话不在列表中的「孤儿子会话」按普通会话行显示，不会消失。父行 meta 与折叠按钮 `aria-label` 显示**整棵子树后代数**；hover 显示「子会话: 会话 ID: <父 id>」与「会话 ID: 子agent」。
+- **自动滑到底端**：右侧对话/轨迹区新增开关，**默认开启**；每个**新打开**会话在 transcript 返回后**立即**滚到容器最底端（`node.scrollTop = node.scrollHeight`，作用于 `overflow:auto` 容器，不用 window）。
+  - **不用平滑滚动**：`behavior:'smooth'` 会让 `scrollTop` 从 0 动画穿过整条对话，读起来像先滚到顶部；改为瞬时跳转，一次落到最后一条。
+  - **再次滚动**：`lastScrolledAtRef = { sessionId, at: items.length }` 记账；新会话（id 变化）或**「加载更多」追加后 items 增长**都会再滚一次，读者不被滞留在旧底部。同一会话无新增条目不滚；开关重新打开时立即滚一次。
+- **会话筛选**：树 pane 顶部筛选栏 = 文本输入（会话标题 / 会话 ID / 对端设备名，大小写不敏感包含匹配；命中设备名时放行该设备全部**主**会话）+ 日期桶（全部 / 今天 / 最近 3 天 / 最近 7 天；今天=**本地**日历 00:00 起）+ **一个「过滤 · N」下拉**（N=当前生效的开关数，内含三个默认勾选的开关）+ 清除筛选 + 命中数。
+  - **日期只筛主会话**（`parentSessionId` 为空），子会话不受日期筛选；文本作用于全部会话行。
+  - **命中子会话时保留宿主链**：文本查询命中子会话（含孙会话）时，`buildWorkspaceTree` 的 `matchesBelow()` 会沿 `parentSessionId` 往上把每一级祖先拉回来当宿主行，渲染出正常的 **设备 → 工作空间 → 主会话 → 子会话** 层级；宿主行自动展开到命中项（`forceOpen`），用户手动折叠（`expanded['sub:<id>'] === false`）仍然优先。非命中的兄弟子会话与无关主会话照旧不出现。日期桶单独生效时不提升：窗口外的主会话仍整行隐藏，其子会话随之隐藏。
+  - **空节点逐级隐藏**（默认勾选）：`visibleWorkspaces` 返回 `entry.tree.length > 0` 的工作空间，`shownPeers` 再丢弃「无存活工作空间」的设备，因此筛选结果为空的工作空间与其设备**逐级隐藏**，不占空间；设备计数与命中数只按存活设备/工作空间统计。取消勾选则所有 peer 与 workspace 节点都保留、各自显示计数（含 0），便于看出哪台设备确实没有会话。
+  - **「没有匹配的会话」文案规则**：取消勾选时**任何情况下都不显示**该文案（节点还在，只是计数为 0）；仅在**勾选且所有设备都被隐藏**（`verifiedPeers.length > 0 && shownPeers.length === 0`）时显示一次。工作空间级/设备级的中途「没有匹配」文案已全部移除；「没有在线且已认证的对端」空态仍独立存在。
+  - **移动端过滤**（默认勾选）：设备列表只丢弃显式 `deviceType === 'phone'` 的对端（在线与离线块一并丢弃），桌面设备照常显示；`deviceType` 为空（旧版插件对端）**不丢**，避免老对端凭空消失。数据来自 `/api/tree` 已有的 `deviceType`，无数据面改动。
+  - **离线设备过滤**（默认勾选）：`shownPeers` 只保留 `online === true` 的对端，已信任但从未连上（`online: false`）的设备不再单独成块。
+  - **一行不折行 + 「…」更多列表**：筛选栏 `flexWrap: nowrap`，查询框 `flex: 1 1 72px` 先收缩；pane 宽度 < 520px 时把四个日期桶与「清除筛选」收进 `…` 触发按钮（`aria-label` 为「更多」）下的右对齐列表，宽度 ≥ 520px 时日期桶回到行内、`…` 只在有可清除筛选时出现。列表项用 `✓` 标出当前日期桶，选中即关闭菜单。
+  - **三个开关收进一个下拉列表**：筛选栏只留一个 `「过滤 · N」` 触发按钮（`aria-expanded`/`aria-controls` 的 disclosure 语义，N=生效开关数），点开才是三个勾选项。菜单 `role="group"`、`display:none` 关闭而**不卸载**，因此每个开关的标签、`aria-label` 与勾选状态始终在树中；点菜单外或按 **Escape** 关闭（`pointerdown`/`keydown` 均用 capture 阶段，行内点击处理无法吞掉关闭）。菜单**右对齐到 pane 右缘**（筛选栏是定位上下文，`right: 0`），触发按钮换行后也不会向右溢出。
+  - **面板标题左对齐**：`.am-panel-head` 的 `padding-inline-start` 取树 pane 的内缩（pane 8px + pane head 10px = **18px**），「远端工作区」与下方「会话」标题起点一致；macOS 上改为 `calc(var(--dsh-frame-leading-clearance, 0px) + 18px)`，红绿灯 clearance 叠加而不是把内缩清零。
+  - **裁决**：窗口外的主会话**整行隐藏**（其子会话随之隐藏），不做「宿主豁免」，以免「今天」标签下出现窗口外父行。
+- **自测**：`spike/p0-client.mjs`（折叠默认隐藏/展开/按钮并排且仅父行、按钮零宽收缩 CSS 与复制按钮同款字形、hover 关系行、自动滚动开关默认开启 + 瞬时跳转 + 加载更多追加再滚、三个筛选维度 + 只筛主会话 + 子会话命中保留宿主链并自动展开（手动折叠优先）+ 空节点逐级隐藏/取消勾选保留 + 「没有匹配的会话」文案规则 + 移动端/离线过滤勾选与取消 + 三开关单下拉的触发计数/关闭态不卸载/打开态 + 面板标题 18px 对齐）；`spike/p0-v2.mjs`（`sessions/list` 透传 `parentSessionId`/`origin`）。
+- **版本号**：rc.24（`package.json`）。面板设置页标题徽标与对端卡片显示 `state.version` / hello `v`。
+- **生效方式**：`client.js` 是直服源码（`clientModules` 的 `clientPath`），`client-hmr` 按 bundle 统计轮询，编辑后**刷新页面**生效；
+  版本号在 Host 模块导入时读取（`index.js` 顶层 `readVersion()`），HMR 不监视包内 `package.json`，故新版本需**把 `account-mesh` 行关闭再开启**（HMR 重激活）或**重启 DSH**。
