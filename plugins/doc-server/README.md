@@ -1,100 +1,82 @@
-# dsh-doc-server — 文档服务
+# dsh-doc-server · 文档服务
 
-DSH 会话视图插件：每个会话拥有独立的文档服务，完整复刻 `cmd_tools/doc-server`。
+**每个会话一个独立文档服务：把任意工作目录变成可浏览的文档站，就在对话旁边。**
 
-- 会话视图标签「文档服务」：内嵌该会话的文档服务页面。
-- 侧边栏工作区文件右键：目录「启动目录 / 切换目录」，文件「定位文件」。
-- 设置 → 文档服务：列出所有已启动服务（会话标题、地址、端口、根目录、最后定位），一键跳转到会话并切标签。
-- agent 工具 `doc_server`：把文档链接渲染成对话内「在文档服务中打开」按钮。
-- 如果当前构建缺少会话视图程序化切换能力，需要应用 `patches/` 中的补丁（见下）。
+官网 · [deepseek-harness.partyplay.top](https://deepseek-harness.partyplay.top) ｜ 插件精选 · [plugins.html](https://deepseek-harness.partyplay.top/plugins.html) ｜ [English](README.en.md)
 
-## 目录
+![文档服务界面示意](docs/images/doc-service.jpg)
 
-```
-plugins/doc-server/
-├── index.js              Host 入口：实例管理、/doc-server 控制路由、doc_server 工具
-├── client.js             浏览器入口：View 标签、右键菜单、设置页、工具卡片
-├── server/               从 cmd_tools/doc-server 完整复刻的实现
-│   ├── lib/              原 lib/（config.js 改为每实例 createConfig）
-│   ├── public/           原 public/（doc-app.js、graph-app.js、mermaid）
-│   └── standalone.js     手工运行入口：node server/standalone.js [port] [root]
-├── src/
-│   ├── manager.js        每会话 HTTP 服务、root/端口/定位
-│   ├── routes.js         /doc-server/api/* 控制接口
-│   └── tools.js          doc_server agent 工具
-├── docs/DETAIL.md        Plugin Manager 详情页
-├── locale/*.json         标题、描述、详情入口
-└── test/manager.test.mjs 不依赖 DSH 的管理器测试
-```
+*会话视图里的「文档服务」标签：左侧目录树，右侧渲染好的 Markdown，顶层是 `CATALOG.md` 索引。*
 
-## 启动与定位语义
+---
 
-每个会话一个服务：
+## 它解决什么
 
-| 操作 | 行为 |
+agent 写了十几份设计文档、几十篇日记、一堆截图，你要读它们时只有两条路：在编辑器里逐个打开，或者让 agent 把内容贴进对话里——后者又长又乱，还会吃掉上下文。
+
+这个插件把「文档」搬进会话：每个会话拥有一个文档服务，把任意工作目录当成根目录起一个本地站点，直接渲染 Markdown、目录树、Mermaid 与目录知识图谱。不用切窗口，不用复制粘贴。
+
+它完整复刻了 `cmd_tools/doc-server` 的实现（同一套 `lib/`、`public/`、`/raw`、`/api/document`、`/graph`），区别只在**根目录、端口和实例改成按会话管理**。
+
+## 关键特性
+
+| 特性 | 说明 |
 | --- | --- |
-| 目录右键「启动目录」 | 未启动时以该目录为 root 启动；已启动时等价于「切换目录」。 |
-| 目录右键「切换目录」 | 复用同一端口和 URL，只替换 root，清空文档缓存并回到首页。 |
-| 文件右键「定位文件」 | 未启动时先以会话工作空间根目录启动，再定位；已启动时定位到当前 root 内文件。文件越界会报错。 |
-| agent `doc_server` | 同上；返回 `{ file, url, root, port, markdown }`。 |
-| 设置页「跳转」 | 打开会话并切到「文档服务」标签，保留最后定位/最后浏览位置。 |
-
-定位和跳转都优先切换「文档服务」标签。文档页内的导航通过 `postMessage` 回传，客户端记住每个会话最后浏览的 URL。
-
-## 会话视图切换补丁
-
-`client.js` 优先调用 `ctx.uiConversation.selectView(sessionId, viewId)`。该方法是
-`patches/deepseek-harness/0.2.2-rc.5/011-view-selection.patch` 新增的：
-
-- `packages/client/ui-conversation/src/client/apply.ts`：登记每个会话已挂载的选择动作。
-- `packages/client/ui-conversation/src/client/assembly.ts`：暴露 `selectView(sessionId, view)`。
-- `packages/client/ui-conversation/src/client/stores.ts`：未挂载会话的持久化偏好。
-
-没有补丁时，插件仍会注册标签、启动/定位服务、写持久化偏好；但自动切换标签会退化为提示用户手动点击。应用补丁后需要按 night-cruising 的构建流程重新构建客户端资源。
+| 会话内标签 | 会话标题右侧的 View 标签里出现「文档服务」，内嵌该会话自己的文档页 |
+| 任意工作目录 | 侧边栏文件右键即可「启动目录」「切换目录」，复用同一端口与 URL |
+| 文件右键定位 | 未启动时先以会话工作空间根目录启动再定位；文件越界会明确报错 |
+| 完整渲染 | Markdown、目录树、预渲染、Mermaid、目录知识图谱，并据此构建 `CATALOG.md` |
+| agent 联动 | `doc_server` 工具把文档链接渲染成对话内「在文档服务中打开」按钮 |
+| 服务清单 | 设置 → 文档服务 列出全部已启动服务（会话标题、地址、端口、根目录、最后定位），一键跳转 |
 
 ## 安装
 
-在 `deepseek-harness-night-cruising` 仓库根目录：
+在 DSH 里打开 **Plugins → Add plugin**，填入：
 
-```sh
-npm run patch:verify   # 验证补丁序列（可选，但建议）
-npm run build          # 需要补丁生效时
+```
+dsh-doc-server@next
 ```
 
-然后在 DSH 的 Plugins → Add plugin 选择本目录，或用 `plugin_manager` 的
-`install_bundle` 安装 `plugins/doc-server`。安装后刷新页面；客户端插件会立即加载。
+或者用 `plugin_manager` 的 `install_bundle`，target 填 `dsh-doc-server@next`。安装后刷新页面即可。
+
+如果你用的是夜间巡航版，并且希望「右键定位后自动切到文档服务标签」，需要先应用仓库里的会话视图选择补丁（`patches/deepseek-harness/0.2.2-rc.5/011-view-selection.patch`）。没有补丁时，定位与跳转仍会更新 URL，只是需要你手动点一下标签。
+
+## 用起来
+
+1. 打开任意会话，点标题右侧的 **文档服务** 标签。
+2. 第一次会问你要用哪个目录作根——默认是会话工作空间根目录。
+3. 想换目录：在左侧工作区文件树里右键一个目录 → **切换目录**。
+4. 想让 agent 给你一个文件链接：
+
+```
+把 docs/DETAIL.md 用文档服务打开给我看
+```
+
+agent 会调 `doc_server({ action: "open", file: "docs/DETAIL.md" })`，对话里出现一个可点的卡片。
+
+## 安全边界
+
+- 文档服务**自身没有鉴权**，默认只绑定回环地址 `127.0.0.1`。
+- `bindHost: 0.0.0.0` 会把文档暴露到局域网——除非你确实需要且清楚后果，否则不要改。
+- iframe 使用独立端口，页面导航只能通过 `postMessage` 回传，插件不读取 iframe DOM。
+- 服务实例不跨 DSH 重启持久化；设置页只列当前已启动的服务。
 
 ## 配置
 
-`cordis.patch.yml` 插入一行 `doc-server`，可选覆盖：
+在 profile 的 `cordis.patch.yml` 里可选覆盖：
 
 ```yaml
 - id: doc-server
   config:
-    bindHost: 127.0.0.1        # 默认仅回环
-    graphFileNames: [CATALOG.md]
+    bindHost: 127.0.0.1          # 默认仅回环
+    graphFileNames: [CATALOG.md] # 知识图谱入口文件名
     ignoreDirs: [.git, node_modules, dist]
 ```
 
-`bindHost: 0.0.0.0` 会把文档暴露到局域网；文档服务自身没有鉴权，默认不要这样设置。
+## 了解更多
 
-## 测试
+- [docs/DETAIL.md](docs/DETAIL.md) — 打开方式、行为语义、限制与补丁说明
 
-```sh
-cd plugins/doc-server
-npm run check   # node --check 全部 JS
-npm test        # 启动/定位/切换 root/越界/停止
-```
+## 许可
 
-`server/standalone.js` 可直接验证复刻实现：
-
-```sh
-node server/standalone.js 0 /path/to/docs
-```
-
-## 已知限制
-
-- 文档页保留 doc-server 自己的浅色样式，不继承 DSH 深色主题（完整复刻优先）。
-- 服务实例不跨 DSH 重启持久化；设置页只列当前已启动的服务。
-- iframe 使用独立端口，页面导航只能通过 `postMessage` 回传；不读取 iframe DOM。
-- 仅对文档服务支持的扩展名显示「定位文件」：md/html/pdf/pptx/doc/docx/txt 与图片。
+MIT

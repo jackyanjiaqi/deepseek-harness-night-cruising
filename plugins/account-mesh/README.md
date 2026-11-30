@@ -1,105 +1,101 @@
-# dsh-account-mesh
+# dsh-account-mesh · 同账号互联
 
-[English](README.md) | [中文](README.zh.md)
+**让登录同一个 DeepSeek 账号的多台 DSH 互相看见：会话、工作区、文件，只读互通。**
 
-Read-only mesh between DSH instances signed in to the **same DeepSeek account**, over an authenticated WebRTC data channel on the LAN (physical LAN + Tailscale tailnet).
+官网 · [deepseek-harness.partyplay.top](https://deepseek-harness.partyplay.top) ｜ 插件精选 · [plugins.html](https://deepseek-harness.partyplay.top/plugins.html) ｜ [English](README.en.md)
 
-- Discovery: UDP multicast/broadcast, plus unicast probing of tailnet peers (`tailscale status --json`) because multicast does not cross Tailscale.
-- Handshake: p2play-js style room / deterministic initiator / signed `offer`/`answer`/`ice` fragments over the same UDP socket.
-- Authentication: Ed25519 nonce challenge on the data channel, bound to a local trust table.
-- Trust: first contact is never trusted automatically. With `autoTrustSameAccount` enabled, a same-account peer queues a blocking dialog (Trust or Refuse); otherwise pair it explicitly. Revocation is durable (`revoked` in `peers.json`) and only an explicit pair clears it, so announce/heartbeat traffic can never re-trust a device the user refused.
-- Device enrollment (`src/ticket.js`, `src/enroll.js`): the owner shows a single-use pairing code; a phone posts it with its Ed25519 device key and receives a signed **device delegation ticket** (30-day `exp`, bound to that device id and key, account tag only — no account id, no token). A peer presenting a valid ticket is trusted with `via: 'ticket'` without the dialog; the `hello` signature is still required. Tickets live in `tickets.json` (0600); revoking a device drops its tickets, and an expired ticket stops counting until the phone re-enrolls. Owner Remote clients may skip the code via `POST /account-mesh/api/enroll/direct`.
-- Visibility: the panel shows each peer's connectivity **rate** (difference of the cumulative `transfer` counters between two `/api/state` polls, 2.5 s cadence, protocol unchanged), the authenticated `rttMs`, and a structured `phone` / `desktop` badge from the additive announce field `dt`.
-- Data plane: read-only whitelist — sessions list/read, workspaces list, file list/stat/read. No write, prompt, shell or arbitrary-command path exists.
-- Trust requests: `mesh_peer_pair` answers a pending request; `mesh_peer_forget` revokes durably and sends a signed `revoke` notice so a same-version peer revokes this device too. The blocking dialog lives in the frame-wide `shell.overlay` slot (`id: account-mesh.trust-request`) and posts `POST /account-mesh/api/trust-request` with `{deviceId, decision: "trust" | "refuse"}`.
-- Transfer: JSONL by default in standard DSH; Night Cruising may enable the optional JLC codec after a restart. **The JLC/JSONL switch only selects the dsh-local/internal (dsh↔dsh) transfer and display path; peer transfers (phone, remote workspace) are always JLC and are not affected by the switch** (rc.21: Night Cruising loads the native peer handle even when the persisted intent is `off`). **Compression is never edition-gated** (rc.25): any Host with `dsh-account-mesh` installed and a JLC artifact for its platform loads the peer handle, so a standard DSH can still serve JLC archives and pull them with `mesh_session_fetch`; only the local display switch stays Night-Cruising-only. The setting page and site-owned download/featured links live in the `transfer` state.
+![手机端设备与信任（P2P）卡](docs/images/peer-trust.jpg)
 
-Full capability notes and limitations: [docs/DETAIL.md](docs/DETAIL.md).
+*手机端「设备与信任（P2P）」：对端在线、已信任、已认证，链路 open、RTT 2 ms，并附累计上下行字节（↑1.7 KB / ↓2.8 KB）。*
 
-## Agent tools
+---
 
-`mesh_status`, `mesh_peers`, `mesh_session_list`, `mesh_session_read`, `mesh_session_summary`, `mesh_session_fetch`, `mesh_workspace_list`, `mesh_file_read`, `mesh_peer_pair`, `mesh_peer_forget`.
+## 它解决什么
 
-``mesh_session_fetch` pulls a whole session through the JLC binary block channel into local memory and returns its projected transcript. Night Cruising's peer path (`sessions/export/prepare` + blocks) is always JLC; a hosted-vault container is deposited whenever `hostedVault` is available, regardless of the local codec intent. The JLC archive may be cached in the encrypted, process-lifetime **vault** (`vault/*.ncv`, AES-256-GCM, 0600); it is not a user-visible file store and is cleared when DSH exits.
+你在公司台式机上跑着一段长会话，回到家打开笔记本，想接着让另一个 agent 参考那边的上下文——过去只能复制粘贴，或者把整个仓库同步一遍。
 
-A cross-restart **hosted vault** is designed but not implemented yet: the ciphertext stays on this machine while the opening key remains derived and released by the remote peer, one generation per open. See [docs/托管保险柜与本地缓存.md](docs/托管保险柜与本地缓存.md).
+装上这个插件，两台机器登录同一账号后：
 
-`mesh_session_summary` pages through a whole remote session and returns its transcript as plain text, so the agent can summarise a remote conversation in one call.
+- 笔记本上的 agent 可以直接 `mesh_session_list` 看到台式机的会话列表，`mesh_session_read` 读窗口，`mesh_session_summary` 一次读完并总结；
+- 也可以 `mesh_workspace_list` 看那边的目录，`mesh_file_read` 读文本文件；
+- 全程**只读**。没有写入、没有 prompt、没有 shell、没有任何任意命令通道。
 
-## MCP endpoint (optional)
+不需要中继服务器，也不上传任何东西到云：两台机器在局域网或 Tailscale 组网上**直连**，用 WebRTC 数据通道传输，握手阶段用 Ed25519 设备密钥做认证。
 
-Set `mcpPort` in the plugin config to expose the same read-only operations to external MCP clients over the MCP streamable-HTTP transport:
+## 关键特性
 
-```yaml
-- id: account-mesh
-  config:
-    mcpPort: 47990
-    mcpToken: '<random>'  # required when mcpPort is set
+| 特性 | 说明 |
+| --- | --- |
+| 只读白名单 | 固定 op 白名单，不存在写入 / prompt / shell / 任意命令路径 |
+| 设备身份 | Ed25519 设备密钥；数据通道上做 nonce 挑战，绑定本地信任表 |
+| 首次信任不自动放行 | 陌生设备只出现在发现列表；开启同账号自动排队后会弹**阻塞式对话框**要你亲自选 |
+| 撤销持久生效 | `revoked` 写盘，心跳与 announce 冲不掉；只有显式重新配对能恢复 |
+| 双通道组网 | UDP 组播覆盖物理网段 + `tailscale status` 单播探测覆盖 tailnet（组播不跨 Tailscale） |
+| 无超时设计 | 没有 RPC / 连接 / 空闲期限，只有你主动取消、真实错误或链路状态变化会结束工作 |
+| 可选的 MCP 端点 | 配 `mcpPort` 后，同一套只读工具以 MCP streamable-HTTP 暴露给外部客户端 |
+
+![手机端 DeepSeek 账号卡（方案 E · owner Remote）](docs/images/account-owner-remote.jpg)
+
+*手机端「DeepSeek 账号」卡（方案 E · owner Remote）：粘贴带 launch token 的 URL 即可读取账号并接入 mesh；面板里另给出二维码，扫码即可。*
+
+## 安装
+
+在 DSH 里打开 **Plugins → Add plugin**，填入：
+
+```
+dsh-account-mesh@next
 ```
 
-Endpoint: `http://127.0.0.1:47990/mcp` (protocol `2025-06-18`). Tools: `mesh_status`, `mesh_peers`, `mesh_session_list`, `mesh_session_read`, `mesh_session_summary`, `mesh_workspace_list`, `mesh_file_read`. No write, prompt, shell or arbitrary-command tool exists.
+或者用 `plugin_manager` 的 `install_bundle`，target 同样填 `dsh-account-mesh@next`。
 
-Connect it from a DSH profile with a configuration-only bundle:
+两个平台的原生加速模块随包安装（`native/` 里按平台命名），宿主只加载与本机匹配的那一个。缺少本机产物时会自动退回 JSONL 分段传输，连接与保险柜不受影响。
 
-```yaml
-- id: account-mesh-mcp
-  name: "@deepseek-ai/dsh-mcp-client"
-  config:
-    serverName: account-mesh
-    transport: streamable-http
-    url: http://127.0.0.1:47990/mcp
+## 用起来
+
+1. 两台（或多台）设备都装好插件，**登录同一个 DeepSeek 账号**，必要时重启 DSH。
+2. 打开 **设置 → 同账号互联**，确认「发现地址」里能看到局域网 / Tailscale 地址。
+3. 对端出现在设备列表后，点「信任」完成配对；或在 agent 里调 `mesh_peer_pair`。
+4. 让 agent 干活：
+
+```
+帮我看看另一台机器上最近的会话，挑一个讲讲进展
 ```
 
-Then `mcp__account-mesh__mesh_session_summary` reads a remote session by id and returns its full transcript for summarising.
+agent 会自己调 `mesh_peers` → `mesh_session_list` → `mesh_session_summary`。
 
-## Panel
+## agent 工具
 
-Settings → Account mesh: status, transfer mode (JSONL / JLC), device fingerprint, discovery addresses, Tailscale probe result, discovery channels with LAN/Tailscale probes, local test peer toggle, peer devices with trust/revoke/reconnect. In standard DSH the transfer card shows JSONL only and links to the Night Cruising download page; Night Cruising shows `本地到远端 巡航加速中` or `本地到远端 重启即出发`, a site-owned 插件精选 link, and a note that the phone transfer is always JLC regardless of the switch.
+`mesh_status`、`mesh_peers`、`mesh_session_list`、`mesh_session_read`、`mesh_session_index`、`mesh_session_summary`、`mesh_session_fetch`、`mesh_workspace_list`、`mesh_file_read`、`mesh_peer_pair`、`mesh_peer_forget`。
 
-## Local development
+其中 `mesh_session_fetch` 走 JLC 二进制块通道把整份会话拉进本地内存并返回投影 transcript；`mesh_session_summary` 分页读完整个远端会话，返回纯文本，适合一次总结一段远端对话。
 
-`spike/` and `scripts/` are not shipped in the npm tarball (see `.npmignore`); run these from a repository checkout:
+## 托管保险柜
 
-```sh
-pnpm install                       # node-datachannel prebuilt for this platform
-node spike/p0-transport.mjs        # two node-datachannel peers in one process
-node spike/p0-mesh.mjs             # two Mesh instances: discovery → auth → read-only RPC
-node scripts/preflight.mjs         # release gate: exports, docs, locale, native binaries
-```
+手机端打开一个远端会话时，走的是「热开柜 → 未命中则 JLC 块拉取 → 自动托管」：档案只传一次，之后每次只换一把小钥匙，密文留在本机，开柜密钥由远端按代发放。
 
-Design note: this bundle follows the distribution's no-timeout policy — no RPC, connection, or idle deadline; only caller cancellation, real errors and transport state end work. See [docs/DETAIL.md](docs/DETAIL.md).
+![手机端保险柜页](docs/images/vault-waiting.jpg)
 
-## Panel rate, device type and enrollment routes (rc.18)
+*手机端保险柜页（尚未发现已信任设备时的空态）：页面明示选择会话后的自动流程，并等待 dsh 设备接入。*
 
-- Peer row: `↓ {received}/s · ↑ {sent}/s` computed from two `/api/state` snapshots; hover details add device type, trust source (`account` / `manual` / `ticket`), ticket expiry and the tagless flag.
-- `POST /account-mesh/api/enroll/pairing` (owner session) → `{code, expiresAt}`; `POST /account-mesh/api/enroll {pairingCode, deviceId, publicKeyPem, name, platform}` (pairing-code auth) → `{ticket, accountTag, host, expiresAt}`; `POST /account-mesh/api/enroll/direct` (owner session) for scheme-E phones; `POST /account-mesh/api/enroll/ticket/revoke {ticketId}`; `GET /account-mesh/api/enroll` for status.
-- Config: `enrollmentEnabled` (default true), `deviceTicketTtlDays` (default 30), `pairingTtlMs` (default 600000), `deviceType` (`desktop`), `requireAccountTag` (P0 debug default false; set true in the P1 release profile).
-- Inbound RPC traffic is counted too (`serve()`), so a phone that calls the Host produces non-zero `peerViews[].transfer` bytes and a real rate in the panel.
+## 安全边界（请读一遍）
 
-## Phone sign-in link / QR card and C-2 device code (rc.20)
+- **只读**：不提供把内容写回远端的能力，也不改写远端会话日志。
+- **首次信任要你点头**：`autoTrustSameAccount` 默认关闭。同账号只是一个自称的 tag，局域网内可被冒充，所以默认要求人工确认。
+- **撤销不会自己恢复**：被撤销的设备必须显式重新信任。
+- **范围限局域网与 tailnet**：跨公网需要自建信令与 STUN/TURN，当前未实现。
+- **文件读取限域**：限制在工作区、会话工作目录与 `allowRoots` 内，`realpath` 之后校验（TOCTOU 未完全消除）。
+- **受管终端可能不可用**：公司 EDR 或强制 VPN 会拦 ICE 的 UDP，表现为「能发现、能交换信令，但连接超时 failed」。
+- **状态文件**：`$DSH_HOME/account-mesh/` 下 `identity.json`、`peers.json`、`tickets.json`、`mesh.log`，权限均为 `0600`。
 
-The settings page has a **Phone sign-in link (owner URL)** card for scheme-E owner login on the phone (paste the link on the phone **Network page → DeepSeek account**; it is not a 6-digit code): the Host hands the owner-scope Web URL (this process's launch token) to the panel so it can render a QR and a copy button; the C-2 pairing code sits beside it for enrolling the phone into the mesh afterwards.
+## 了解更多
 
-- Host route: `GET /account-mesh/api/phone-login` (owner cookie only) → `{ok, url, origin, advertisedUrl, scheme, host, port, loopbackOnly, generatedAt, note}`. `url = connection.authenticatedUrl(advertisedUrl ?? webServer.getOrigin())`, so a configured `web-app.publicUrl` is honoured; the response is `Cache-Control: no-store` and **the URL/token is never logged**.
-- `loopbackOnly: true` + a reachability warning are returned when the listener binds `127.0.0.1`/`::1` (the Desktop app currently launches with `--host 127.0.0.1 --port 0`), because a phone cannot dial that origin: bind a LAN/Tailscale address (`dsh web --host <LAN-IP>`) or front the Host with a reachable `publicUrl` and add that authority to `connection.trustedHosts`.
-- QR payload is a plain URL (no JSON wrapper); the encoder is vendored into `client.js` (qrcode-generator 1.4.4, MIT) so no npm dependency is added.
-- **Credential vocabulary (task-39)**: the C-2 card is titled **Device pairing code (C-2)** and says it goes to the phone **Network page → Device trust** (it is *not* the Notification-approvals pairing code); the sign-in card is the plain **owner URL**, not a 6-digit code.
+- [docs/DETAIL.md](docs/DETAIL.md) — 完整能力、接口、配置项、限制与版本变更
+- [docs/托管保险柜与本地缓存.md](docs/托管保险柜与本地缓存.md) — 托管保险柜协议设计
+- [docs/JSONL会话数据压缩.md](docs/JSONL会话数据压缩.md) — JLC 压缩容器格式
+- [docs/RELEASE.md](docs/RELEASE.md) — 发布前检查清单
 
+设计上遵循发行版的「无超时」约定：不设任何会中断在途工作的期限，只由调用方取消、真实错误和传输状态变化结束工作。
 
-## Remote workspace session tree (rc.25: child-session folding / auto-scroll / session filter / one filter dropdown / panel cache)
+## 许可
 
-The panel's session tree and transcript pane gained three read-only display behaviors; the data plane adds one field, `origin`, to `sessions/list`:
-
-- **Child-session subtrees**: subagent sessions and Agent Teams shared-task-board teammates are both subagent sessions, folded under their parent by `parentSessionId` and **collapsed by default**; only a parent row with children shows the fold toggle on hover/focus, beside the copy-id button. The toggle sits in the row's inline flow (`.am-tree-inline-actions`) and **collapses to zero width at rest** (`max-width: 0`) so it never covers the title; on hover/focus it expands to `44px`. It reuses the compact copy button's styling and glyphs (`▸`/`▾`, text glyphs, no hand-drawn SVG). Children whose cwd differs still hang under the parent; orphan children stay as plain rows.
-- **Auto-scroll to bottom**: the switch is **on by default**; a newly opened session **jumps instantly** to its bottom (`scrollTop = scrollHeight`, no smooth traversal that would read as scrolling up first), and a "load more" append scrolls again so the reader stays at the new bottom.
-- **Session filter**: by title / session id / peer device name plus a date bucket (all / today / last 3 days / last 7 days); dates test main sessions only, children are exempt; a main session outside the window is hidden entirely. **A hit on a child session** pulls its parent chain back and opens down to the hit, keeping the device → workspace → main session → child session hierarchy.
-- **The filter row never wraps**: when it runs out of room the date buckets and the clear action move into the right-aligned "…" list (a wide pane returns them to the row at 520px and up).
-- **One "Filters · N" dropdown holds three switches (all checked by default)**: hide devices-workspaces without sessions, filter mobile devices, filter offline devices. The trigger shows how many are active; an outside press or `Escape` closes it, and closing only hides the menu, so every switch keeps its checked state and accessible name in the tree.
-- **No-match line rule**: unchecked never shows "No matching sessions"; it appears only when the hide-empty rule is checked and every device is hidden.
-- **"Filter mobile devices"**: peers reporting `deviceType === 'phone'` leave the device list; peers with no reported type (older plugins) stay visible.
-- **"Filter offline devices"**: only reachable peers stay listed; a trusted device that never connected no longer gets its own block.
-- **Title alignment**: the panel title and the "Sessions" heading below it share an 18px left inset (on macOS the frame clearance adds on top).
-- **Switching views keeps the panel**: tree, selection, transcript, folds, splitter width, filters, and scroll offset live in a module-level cache and repaint instantly; a cached mount skips the immediate fetch and only the background poll refreshes, so returning never round-trips the peer for data it already has.
-- To take effect: refreshing the page applies `client.js`; the **version needs the `account-mesh` row switched off and on** (HMR re-activation) or a DSH restart.
-
-State lives in `$DSH_HOME/account-mesh/` (`identity.json`, `peers.json`, `tickets.json`, `mesh.log`, all `0600`).
+MIT

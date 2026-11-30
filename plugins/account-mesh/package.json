@@ -1,6 +1,6 @@
 {
   "name": "dsh-account-mesh",
-  "version": "0.1.0-rc.25",
+  "version": "0.1.0-rc.27",
   "description": "Read-only same-account mesh between DSH instances on the LAN, including Tailscale, over WebRTC data channels",
   "license": "MIT",
   "author": "jackyanjiaqi",
@@ -39,10 +39,11 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "README.md",
     "LICENSE",
     "native",
-    "site-links.json"
+    "site-links.json",
+    "README.md",
+    "README.en.md"
   ],
   "dependencies": {
     "node-datachannel": "0.33.6"

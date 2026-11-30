@@ -1,6 +1,6 @@
 {
   "name": "dsh-phone-approval",
-  "version": "0.1.0-rc.7",
+  "version": "0.1.0-rc.9",
   "publishConfig": {
     "tag": "next"
   },
@@ -28,7 +28,9 @@
     "src",
     "cordis.patch.yml",
     "spike",
-    "README.md"
+    "README.md",
+    "README.en.md",
+    "docs"
   ],
   "dsh": {
     "bundle": {

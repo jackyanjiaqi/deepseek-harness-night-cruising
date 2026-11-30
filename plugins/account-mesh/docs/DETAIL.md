@@ -222,3 +222,20 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 - **面板缓存（rc.25）**：DSH 同一时刻只渲染一个 main 面板，切到别的视图会卸载本组件。`panelCache`（模块级）保存 tree / selection / transcript / transcriptFor / expanded / view / treeWidth / sessionTotals / 5 个筛选状态 / autoScroll / scrollTop，`useCachedState()` 让这些 state 在重挂载时直接取缓存：切回即还原列表、选中会话、对话内容、折叠状态、分栏宽度、筛选条件与滚动位置。重挂载时若已有 cached tree 则**跳过**立即请求（等 15s 轮询刷新）；若缓存的 transcript 正属于当前会话则**不再请求**（换会话、`强制刷新`、`加载更多` 仍会请求）。页面刷新仍从空开始。
 - **生效方式**：`client.js` 是直服源码（`clientModules` 的 `clientPath`），`client-hmr` 按 bundle 统计轮询，编辑后**刷新页面**生效；
   版本号在 Host 模块导入时读取（`index.js` 顶层 `readVersion()`），HMR 不监视包内 `package.json`，故新版本需**把 `account-mesh` 行关闭再开启**（HMR 重激活）或**重启 DSH**。
+
+## 面板与本地接口
+
+设置 → 同账号互联：状态、传输方式（JSONL / JLC）、设备指纹、发现地址、Tailscale 探测结果、发现通道（含局域网 / Tailscale 探测）、本机测试对端开关、对端设备（信任 / 撤销 / 重连）。原生 DSH 中传输卡片只显示 JSONL 并链接到夜间巡航版下载页；夜间巡航版显示 `本地到远端 巡航加速中` 或 `本地到远端 重启即出发`、站点插件精选链接，并注明手机端与远端工作区传输固定为 JLC 压缩、不受该开关影响。
+
+### 面板速率、设备类型与登记接口（rc.18）
+
+- 对端子行：`↓ {received}/s · ↑ {sent}/s`（两次 `/api/state` 快照的 `transfer` 累计字节差分 ÷ 实际间隔，2.5 s 轮询）；悬停详情增加设备类型、信任来源（`account` / `manual` / `ticket`）、票到期时间与 tagless 标记。
+- `POST /account-mesh/api/enroll/pairing`（owner 会话）→ `{code, expiresAt}`；`POST /account-mesh/api/enroll {pairingCode, deviceId, publicKeyPem, name, platform}`（配对码鉴权）→ `{ticket, accountTag, host, expiresAt}`；方案 E 手机用 `POST /account-mesh/api/enroll/direct`（owner 会话）；`POST /account-mesh/api/enroll/ticket/revoke {ticketId}` 撤销单张票；`GET /account-mesh/api/enroll` 查状态。
+- 配置：`enrollmentEnabled`（默认 true）、`deviceTicketTtlDays`（默认 30）、`pairingTtlMs`（默认 600000）、`deviceType`（`desktop`）、`requireAccountTag`（P0 调试默认 false；P1 发布 profile 设 true）。
+- `serve()` 也计入入站 RPC 字节，手机主动调用时 Host 面板的 `peerViews[].transfer` 不再恒为 0，速率可见。
+
+### 三组凭证口径（task-39）
+
+- **手机登录链接（owner URL）**：用于手机 **网络页 → DeepSeek 账号**；QR payload 是纯 URL，不是 6 位码。
+- **设备配对码（C-2）**：用于手机 **网络页 → 设备信任**，把手机加入 mesh。
+- **审批配对码（phone-approval）**：属于 `dsh-phone-approval` 插件的「通知审批」页，与本插件的两种码都不是同一个东西。

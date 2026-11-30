@@ -1,6 +1,6 @@
 {
   "name": "dsh-doc-server",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "publishConfig": {
     "tag": "next"
   },
@@ -31,7 +31,8 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "README.en.md"
   ],
   "dsh": {
     "bundle": {
