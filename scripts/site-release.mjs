@@ -96,6 +96,12 @@ export async function scanArtifacts(packageVersion, directory = dist) {
   }
   return artifacts
 }
+// GitHub Release 的 tag 带 v 前缀（v0.2.2-rc.5-20261129），而下载 URL 必须用 tag 名而不是版本号：
+// 不带 v 的路径会落到 404。没有 GitHub 产物数据时按 v + 版本号拼出 tag。
+export function releaseTag(version, assetUrl) {
+  const tag = assetUrl?.match(/\/releases\/download\/([^/]+)\//)?.[1]
+  return tag ? decodeURIComponent(tag) : 'v' + version
+}
 export function downloadKey(version, file) {
   return 'downloads/' + version + '/' + file.sha256 + '/' + file.name
 }
@@ -135,7 +141,7 @@ export function catalog(previous, artifacts, packageVersion, icp, date = new Dat
     const assets = githubAssets?.[release.version] ?? null
     for (const file of release.files ?? []) {
       if (file.platform === 'src') continue
-      file.url ??= `https://github.com/${githubRepository}/releases/download/${encodeURIComponent(release.version)}/${encodeURIComponent(file.name)}`
+      file.url ??= `https://github.com/${githubRepository}/releases/download/${encodeURIComponent(releaseTag(release.version))}/${encodeURIComponent(file.name)}`
       const asset = assets?.find((item) => item.name === file.name)
       if (!asset) continue
       if (asset.size) file.size = asset.size
@@ -170,9 +176,13 @@ export function catalog(previous, artifacts, packageVersion, icp, date = new Dat
       releases.delete(release.version)
       continue
     }
+    const tag = releaseTag(
+      release.version,
+      githubAssets?.[release.version]?.find((item) => item.state === 'uploaded')?.browser_download_url,
+    )
     for (const file of release.files) {
       file.backupUrl ??= file.url ?? '/' + downloadKey(release.version, file)
-      file.url = `https://github.com/${githubRepository}/releases/download/${encodeURIComponent(release.version)}/${encodeURIComponent(file.name)}`
+      file.url = `https://github.com/${githubRepository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(file.name)}`
     }
     release.files.sort(
       (a, b) => order.indexOf(a.platform) - order.indexOf(b.platform) || a.arch.localeCompare(b.arch)
@@ -180,7 +190,7 @@ export function catalog(previous, artifacts, packageVersion, icp, date = new Dat
     )
     // 手机端 APK 与桌面产物同一 Release 发布：线上清单已有的条目原样保留，下载 URL 指向同一 tag。
     for (const apk of release.android ?? []) {
-      apk.url = `https://github.com/${githubRepository}/releases/download/${encodeURIComponent(release.version)}/${encodeURIComponent(apk.name)}`
+      apk.url = `https://github.com/${githubRepository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(apk.name)}`
     }
   }
   const sorted = [...releases.values()].sort((a, b) => semver.rcompare(a.version, b.version))

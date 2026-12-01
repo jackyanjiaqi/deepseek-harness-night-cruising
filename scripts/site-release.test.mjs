@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { catalog, catalogKey, kodoHash, scanArtifacts } from './site-release.mjs'
+import { catalog, catalogKey, kodoHash, releaseTag, scanArtifacts } from './site-release.mjs'
 import { publish } from './site.mjs'
 
 test('release history, partial platform uploads and atomic catalog publication', async (t) => {
@@ -109,7 +109,7 @@ test('migrate existing and historical downloads, preserving backups across repea
   const next = catalog(previous, [], '1.0.0', '备案号', date)
   for (const [index, release] of next.releases.entries()) {
     const file = release.files[0]
-    assert.equal(file.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/${release.version}/${file.name}`)
+    assert.equal(file.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/v${release.version}/${file.name}`)
     assert.equal(file.backupUrl, previous.releases[index].files[0].url)
     assert.equal(file.checksumUrl, previous.releases[index].files[0].checksumUrl)
   }
@@ -121,7 +121,7 @@ test('new artifacts use GitHub and retain content-addressed Qiniu backups', () =
   const file = { name: 'night-cruising-1.0.0-win32-x64.exe', platform: 'win32', arch: 'x64', sha256: 'abc' }
   const data = catalog(null, [{ version: '1.0.0', file }], '1.0.0', '备案号')
   const item = data.releases[0].files[0]
-  assert.equal(item.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/1.0.0/${file.name}`)
+  assert.equal(item.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/v1.0.0/${file.name}`)
   assert.equal(item.backupUrl, `/downloads/1.0.0/abc/${file.name}`)
   assert.equal(item.checksumUrl, item.backupUrl + '.sha256')
 })
@@ -143,7 +143,7 @@ test('historical entries follow the actual GitHub assets instead of stale catalo
   assert.equal(file.sha256, 'fresh')
   assert.equal(file.backupUrl, `/downloads/1.0.0/fresh/${name}`)
   assert.equal(file.checksumUrl, `/downloads/1.0.0/fresh/${name}.sha256`)
-  assert.equal(file.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/1.0.0/${name}`)
+  assert.equal(file.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/v1.0.0/${name}`)
   // 没有远端数据时保持线上原值，不凭空改写
   assert.equal(catalog(previous, [], '1.0.0', '备案号', date).releases[0].files[0].sha256, 'stale')
 })
@@ -183,7 +183,7 @@ test('Linux formats coexist in the catalog and republishing replaces only the ma
   const next = catalog(initial, files.filter(({ file }) => file.format !== 'tar.gz'), '1.0.0', '备案号', date)
   assert.deepEqual(next.releases[0].files.map((file) => file.format), ['tar.gz', 'deb', 'AppImage'])
   for (const file of next.releases[0].files) {
-    assert.equal(file.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/1.0.0/${file.name}`)
+    assert.equal(file.url, `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/v1.0.0/${file.name}`)
     assert.equal(file.checksumUrl, file.backupUrl + '.sha256')
   }
   assert.deepEqual(catalog(next, files, '1.0.0', '备案号', date).releases, next.releases)
@@ -210,7 +210,7 @@ test('GitHub-only artifacts are added to the matching release when local dist la
   const date = new Date('2026-11-22T01:00:00Z')
   const githubAssets = { '1.0.0': [
     { name, size: 300073564, digest: 'sha256:win', state: 'uploaded',
-      browser_download_url: `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/1.0.0/${name}` },
+      browser_download_url: `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/v1.0.0/${name}` },
     { name: 'night-cruising-1.0.0-src.tar.gz', size: 1, digest: 'sha256:src', state: 'uploaded' },
     { name: 'night-cruising-0.9.0-win32-x64.exe', size: 1, digest: 'sha256:other', state: 'uploaded' },
   ] }
@@ -223,4 +223,28 @@ test('GitHub-only artifacts are added to the matching release when local dist la
   assert.equal(win.backupUrl, `/downloads/1.0.0/win/${name}`)
   assert.equal(win.checksumUrl, `/downloads/1.0.0/win/${name}.sha256`)
   assert.equal(win.url, githubAssets['1.0.0'][0].browser_download_url)
+})
+
+test('GitHub tag keeps the v prefix recorded by the remote assets', () => {
+  const name = 'night-cruising-1.0.0-darwin-arm64.dmg'
+  const previous = {
+    schema: 1, siteVersion: '1.0.0-20261121-v1',
+    releases: [{ version: '1.0.0', date: '2026-11-21', files: [{
+      name, platform: 'darwin', arch: 'arm64', format: 'dmg', size: 100, sha256: 'mac',
+      url: '/downloads/1.0.0/mac/' + name, checksumUrl: '/downloads/1.0.0/mac/' + name + '.sha256',
+    }], android: [{ name: 'night-cruising-tauri-0.3.0-20261129v15.apk', variant: 'tauri' }] }],
+  }
+  const githubAssets = { '1.0.0': [
+    { name, size: 100, digest: 'sha256:mac', state: 'uploaded',
+      browser_download_url: `https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/v1.0.0-20261129/${name}` },
+  ] }
+  const next = catalog(previous, [], '1.0.0', '备案号', new Date('2026-11-22T01:00:00Z'), githubAssets)
+  const release = next.releases[0]
+  assert.equal(release.files[0].url, githubAssets['1.0.0'][0].browser_download_url)
+  assert.equal(
+    release.android[0].url,
+    'https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/releases/download/v1.0.0-20261129/night-cruising-tauri-0.3.0-20261129v15.apk',
+  )
+  assert.equal(releaseTag('1.0.0', githubAssets['1.0.0'][0].browser_download_url), 'v1.0.0-20261129')
+  assert.equal(releaseTag('1.0.0', undefined), 'v1.0.0')
 })
