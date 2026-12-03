@@ -273,6 +273,41 @@ window.__ModuleLoader__.load({
         filterMoreLabel: '更多',
         filterMoreHint: '放不下这一行时，日期筛选与清除筛选收进这里。',
         filterMenuHint: '把「隐藏无会话节点」「过滤移动设备」「过滤离线设备」三个开关收进一个下拉列表。',
+        assocMenuCreate: '关联远端会话',
+        assocMenuEdit: '编辑关联会话',
+        assocMenuJump: '跳到关联会话',
+        assocMenuClear: '取消全部关联',
+        assocNoPeers: '没有可关联的在线设备',
+        assocCreateSession: '创建关联会话',
+        assocPanelHint: '请选择关联的会话，可多选',
+        assocSelectedCount: '已选 {n}',
+        assocSelectAll: '全部选中',
+        assocSelectNone: '全部取消',
+        assocConfirm: '确认关联',
+        assocCancel: '取消关联',
+        assocConfirmEdit: '确认编辑',
+        assocCancelEdit: '取消编辑',
+        assocToggleOn: '关联会话语料已自动填入，点击关闭',
+        assocToggleOff: '关联会话语料已关闭，点击自动填入',
+        assocChipLabel: '关联远端会话 · {n}',
+        assocSettingsTitle: '关联远端会话',
+        assocSettingsHint: '关联是只读的：agent 用 mesh_session_fetch（或 mesh_session_summary）读取远端会话；关联数据只保存在本机浏览器。',
+        assocSettingsCount: '当前 {n} 个本地会话存在关联',
+        assocSettingsClear: '清除全部关联',
+        assocEditorTitle: '编辑关联文本',
+        assocEditorHint: '取消勾选要移除的会话，保存后只更新输入框里的关联文本，不会取消已建立的关联。',
+        assocEditorSave: '保存',
+        assocEditorCancel: '取消',
+        assocEditorEmpty: '没有可编辑的关联条目',
+        assocRowIconTitle: '已关联远端会话',
+        assocFilterOnly: '仅显示已关联',
+        assocFilterStatus: '筛选扩展',
+        assocFilterUnsupported: '宿主未提供（原生 DSH）',
+        assocFilterRegistered: '已注册',
+        assocFilterFailed: '注册失败',
+        assocFilterAvailable: '可用',
+        assocFilterEmpty: '当前无关联',
+        sessionFilterExactHint: '精确筛选命中 {n} 个会话',
       },
       en: {
         title: 'Account mesh',
@@ -526,7 +561,175 @@ window.__ModuleLoader__.load({
         filterMoreLabel: 'More',
         filterMoreHint: 'Date buckets and the clear action move here when the row runs out of room.',
         filterMenuHint: 'All three list switches — empty nodes, mobile devices, and offline devices — in one dropdown.',
+        assocMenuCreate: 'Link remote sessions',
+        assocMenuEdit: 'Edit linked sessions',
+        assocMenuJump: 'Jump to linked sessions',
+        assocMenuClear: 'Clear all links',
+        assocNoPeers: 'No online device available to link',
+        assocCreateSession: 'Create linked session',
+        assocPanelHint: 'Pick the sessions to link; multiple allowed',
+        assocSelectedCount: '{n} selected',
+        assocSelectAll: 'Select all',
+        assocSelectNone: 'Clear selection',
+        assocConfirm: 'Confirm link',
+        assocCancel: 'Cancel link',
+        assocConfirmEdit: 'Confirm edit',
+        assocCancelEdit: 'Cancel edit',
+        assocToggleOn: 'Linked session context is filled in automatically; click to turn it off',
+        assocToggleOff: 'Linked session context is off; click to fill it in automatically',
+        assocChipLabel: 'Linked remote sessions · {n}',
+        assocSettingsTitle: 'Linked remote sessions',
+        assocSettingsHint: 'Links are read-only: the agent reads remote sessions with mesh_session_fetch (or mesh_session_summary). Link data stays in this browser only.',
+        assocSettingsCount: '{n} local sessions have links',
+        assocSettingsClear: 'Clear all links',
+        assocEditorTitle: 'Edit linked text',
+        assocEditorHint: 'Uncheck the sessions to remove; saving only rewrites the composer text and keeps the link table unchanged.',
+        assocEditorSave: 'Save',
+        assocEditorCancel: 'Cancel',
+        assocEditorEmpty: 'No linked entries to edit',
+        assocRowIconTitle: 'Remote sessions linked',
+        assocFilterOnly: 'Linked only',
+        assocFilterStatus: 'Filter extension',
+        assocFilterUnsupported: 'Not provided by this host',
+        assocFilterRegistered: 'registered',
+        assocFilterFailed: 'registration failed',
+        assocFilterAvailable: 'available',
+        assocFilterEmpty: 'no links',
+        sessionFilterExactHint: '{n} sessions matched by exact filter',
       },
+    }
+
+    // ---- Linked remote sessions (module-level state) -------------------------
+    // The link table lives at this layer, next to `panelCache`: it must survive
+    // panel and view remounts, and every consumer (menus, panel, chip, settings)
+    // reads the same snapshot store instead of keeping private copies.
+    /** Fresh association state: `mode` is the in-progress editor, `bySession` the committed links. */
+    const emptyAssociation = () => ({
+      mode: null,        // null | 'create' | 'edit'
+      intent: null,      // null | 'workspace' | 'session' — entry source, only used for wording
+      target: null,      // { sessionId, workspaceId? } — the local session the editor belongs to
+      picks: [],         // [{ peer, deviceId, sessionId, title, workspaceKey }]
+      baseline: [],      // picks as they were when the editor opened; drives "no change" greying
+      bySession: {},     // { [localSessionId]: [item] } — committed links (persisted)
+      enabled: {},       // { [localSessionId]: boolean } — auto-fill switch (persisted)
+      pendingJump: null, // { ids: ['peer/sessionId', ...] } — exact-filter request for the panel
+    })
+    const ASSOC_KEY = 'account-mesh.associations.v1'
+    /** localStorage is absent outside a browser (and may throw when blocked), so every touch is guarded. */
+    const assocStorage = () => {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return null
+        return window.localStorage
+      } catch {
+        return null
+      }
+    }
+    /** Read the persisted link table; a missing or corrupt entry falls back to an empty table. */
+    const loadAssociation = () => {
+      const state = emptyAssociation()
+      const storage = assocStorage()
+      if (!storage) return state
+      try {
+        const raw = storage.getItem(ASSOC_KEY)
+        if (!raw) return state
+        const parsed = JSON.parse(raw)
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.bySession && typeof parsed.bySession === 'object') {
+            for (const [sessionId, items] of Object.entries(parsed.bySession)) {
+              if (Array.isArray(items)) state.bySession[sessionId] = items.filter(item => item && item.sessionId)
+            }
+          }
+          if (parsed.enabled && typeof parsed.enabled === 'object') {
+            for (const [sessionId, flag] of Object.entries(parsed.enabled)) state.enabled[sessionId] = flag === true
+          }
+        }
+      } catch {
+        // Unreadable storage must not break the panel: start from an empty table.
+      }
+      return state
+    }
+    /** Persist only the committed parts (`bySession` + `enabled`); editor state is transient. */
+    const persistAssociation = (state) => {
+      const storage = assocStorage()
+      if (!storage) return
+      try {
+        storage.setItem(ASSOC_KEY, JSON.stringify({ bySession: state.bySession ?? {}, enabled: state.enabled ?? {} }))
+      } catch {
+        // Quota or a blocked storage: the in-memory table stays authoritative.
+      }
+    }
+    const associationStore = createSnapshotStore(loadAssociation())
+    // Left-sidebar filter switch: a host extension (Night Cruising build) offers
+    // the contributed filter in View options; stock DSH simply never asks.
+    const ASSOC_FILTER_KEY = 'account-mesh.linkedOnly.v1'
+    const loadLinkedOnly = () => {
+      try {
+        return assocStorage()?.getItem(ASSOC_FILTER_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+    const persistLinkedOnly = () => {
+      try {
+        assocStorage()?.setItem(ASSOC_FILTER_KEY, linkedOnly ? '1' : '0')
+      } catch {
+        // Storage unavailable: the in-memory switch still works for this page.
+      }
+    }
+    let linkedOnly = loadLinkedOnly()
+    // Diagnostic shown in settings: whether the host's optional filter service
+    // was found and the contribution registered (a stock DSH stays unsupported).
+    let assocFilterHostStatus = 'unsupported'
+    /** Whether any local session has committed links (the filter option's visibility). */
+    const hasAssociations = () => Object.values(associationStore.getSnapshot().bySession ?? {})
+      .some(items => Array.isArray(items) && items.length > 0)
+    /** Online + verified + trusted peers from `/api/peers`; empty until the first refresh lands. */
+    const assocPeerStore = createSnapshotStore([])
+    /** Chip editor target: `{ sessionId, ref }` while the edit dialog is open. */
+    const assocEditorStore = createSnapshotStore(null)
+    /**
+     * Actions that need host services (`ctx`). They are filled inside `apply`
+     * and called from module-level components (panel, chip, settings) that only
+     * see the stores; `null` until the plugin's apply has run.
+     */
+    const assocActions = {
+      enter: null,
+      confirm: null,
+      cancel: null,
+      insertChip: null,
+      removeChip: null,
+      clear: null,
+    }
+    /** Identity of one linked item: a remote session id is only unique within its peer. */
+    const assocKey = item => `${item?.peer ?? ''}\u0000${item?.sessionId ?? ''}`
+    /** Set equality by peer + session id; selection order and count never matter. */
+    const sameSelection = (left, right) => {
+      const a = new Set((left ?? []).map(assocKey))
+      const b = new Set((right ?? []).map(assocKey))
+      if (a.size !== b.size) return false
+      for (const key of a) if (!b.has(key)) return false
+      return true
+    }
+    /**
+     * The prompt text a chip serializes to. One sentence for both one and many
+     * items, so the agent reads the same shape either way; the tool name is the
+     * preferred reader (`mesh_session_fetch`).
+     */
+    const assocText = (items, tool = 'mesh_session_fetch') => {
+      const list = (items ?? []).map(item => `[${item.peer}/${item.sessionId}]`).join(',')
+      return `关联远端会话 ${list} 使用 ${tool} 工具调取远端会话信息`
+    }
+    /** Refresh the peer snapshot; failures publish an empty list so menus hide instead of offering a dead action. */
+    const refreshAssocPeers = async () => {
+      try {
+        const body = await getJson('peers')
+        const next = Array.isArray(body.peers) ? body.peers : []
+        // Menus observe this store; republishing an equal list would make
+        // their context-menu provider re-resolve for no visible change.
+        if (JSON.stringify(next) !== JSON.stringify(assocPeerStore.getSnapshot())) assocPeerStore.set(next)
+      } catch {
+        if ((assocPeerStore.getSnapshot() ?? []).length !== 0) assocPeerStore.set([])
+      }
     }
 
     const monoStyle = {
@@ -593,6 +796,23 @@ window.__ModuleLoader__.load({
       }),
       treeButton: { display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0, padding: 0, background: 'transparent', border: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' },
       treeIcon: { display: 'inline-flex', alignItems: 'center', flex: 'none' },
+      // Link-editor pick box: a 14px square that mirrors the row's hover tone.
+      treeCheck: (checked) => ({
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
+        width: '14px', height: '14px', borderRadius: '3px', fontSize: '11px', lineHeight: 1,
+        border: `1px solid ${checked ? 'var(--dsw-alias-brand-primary, #4f7cff)' : 'var(--dsw-alias-border-l2, rgba(0,0,0,.25))'}`,
+        background: checked ? 'var(--dsw-alias-brand-primary, #4f7cff)' : 'transparent',
+        color: checked ? 'var(--dsw-alias-bg-layer-1, #fff)' : 'transparent',
+      }),
+      // Sticky footer of the link editor: select-all, count, confirm, cancel.
+      rowAssocIcon: {
+        display: 'inline-flex', alignItems: 'center', flex: 'none',
+        color: 'var(--dsw-alias-label-secondary)', marginRight: '2px',
+      },
+      assocBar: {
+        position: 'sticky', bottom: 0, display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap',
+        padding: '8px 10px', background: 'var(--dsw-alias-bg-layer-1)', borderTop: '1px solid var(--dsw-alias-border-l2)', zIndex: 2,
+      },
       treeName: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' },
       treeMeta: { color: 'var(--dsw-alias-label-secondary)', fontSize: secondaryFont, flex: 'none' },
       // Row meta hugs the right edge; the copy affordance floats over it on
@@ -3505,21 +3725,45 @@ var qrcode = function() {
      * main sessions only (`parentSessionId` empty); a child rides along with its
      * parent, so it is never date-filtered, and a device-name hit admits every
      * main session under that peer.
+     *
+     * Exact mode: a query with commas and no spaces is a list of
+     * `peer/session-id` (or bare `session-id`) tokens, matched by identity only.
+     * "Jump to linked sessions" writes that form, so the jump lands on exactly
+     * the linked rows.
      */
     function createSessionFilter({ query, dateBucket, now }) {
-      const needle = String(query ?? '').trim().toLowerCase()
+      const raw = String(query ?? '').trim()
+      const needle = raw.toLowerCase()
       const matchesText = value => String(value ?? '').toLowerCase().includes(needle)
       /** Date bucket test for a main session: local-day floor for today, rolling windows otherwise. */
       const matchesDate = session => sessionDateFloor(dateBucket, now) <= (Number(session.createdAt) || 0)
       /** Does this peer's own identity (name / shortId / deviceId) match the query? */
       const peerMatches = peer => matchesText(peer.name) || matchesText(peer.shortId) || matchesText(peer.deviceId)
+      // A comma list is the documented exact form, and a single `peer/id`
+      // token (a one-item jump) carries a slash; both without spaces are
+      // identity searches. A plain spaced query stays a substring search so
+      // ordinary searches are never misread as exact mode.
+      const exact = !/\s/.test(raw) && (raw.includes(',') || raw.includes('/'))
+      const tokens = exact ? raw.split(',').map(token => token.trim()).filter(token => token !== '') : []
+      /** Does one exact token name this session? `peer/id` also pins the device. */
+      const matchesToken = (token, session, peer) => {
+        const slash = token.indexOf('/')
+        const id = String(session.id ?? '')
+        if (slash < 0) return id === token || id.startsWith(token)
+        const peerPart = token.slice(0, slash).toLowerCase()
+        const idPart = token.slice(slash + 1)
+        const peerHit = [peer?.deviceId, peer?.shortId, peer?.name].some(value => String(value ?? '').toLowerCase() === peerPart)
+        return peerHit && (id === idPart || id.startsWith(idPart))
+      }
       /**
        * Session-row test. The date bucket applies to main sessions only; a child
        * session rides along with its parent and is not date-filtered. Text
        * applies to every row; a device-name hit lets every main session under
-       * that peer through.
+       * that peer through. Exact mode ignores the date bucket and never admits a
+       * whole device by name.
        */
       const matchesSession = (session, peer, isMainRow) => {
+        if (exact) return tokens.some(token => matchesToken(token, session, peer))
         if (isMainRow && dateBucket > 0 && !matchesDate(session)) return false
         if (needle === '') return true
         if (matchesText(session.title) || matchesText(session.id)) return true
@@ -3537,8 +3781,14 @@ var qrcode = function() {
        * session chain. A date bucket alone does not promote: the windowed-out
        * parent stays hidden and its children with it.
        */
-      const promoteChildMatches = needle !== ''
-      return { active: needle !== '' || dateBucket > 0, keepFor, promoteChildMatches }
+      const promoteChildMatches = exact || needle !== ''
+      return {
+        active: exact ? tokens.length > 0 : needle !== '' || dateBucket > 0,
+        exact,
+        tokenCount: tokens.length,
+        keepFor,
+        promoteChildMatches,
+      }
     }
 
     /** Newest session timestamp in a peer's tree; peers without sessions fall back to last seen. */
@@ -4247,6 +4497,7 @@ var qrcode = function() {
         h(VaultCard, { vault: state.vault, t, pending, onClear: clearVault }),
         h(EnrollCard, { enrollment: state.enrollment, t, pending, onAction: runEnrollment }),
         channelCard(),
+        h(AssociationSettingsCard, { t }),
         h('div', { style: { ...styles.row, justifyContent: 'space-between', margin: '14px 0 8px' } },
           h('h3', { style: { ...styles.title, fontSize: '13px', margin: 0 } }, t('peers')),
           h('button', { style: styles.button, className: 'am-button', onClick: () => window.location.reload() }, t('refresh'))),
@@ -4480,7 +4731,7 @@ var qrcode = function() {
     }
 
     /** One tree row: hover tooltip carries full details, overflowing labels marquee on hover. */
-    function TreeRow({ depth, label, meta, active, expandable, expanded, onClick, actions, inlineActions, detail, icon }) {
+    function TreeRow({ depth, label, meta, active, expandable, expanded, onClick, actions, inlineActions, detail, icon, selectable, checked, onToggleCheck }) {
       const nameRef = React.useRef(null)
       const textRef = React.useRef(null)
       // Measure on hover: only a label wider than its box scrolls, so short
@@ -4511,11 +4762,25 @@ var qrcode = function() {
         h('button', {
           style: styles.treeButton,
           className: 'am-tree-button',
-          onClick,
+          // While the link editor is open a session row is a checkbox: the
+          // whole row toggles the pick instead of opening the session.
+          onClick: selectable ? onToggleCheck : onClick,
           title: detail ?? label,
           'aria-expanded': expandable ? expanded : undefined,
-          'aria-current': active ? 'true' : undefined,
+          // The checked state replaces the current-session marker in link mode.
+          'aria-current': !selectable && active ? 'true' : undefined,
         },
+          // Pick box sits before the icon so every session row keeps one
+          // glyph column and the box never shifts the title.
+          selectable
+            ? h('span', {
+                role: 'checkbox',
+                'aria-checked': checked === true,
+                'aria-label': label,
+                className: checked === true ? 'am-tree-check am-tree-check-on' : 'am-tree-check',
+                style: styles.treeCheck(checked === true),
+              }, checked === true ? '✓' : null)
+            : null,
           icon ? h('span', { style: styles.treeIcon }, icon) : null,
           h('span', { ref: nameRef, style: styles.treeName, className: 'am-tree-name' },
             h('span', { ref: textRef, className: 'am-tree-text' }, label)),
@@ -4553,8 +4818,13 @@ var qrcode = function() {
      * row keeps its own hover actions and can fold its own children in turn.
      * A parent row sits at `depth`; its direct children at `depth + 1`.
      */
-    function renderSessionTree({ rows, peerKey, depth, expanded, setExpanded, selection, onSelect, translate, sessionTotals }) {
+    function renderSessionTree({ rows, peerKey, depth, expanded, setExpanded, selection, onSelect, translate, sessionTotals, association, onTogglePick }) {
       const t = translate
+      // Link editor: session rows become checkboxes, and the pick test uses the
+      // peer's device id (not the display key) so it matches the stored items.
+      const selectable = association?.mode != null
+      const picks = association?.picks ?? []
+      const checkedOf = session => picks.some(item => item.deviceId === peerKey && item.sessionId === session.id)
       // Hover relation: a child names its parent, and a parent names its whole
       // folded subtree size (nested children included, like the row meta).
       const relationOf = (session, children) => ({
@@ -4586,6 +4856,9 @@ var qrcode = function() {
             detail: sessionDetail(session, t, sessionTotals.get(session.id), relationOf(session, children)),
             active,
             onClick: () => onSelect(session),
+            selectable,
+            checked: checkedOf(session),
+            onToggleCheck: () => onTogglePick?.(session),
             // The fold toggle lives in the row's flow, not the absolute hover
             // strip: it collapses to zero width at rest and expands to its real
             // width on hover/focus, so it never covers the title or meta. Its
@@ -4653,6 +4926,10 @@ var qrcode = function() {
     const MeshPanel = props => {
       const t = props.translate
       const meshState = useMeshState()
+      // Link editor state lives in a module store, so the panel repaints when a
+      // menu enters the editor or the chip commits. No extra useState: the
+      // test stub fills its state queue by position.
+      const association = React.useSyncExternalStore(associationStore.subscribe, associationStore.getSnapshot, associationStore.getSnapshot)
       const [tree, setTree] = useCachedState('tree', null)
       const [error, setError] = React.useState(null)
       const [expanded, setExpanded] = useCachedState('expanded', {})
@@ -4717,6 +4994,22 @@ var qrcode = function() {
           document.removeEventListener('keydown', onKeyDown, true)
         }
       }, [openFilterMenu])
+
+      /**
+       * Consume a pending jump: the linked-session menu writes the ids of one
+       * local session's links into the store and opens this panel. The comma
+       * list goes straight into the query (exact mode), the date bucket resets,
+       * and empty nodes stay visible so every linked row is reachable. The
+       * request is cleared in the same tick, so a repaint never re-applies it.
+       */
+      React.useEffect(() => {
+        const ids = association.pendingJump?.ids
+        if (!Array.isArray(ids) || ids.length === 0) return
+        setFilterQuery(ids.join(','))
+        setFilterDate(0)
+        setHideEmptyNodes(false)
+        associationStore.set({ ...associationStore.getSnapshot(), pendingJump: null })
+      }, [association.pendingJump])
 
       const onSplitterDown = event => {
         if (event.button !== 0) return
@@ -5000,6 +5293,49 @@ var qrcode = function() {
         }
       }
 
+      /**
+       * One picked item for a remote session row, built here because `pickOf`
+       * lives inside `apply`. Same shape as the committed table, so a pick made
+       * in the panel and one made through the menu are interchangeable.
+       */
+      const pickItem = (peer, session, workspaceKey) => ({
+        peer: peer?.shortId ?? peer?.deviceId ?? '',
+        deviceId: peer?.deviceId ?? '',
+        sessionId: session?.id ?? '',
+        title: session?.title ?? '',
+        workspaceKey: workspaceKey ?? '',
+      })
+      /** Toggle one session in the editor selection; the store is the single source. */
+      const togglePick = (peer, session, workspaceKey) => {
+        const state = associationStore.getSnapshot()
+        const item = pickItem(peer, session, workspaceKey)
+        const key = assocKey(item)
+        const picks = (state.picks ?? []).some(entry => assocKey(entry) === key)
+          ? (state.picks ?? []).filter(entry => assocKey(entry) !== key)
+          : [...(state.picks ?? []), item]
+        associationStore.set({ ...state, picks })
+      }
+      /** Every session row currently visible in the tree, in display order. */
+      const visiblePickRows = shownPeers.flatMap(peer => visibleWorkspaces(peer).flatMap(entry =>
+        descendantSessions(entry.tree).map(session => ({
+          peer,
+          session,
+          workspaceKey: `${peer.deviceId}/${entry.workspace.id}`,
+        }))))
+      const visiblePickKeys = new Set(visiblePickRows.map(row => assocKey(pickItem(row.peer, row.session, row.workspaceKey))))
+      const pickedKeys = new Set((association.picks ?? []).map(assocKey))
+      const allVisibleSelected = visiblePickKeys.size > 0 && [...visiblePickKeys].every(key => pickedKeys.has(key))
+      /** Select-all acts on the visible rows only: clear them when every one is picked, else add the missing ones. */
+      const toggleSelectAll = () => {
+        const state = associationStore.getSnapshot()
+        const picks = state.picks ?? []
+        const next = allVisibleSelected
+          ? picks.filter(entry => !visiblePickKeys.has(assocKey(entry)))
+          : [...picks, ...visiblePickRows.filter(row => !pickedKeys.has(assocKey(pickItem(row.peer, row.session, row.workspaceKey))))
+              .map(row => pickItem(row.peer, row.session, row.workspaceKey))]
+        associationStore.set({ ...state, picks: next })
+      }
+
       const transfer = meshState.data?.transfer ?? null
       const activeTransfer = (meshState.data?.transfers ?? []).find(entry =>
         entry.peerId === selection?.peer && entry.sessionId === selection?.sessionId) ?? null
@@ -5132,7 +5468,7 @@ var qrcode = function() {
                 style: styles.treeMeta,
                 title: sessionFilter.active ? t('sessionFilterHint') : fill(t('sessionsCount'), { n: totalSessions }),
               }, tree === null ? t('waiting') : String(totalSessions))),
-            h('div', { style: styles.paneSub }, t('panelHint')),
+            h('div', { style: styles.paneSub, 'aria-live': 'polite' }, association.mode != null ? t('assocPanelHint') : t('panelHint')),
             // Filter bar: text query over titles/session ids/device names plus a
             // date bucket. It only narrows session rows; peer and workspace nodes
             // stay listed so the tree keeps its shape while filtering.
@@ -5273,7 +5609,10 @@ var qrcode = function() {
                     }),
                     h('span', null, t('filterOfflineDevices')))))),
             sessionFilter.active && tree !== null
-              ? h('div', { style: { ...styles.treeMeta, padding: '0 10px 6px' }, className: 'am-filter-hint' }, fill(t('sessionFilterHint'), { n: totalSessions }))
+              ? h('div', { style: { ...styles.treeMeta, padding: '0 10px 6px' }, className: 'am-filter-hint' },
+                  sessionFilter.exact
+                    ? fill(t('sessionFilterExactHint'), { n: totalSessions })
+                    : fill(t('sessionFilterHint'), { n: totalSessions }))
               : null,
             // Every peer hidden by the empty-node rule: name why, so the pane
             // never looks broken when a filter matched nothing anywhere.
@@ -5333,6 +5672,8 @@ var qrcode = function() {
                                   onSelect: session => setSelection({ peer: peerKey, sessionId: session.id, title: session.title, workspaceKey }),
                                   translate: t,
                                   sessionTotals,
+                                  association,
+                                  onTogglePick: session => togglePick(peer, session, workspaceKey),
                                 })
                               : null)
                         })
@@ -5365,6 +5706,8 @@ var qrcode = function() {
                                       onSelect: session => setSelection({ peer: peerKey, sessionId: session.id, title: session.title, workspaceKey }),
                                       translate: t,
                                       sessionTotals,
+                                      association,
+                                      onTogglePick: session => togglePick(peer, session, workspaceKey),
                                     })
                                   : null)
                             })))
@@ -5377,7 +5720,31 @@ var qrcode = function() {
               h('div', { style: { ...styles.treeMeta, paddingLeft: '18px' } },
                 peer.lastSeenAt ? `${t('lastSeen')} ${formatRelative(peer.lastSeenAt, t)}` : `${t('neverSeen')} · ${peer.shortId}`),
               h('div', { style: { paddingLeft: '18px', marginTop: '4px' } },
-                h('button', { style: styles.button, className: 'am-button', onClick: () => retry(peer.deviceId) }, t('retry')))))),
+                h('button', { style: styles.button, className: 'am-button', onClick: () => retry(peer.deviceId) }, t('retry'))))),
+            // Link-editor footer: sticks to the bottom of the tree pane while
+            // the list scrolls, and only exists while an editor is open.
+            association.mode != null
+              ? h('div', { style: styles.assocBar, className: 'am-assoc-bar', role: 'group', 'aria-label': t('assocPanelHint') },
+                  h('button', {
+                    style: styles.button,
+                    className: 'am-button',
+                    onClick: toggleSelectAll,
+                    'aria-pressed': allVisibleSelected,
+                  }, t(allVisibleSelected ? 'assocSelectNone' : 'assocSelectAll')),
+                  h('span', { style: styles.treeMeta }, fill(t('assocSelectedCount'), { n: (association.picks ?? []).length })),
+                  h('span', { style: { flex: 1 } }),
+                  h('button', {
+                    style: styles.button,
+                    className: 'am-button',
+                    onClick: () => assocActions.confirm?.(),
+                    disabled: sameSelection(association.picks, association.baseline),
+                  }, t(association.mode === 'edit' ? 'assocConfirmEdit' : 'assocConfirm')),
+                  h('button', {
+                    style: styles.button,
+                    className: 'am-button',
+                    onClick: () => assocActions.cancel?.(),
+                  }, t(association.mode === 'edit' ? 'assocCancelEdit' : 'assocCancel')))
+              : null),
           h('div', {
             style: styles.splitter,
             className: 'am-splitter',
@@ -5453,6 +5820,195 @@ var qrcode = function() {
                   h('button', { style: styles.button, className: 'am-button', onClick: () => setSelection(null) }, '×'))
               : null,
             transcriptBody())))
+    }
+
+    /**
+     * Clear every committed link: the table, the persisted copy and the raw
+     * storage key. Module-level so the settings card can call it without ctx;
+     * chips already sitting in drafts are left alone (known limitation).
+     */
+    const clearAllAssociations = () => {
+      const state = associationStore.getSnapshot()
+      linkedOnly = false
+      persistLinkedOnly()
+      associationStore.set({ ...state, bySession: {}, enabled: {} })
+      persistAssociation(associationStore.getSnapshot())
+      try {
+        assocStorage()?.removeItem(ASSOC_KEY)
+      } catch {
+        // A blocked storage keeps the in-memory table authoritative.
+      }
+    }
+
+    /**
+     * Input-box toggle for the linked-session chip (`conversation.input.left`,
+     * session scope). It renders nothing without links; otherwise it shows the
+     * mesh glyph, toggles the auto-fill switch and re-inserts the chip after a
+     * send clears the draft. Host services come through `assocActions`.
+     */
+    function AssociationToggle(props) {
+      const t = props.t ?? props.translate
+      const sessionId = props.sessionId
+      const association = React.useSyncExternalStore(associationStore.subscribe, associationStore.getSnapshot, associationStore.getSnapshot)
+      const items = association.bySession?.[sessionId] ?? []
+      const enabled = association.enabled?.[sessionId] !== false
+      const readInput = props.useInput ?? (() => null)
+      const input = readInput(snapshot => snapshot)
+      const readSession = props.useSession ?? (() => false)
+      const running = readSession(snapshot => snapshot.running)
+      const ours = (input?.occurrences ?? []).some(occurrence => occurrence.source === NS)
+      const itemsKey = items.map(item => item.peer + '/' + item.sessionId).join(',')
+      // Remember the draft key already handled so a re-render cannot insert
+      // twice; insertion is synchronous (no timer, whose cleanup would cancel it).
+      const lastHandled = React.useRef(null)
+      const firstMount = React.useRef(true)
+      React.useEffect(() => {
+        if (!enabled || items.length === 0) return
+        if (input?.draft !== '' || ours) return
+        // Auto-fill on mount and after a send (`running` flips true). A user
+        // who cleared the chip by hand keeps it cleared until the next send.
+        const isFirst = firstMount.current
+        firstMount.current = false
+        if (!isFirst && !running) return
+        const key = `${input?.draftRev ?? ''}\u0000${input?.draft ?? ''}`
+        if (lastHandled.current === key) return
+        lastHandled.current = key
+        assocActions.insertChip?.(sessionId, items)
+      }, [enabled, itemsKey, input?.draft, input?.draftRev, ours, running, sessionId])
+      // Hooks above are unconditional; without links there is nothing to toggle.
+      if (items.length === 0) return null
+      const label = enabled ? t('assocToggleOn') : t('assocToggleOff')
+      return h('button', {
+        style: { ...styles.copyButton, ...styles.copyIconButton },
+        className: 'am-copy am-association-toggle',
+        title: label,
+        'aria-label': label,
+        'aria-pressed': enabled,
+        onClick: () => {
+          const state = associationStore.getSnapshot()
+          const next = !(state.enabled?.[sessionId] !== false)
+          const enabledMap = { ...state.enabled }
+          enabledMap[sessionId] = next
+          associationStore.set({ ...state, enabled: enabledMap })
+          persistAssociation(associationStore.getSnapshot())
+          if (next) assocActions.insertChip?.(sessionId, items)
+          else assocActions.removeChip?.(sessionId)
+        },
+      }, h(MeshIcon, { size: 14 }))
+    }
+
+    /**
+     * Chip edit dialog (`shell.overlay`): the linked items of one local session,
+     * each checkable. Saving rewrites the committed table and rebuilds the chip.
+     */
+    function AssociationEditorDialog(props) {
+      const t = props.t ?? props.translate
+      const editor = React.useSyncExternalStore(assocEditorStore.subscribe, assocEditorStore.getSnapshot, assocEditorStore.getSnapshot)
+      const association = React.useSyncExternalStore(associationStore.subscribe, associationStore.getSnapshot, associationStore.getSnapshot)
+      const [checked, setChecked] = React.useState(() => new Set())
+      React.useEffect(() => {
+        if (!editor?.sessionId) return
+        const initial = editor.ref?.items ?? association.bySession?.[editor.sessionId] ?? []
+        setChecked(new Set(initial.map(assocKey)))
+      }, [editor?.sessionId])
+      // No editor target: render nothing, but every hook above still ran.
+      if (!editor) return null
+      const sessionId = editor.sessionId
+      // The chip is the source of truth for this dialog: it may already be a
+      // trimmed view of the committed table, and saving edits only this chip.
+      const items = Array.isArray(editor.ref?.items)
+        ? editor.ref.items
+        : (association.bySession?.[sessionId] ?? [])
+      const toggle = (item) => {
+        const key = assocKey(item)
+        setChecked(current => {
+          const next = new Set(current)
+          if (next.has(key)) next.delete(key)
+          else next.add(key)
+          return next
+        })
+      }
+      const close = () => assocEditorStore.set(null)
+      const save = () => {
+        const next = items.filter(item => checked.has(assocKey(item)))
+        // Editing the chip only rewrites the prompt text in the composer. The
+        // committed link table (`bySession` / `enabled`) is untouched; cancel
+        // or clear links through the session menu or the bottom toggle.
+        assocActions.removeChip?.(sessionId)
+        if (next.length > 0) assocActions.insertChip?.(sessionId, next)
+        assocEditorStore.set(null)
+      }
+      return h('div', { style: styles.dialogRoot, role: 'presentation' },
+        h('div', { style: styles.dialogMask, 'aria-hidden': true }),
+        h('div', {
+          style: styles.dialogCard,
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('assocEditorTitle'),
+          'data-shortcut-modal': 'other',
+        },
+          h('h2', { style: styles.dialogTitle }, t('assocEditorTitle')),
+          h('p', { style: styles.dialogBody }, t('assocEditorHint')),
+          items.length === 0
+            ? h('p', { style: styles.hint }, t('assocEditorEmpty'))
+            : h('div', { style: styles.dialogDetails },
+                items.map(item => h('label', {
+                  key: assocKey(item),
+                  style: { ...styles.row, cursor: 'pointer' },
+                },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: checked.has(assocKey(item)),
+                    onChange: () => toggle(item),
+                  }),
+                  h('span', { style: styles.dialogBody }, `${item.title || item.sessionId} · ${item.peer}/${item.sessionId}`)))),
+          h('div', { style: styles.dialogFooter },
+            h('button', { style: styles.button, className: 'am-button', onClick: close }, t('assocEditorCancel')),
+            h('button', { style: styles.buttonPrimary, className: 'am-button am-button-primary', onClick: save }, t('assocEditorSave')))))
+    }
+
+    /** Settings card: link count plus the "clear all links" action. */
+    function AssociationSettingsCard(props) {
+      const t = props.t ?? props.translate
+      const association = React.useSyncExternalStore(associationStore.subscribe, associationStore.getSnapshot, associationStore.getSnapshot)
+      const count = Object.keys(association.bySession ?? {}).filter(id => (association.bySession[id] ?? []).length > 0).length
+      return h('div', { style: styles.card },
+        h('div', { style: styles.row },
+          h('span', { style: styles.label }, t('assocSettingsTitle')),
+          h('span', { style: styles.value }, fill(t('assocSettingsCount'), { n: count })),
+          h('span', { style: { flex: 1 } }),
+          h('button', {
+            style: styles.button,
+            className: 'am-button',
+            onClick: () => clearAllAssociations(),
+          }, t('assocSettingsClear'))),
+        h('p', { style: styles.hint }, t('assocSettingsHint')),
+        h('p', { style: styles.hint }, `${t('assocFilterStatus')}：${
+          assocFilterHostStatus === 'registered'
+            ? `${t('assocFilterRegistered')} · ${hasAssociations() ? t('assocFilterAvailable') : t('assocFilterEmpty')}`
+            : assocFilterHostStatus.startsWith('failed:')
+              ? `${t('assocFilterFailed')}：${assocFilterHostStatus.slice(7)}`
+              : t('assocFilterUnsupported')
+        }`))
+    }
+
+    /** Unified glyph for every menu row the link feature contributes. */
+    function RemoteMenuIcon() {
+      return h(MeshIcon, { size: 14 })
+    }
+
+    /** Leading glyph on a local session row that already has linked remote sessions. */
+    function AssociationRowIcon(props) {
+      const t = props.t ?? props.translate
+      const association = React.useSyncExternalStore(associationStore.subscribe, associationStore.getSnapshot, associationStore.getSnapshot)
+      const items = association.bySession?.[props.sessionId] ?? []
+      if (items.length === 0) return null
+      return h('span', {
+        style: styles.rowAssocIcon,
+        className: 'am-row-assoc-icon',
+        title: t('assocRowIconTitle'),
+        'aria-label': t('assocRowIconTitle'),
+      }, h(MeshIcon, { size: 12 }))
     }
 
     function MeshIcon({ size = 16 }) {
@@ -5548,6 +6104,365 @@ var qrcode = function() {
           locale: NS,
           label: () => t('panelTitle'),
         }, Panel))
+
+        // ---- Linked remote sessions: actions + context menus ----------------
+        // Every host service is fetched lazily through `ctx.get` and guarded:
+        // the menus must stay inert (not throw) on a host that lacks
+        // `contextMenus`, `sessions`, `conversation`, `layout` or `uiWorkspace`.
+        const service = name => {
+          try {
+            return ctx.get(name) ?? null
+          } catch {
+            return null
+          }
+        }
+        /** Select the remote-workspace panel so the link editor is on screen. */
+        const openAssocPanel = () => {
+          try {
+            service('layout')?.selectPanel?.(PANEL_ID)
+          } catch {
+            // A host without layout keeps the current view; the state still moves.
+          }
+        }
+        /** Back to the conversation after a confirm. */
+        const leaveAssocPanel = () => {
+          try {
+            service('layout')?.selectPanel?.(null)
+          } catch {
+            // Same as above: the state change is what matters.
+          }
+        }
+        /** One picked item for a remote session row; the peer's short id is what the agent passes to mesh_* tools. */
+        const pickOf = (peer, session, workspaceKey) => ({
+          peer: peer?.shortId ?? peer?.deviceId ?? '',
+          deviceId: peer?.deviceId ?? '',
+          sessionId: session?.id ?? '',
+          title: session?.title ?? '',
+          workspaceKey: workspaceKey ?? '',
+        })
+        /** Enter the link editor: `create` starts empty, `edit` starts from the committed links. */
+        const enterAssociation = ({ mode, target }) => {
+          const state = associationStore.getSnapshot()
+          const items = mode === 'edit' && target?.sessionId ? (state.bySession?.[target.sessionId] ?? []) : []
+          const picks = items.map(item => ({ ...item }))
+          associationStore.set({
+            ...state,
+            mode,
+            intent: null,
+            target: target ?? null,
+            picks,
+            baseline: picks.map(item => ({ ...item })),
+          })
+          openAssocPanel()
+        }
+        /** Leave the editor without touching the committed table. */
+        const cancelAssociation = () => {
+          associationStore.set({ ...associationStore.getSnapshot(), mode: null, intent: null, target: null, picks: [], baseline: [] })
+        }
+        /** Insert the chip at the current caret in the session's draft; returns false when the host refuses or the draft moved. */
+        const insertChipInto = (sessionId, items) => {
+          if (!sessionId || !items || items.length === 0) return false
+          try {
+            const sessions = service('sessions')
+            const input = service('conversation')?.input
+            if (!sessions || !input) return false
+            const actx = sessions.scope?.(sessionId)
+            const shell = input.shell?.(sessionId)
+            if (!actx || !shell) return false
+            // The composer's auto-fill effect can race the post-confirm insert:
+            // one chip is the whole contract, so an existing chip wins.
+            if ((shell.snapshot?.occurrences ?? []).some(occurrence => occurrence.source === NS)) return true
+            const span = shell.actions?.captureInsertion?.()
+            if (!span) return false
+            const reference = {
+              source: NS,
+              ref: { items, tool: 'mesh_session_fetch' },
+              label: `关联远端会话 · ${items.length}`,
+              clipboardText: assocText(items, 'mesh_session_fetch'),
+            }
+            return actx.bail(actx, 'slash/input-insert-reference', { reference, span }) === true
+          } catch {
+            return false
+          }
+        }
+        /**
+         * Remove this plugin's chip from the session draft. Occurrence offsets
+         * are clipboard coordinates and there is no public "delete chip node"
+         * API, so the draft is rebuilt from clipboard text minus our spans;
+         * `setDraft` therefore also flattens other chips in the same draft.
+         */
+        const removeChipFrom = (sessionId) => {
+          if (!sessionId) return
+          try {
+            const shell = service('conversation')?.input?.shell?.(sessionId)
+            const snap = shell?.snapshot
+            if (!snap) return
+            const ours = (snap.occurrences ?? []).filter(occurrence => occurrence.source === NS)
+            if (ours.length === 0) return
+            let text = String(snap.clipboardText ?? '')
+            for (const occurrence of [...ours].sort((a, b) => b.offset - a.offset)) {
+              text = text.slice(0, occurrence.offset) + text.slice(occurrence.offset + occurrence.length)
+            }
+            shell.actions?.setDraft?.(text.trim())
+          } catch {
+            // A missing shell only means there is nothing to remove here.
+          }
+        }
+        /** Write the editor's picks to the committed table (empty picks remove the entry) and persist. */
+        const commitAssociation = (sessionId, picks) => {
+          const state = associationStore.getSnapshot()
+          const bySession = { ...state.bySession }
+          const enabled = { ...state.enabled }
+          if (picks.length > 0) {
+            bySession[sessionId] = picks.map(item => ({ ...item }))
+            enabled[sessionId] = true
+          } else {
+            delete bySession[sessionId]
+            delete enabled[sessionId]
+          }
+          // Reset the sidebar switch before publishing, so the store
+          // notification never sees "active but unavailable".
+          if (Object.keys(bySession).length === 0 && linkedOnly) {
+            linkedOnly = false
+            persistLinkedOnly()
+          }
+          associationStore.set({ ...state, bySession, enabled })
+          persistAssociation(associationStore.getSnapshot())
+        }
+        /**
+         * Confirm the editor: commit first, leave the editor, return to the
+         * conversation, then insert the chip once the view has settled (the
+         * shell only accepts a span from the mounted draft). One retry covers a
+         * draft that changed between the two steps.
+         */
+        const confirmAssociation = () => {
+          const state = associationStore.getSnapshot()
+          const sessionId = state.target?.sessionId
+          if (!sessionId) return cancelAssociation()
+          const picks = state.picks ?? []
+          commitAssociation(sessionId, picks)
+          associationStore.set({
+            ...associationStore.getSnapshot(),
+            mode: null,
+            intent: null,
+            target: null,
+            picks: [],
+            baseline: [],
+          })
+          // The link may belong to a session row that is not the current main
+          // view; open it so the chip has a mounted composer to land in.
+          try {
+            service('uiWorkspace')?.openSession?.(sessionId)
+          } catch {
+            // Keep the previous view; the chip retry below still targets the id.
+          }
+          leaveAssocPanel()
+          const apply = () => {
+            // Rebuild instead of relying on the idempotent insert: an edit may
+            // have changed the item list while an older chip is still present.
+            removeChipFrom(sessionId)
+            if (picks.length === 0) return
+            if (insertChipInto(sessionId, picks)) return
+            setTimeout(() => { insertChipInto(sessionId, picks) }, 300)
+          }
+          setTimeout(apply, 60)
+        }
+        /** "Clear all links": the confirm path with empty picks, without moving the editor UI. */
+        const clearAssociation = (sessionId) => {
+          if (!sessionId) return
+          commitAssociation(sessionId, [])
+          removeChipFrom(sessionId)
+        }
+        // Module-level components (panel, chip toggle, settings card) call
+        // through this record; assigning here keeps the menu-only helpers
+        // private while still being reachable from the rendered UI.
+        Object.assign(assocActions, {
+          enter: enterAssociation,
+          confirm: confirmAssociation,
+          cancel: cancelAssociation,
+          insertChip: insertChipInto,
+          removeChip: removeChipFrom,
+          clear: clearAssociation,
+        })
+
+        // Session-row menu: one registration whose items switch on the link
+        // table, so a session with links grows "edit / jump / clear" while a
+        // bare session only offers "link remote sessions".
+        ctx.inject(['contextMenus'], scope => scope.effect(() => scope.contextMenus.register({
+          id: 'account-mesh.assoc.session',
+          target: 'session',
+          order: 400,
+          observe: () => [associationStore, assocPeerStore],
+          resolve: ({ sessionId }) => {
+            const state = associationStore.getSnapshot()
+            const items = state.bySession?.[sessionId] ?? []
+            const noPeers = (assocPeerStore.getSnapshot() ?? []).length === 0
+            const list = [{
+              id: 'account-mesh.assoc.create',
+              label: t(items.length > 0 ? 'assocMenuEdit' : 'assocMenuCreate'),
+              icon: { key: 'account-mesh.remote' },
+              // Linking needs a peer to link to; jump/clear only touch local state.
+              disabled: noPeers,
+              description: noPeers ? t('assocNoPeers') : undefined,
+              run: () => enterAssociation({
+                mode: items.length > 0 ? 'edit' : 'create',
+                target: { sessionId },
+              }),
+            }]
+            if (items.length === 0) return list
+            list.push({
+              id: 'account-mesh.assoc.jump',
+              label: t('assocMenuJump'),
+              icon: { key: 'account-mesh.remote' },
+              order: 410,
+              separatorBefore: true,
+              run: () => {
+                const ids = items.map(item => `${item.peer}/${item.sessionId}`)
+                associationStore.set({ ...associationStore.getSnapshot(), pendingJump: { ids } })
+                openAssocPanel()
+              },
+            })
+            list.push({
+              id: 'account-mesh.assoc.clear',
+              label: t('assocMenuClear'),
+              icon: { key: 'account-mesh.remote' },
+              order: 420,
+              danger: true,
+              run: () => clearAssociation(sessionId),
+            })
+            return list
+          },
+        }), 'account-mesh: linked-session menu'))
+
+        // Workspace-row menu: create a fresh local session and open the editor
+        // on it. The peer snapshot is refreshed first, and with no peer the
+        // item is simply absent rather than greyed.
+        ctx.inject(['contextMenus'], scope => scope.effect(() => scope.contextMenus.register({
+          id: 'account-mesh.assoc.workspace',
+          target: 'workspace',
+          order: 200,
+          observe: () => [assocPeerStore],
+          resolve: async ({ workspaceId }) => {
+            await refreshAssocPeers()
+            if ((assocPeerStore.getSnapshot() ?? []).length === 0) return []
+            return [{
+              id: 'account-mesh.assoc.create-session',
+              label: t('assocCreateSession'),
+              icon: { key: 'account-mesh.remote' },
+              run: async () => {
+                try {
+                  const workspace = service('uiWorkspace')
+                  if (!workspace?.openWorkspace) return
+                  // `beforeOpen` only captures the new id: openWorkspace then
+                  // reveals the conversation (`selectPanel(null)`), so entering
+                  // the editor there would be undone. Wait for the reveal to
+                  // settle, then switch to the panel ourselves.
+                  let created = null
+                  await workspace.openWorkspace(workspaceId, sessionId => { created = sessionId })
+                  if (!created) return
+                  enterAssociation({ mode: 'create', target: { sessionId: created, workspaceId } })
+                } catch {
+                  // Creation failed: do not enter the editor.
+                }
+              },
+            }]
+          },
+        }), 'account-mesh: create-linked-session menu'))
+
+        // Keep the menu availability fresh: a peer that comes online after the
+        // page load must enable "link remote sessions" without a reload. The
+        // route is local and tiny, and the panel already polls every 15s.
+        ctx.effect(() => {
+          void refreshAssocPeers()
+          const timer = setInterval(() => { void refreshAssocPeers() }, 15000)
+          return () => clearInterval(timer)
+        }, 'account-mesh: association peers')
+
+        // Chip trigger source: an empty candidate list keeps the plugin's group
+        // out of the `@` menu (chips are inserted programmatically); the codec
+        // turns the chip into prompt text and opening the chip edits it.
+        ctx.inject(['inputTriggers'], scope => scope.effect(() => scope.inputTriggers.registerSource({
+          trigger: '@',
+          name: NS,
+          order: 20,
+          showGroupTitle: false,
+          candidates: async () => [],
+          onPick: () => undefined,
+          codec: { serialize: async ref => assocText(ref?.items ?? [], ref?.tool ?? 'mesh_session_fetch') },
+          openReference: (session, reference) => {
+            assocEditorStore.set({ sessionId: session?.sessionId, ref: reference?.ref ?? null })
+            return true
+          },
+        }), 'account-mesh: association chip source'))
+
+        // Menu glyph: the same remote icon leads every action this plugin adds.
+        ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({
+          name: 'contextMenu.icon',
+          key: 'account-mesh.remote',
+        }, RemoteMenuIcon))
+
+        // Left-sidebar filter contributions. The factory only runs on a host
+        // that provides `sessionFilters` (the Night Cruising build); stock DSH
+        // leaves the whole feature absent without an error.
+        ctx.inject(['sessionFilters'], scope => {
+          assocFilterHostStatus = 'available'
+          scope.effect(() => {
+            try {
+              const dispose = scope.sessionFilters.register({
+                id: 'account-mesh.linked',
+                label: () => t('assocFilterOnly'),
+                iconKey: 'account-mesh.remote',
+                available: () => hasAssociations(),
+                active: () => linkedOnly,
+                setActive: value => {
+                  linkedOnly = value === true
+                  persistLinkedOnly()
+                },
+                matches: session => (associationStore.getSnapshot().bySession?.[session?.id] ?? []).length > 0,
+                subscribe: listener => associationStore.subscribe(listener),
+              })
+              assocFilterHostStatus = 'registered'
+              return dispose
+            } catch (error) {
+              assocFilterHostStatus = `failed:${error instanceof Error ? error.message : String(error)}`
+              console.error('[account-mesh] session filter registration failed:', error)
+              throw error
+            }
+          }, 'account-mesh: linked-session filter')
+        })
+
+        // Glyph for the contributed filter row in the same menu.
+        ctx.slots.inject('sidebar.workspaces.filterIcon', () => ctx.slots.register({
+          name: 'sidebar.workspaces.filterIcon',
+          key: 'account-mesh.remote',
+        }, RemoteMenuIcon))
+
+        // Local session rows that link remote sessions get a leading glyph,
+        // matching the panel's device glyph. The slot is exclusive with the
+        // running-status dots, which keep precedence while a turn runs.
+        ctx.slots.inject('sidebar.session.row.leading', () => ctx.slots.register({
+          name: 'sidebar.session.row.leading',
+          id: 'account-mesh.association-row',
+          order: 50,
+          locale: NS,
+        }, AssociationRowIcon))
+
+        // Bottom icon next to the input box (session-scoped slot).
+        ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+          name: 'conversation.input.left',
+          id: 'account-mesh.association',
+          order: 300,
+          locale: NS,
+        }, AssociationToggle))
+
+        // Chip edit dialog: a second frame-wide overlay entry next to the
+        // trust-request dialog.
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'account-mesh.association-editor',
+          order: 20,
+          locale: NS,
+        }, AssociationEditorDialog))
 
         // The blocking dialog lives in the frame-wide overlay list, so it
         // appears over every panel and seat instead of only inside Settings.

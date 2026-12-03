@@ -33,6 +33,7 @@ No relay server, nothing uploaded to a cloud: the two machines connect **directl
 | Two discovery channels | UDP multicast for the physical LAN + `tailscale status` unicast probing for the tailnet (multicast does not cross Tailscale) |
 | No timeouts | No RPC, connection or idle deadline — only your cancellation, a real error or a transport state change ends work |
 | Optional MCP endpoint | With `mcpPort` set, the same read-only tools are exposed to external clients over MCP streamable-HTTP |
+| Linked remote sessions | Link remote sessions as read-only context, with an auto-filled composer chip and a **Linked only** sidebar filter (requires the Night Cruising host patch; hidden on stock DSH) |
 
 ![DeepSeek account card on the phone (scheme E, owner Remote)](docs/images/account-owner-remote.jpg)
 

@@ -17,9 +17,36 @@ globalThis.window = {
   document: { body: { tag: 'body' } },
   addEventListener: () => {},
   removeEventListener: () => {},
+  // The link table is persisted through localStorage; a Map-backed fake keeps
+  // the reads/writes observable without a browser.
+  localStorage: {
+    store: new Map(),
+    getItem(key) {
+      return this.store.has(key) ? this.store.get(key) : null
+    },
+    setItem(key, value) {
+      this.store.set(key, String(value))
+    },
+    removeItem(key) {
+      this.store.delete(key)
+    },
+  },
 }
 // The dialog portals to the bare `document` global, not through window.
 globalThis.document = globalThis.window.document
+// Seed one committed link before the module loads, so `loadAssociation` reads
+// it at store construction instead of starting empty.
+globalThis.window.localStorage.setItem('account-mesh.associations.v1', JSON.stringify({
+  bySession: {
+    'local-linked': [{
+      peer: 'sim-remo…001',
+      deviceId: 'sim-remote-workspace-0001',
+      sessionId: 'sim-session-alpha',
+      title: 'Simulated remote session: workspace tour',
+    }],
+  },
+  enabled: { 'local-linked': true },
+}))
 
 await import('../client.js')
 
@@ -56,13 +83,68 @@ const React = {
   useMemo: fn => fn(),
   useCallback: fn => fn,
   useRef: value => ({ current: value }),
-  useSyncExternalStore: () => ({ revision: 1 }),
+  // A real hook returns the snapshot, so stores (link table, peer list, locale)
+  // reach the components; the locale snapshot still carries `revision`.
+  useSyncExternalStore: (subscribe, getSnapshot) => getSnapshot(),
 }
 
 const dicts = []
 const registrations = []
 const injected = []
+const menus = []
+const triggerSources = []
+const sessionFilters = []
+// Host services the association feature reaches through `ctx.get`; each fake
+// records the registration and answers the shapes the client expects.
+const services = {
+  sessions: { scope: id => ({ id, bail: () => true }) },
+  conversation: {
+    input: {
+      shell: id => ({
+        snapshot: { draft: '', clipboardText: '', occurrences: [], draftRev: 0 },
+        actions: {
+          captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
+          setDraft: () => {},
+          insertText: () => true,
+        },
+      }),
+    },
+  },
+  layout: { selectPanel: () => {} },
+  uiWorkspace: { openWorkspace: async (id, cb) => { cb?.('sim-new-session') } },
+  inputTriggers: { registerSource: source => { triggerSources.push(source); return () => {} } },
+  sessionFilters: { register: filter => { sessionFilters.push(filter); return () => {} } },
+  contextMenus: { register: options => { menus.push(options); return () => {} } },
+}
+// A scoped context exposes the injected names through `get`; the client reaches
+// every host service that way (`ctx.get('contextMenus')`, ...).
+const scoped = (names, callback) => {
+  const scope = {
+    get(name) {
+      return services[name]
+    },
+    // The client reads the injected services as properties of the scoped
+    // context (`scope.contextMenus.register`), so expose them directly too.
+    ...services,
+    effect(fn) {
+      fn()
+      return () => {}
+    },
+  }
+  callback(scope)
+  return () => {}
+}
 const ctx = {
+  get(name) {
+    return services[name]
+  },
+  inject(names, callback) {
+    // The real inject waits until every requested service exists; a missing
+    // service (stock DSH without the host extension) must not run the callback.
+    const requested = Array.isArray(names) ? names : [names]
+    if (!requested.every(name => services[name] !== undefined)) return () => {}
+    return scoped(names, callback)
+  },
   effect(fn) {
     fn()
     return () => {}
@@ -105,10 +187,12 @@ try {
   check('injects into sidebar.panellist', injected.includes('sidebar.panellist'), injected.join(','))
   check('injects into main', injected.includes('main'), injected.join(','))
   check('injects into shell.overlay', injected.includes('shell.overlay'), injected.join(','))
-  check('registers four slots', registrations.length === 4, registrations.map(r => r.options.name).join(','))
-  const overlayEntry = registrations.find(r => r.options.name === 'shell.overlay')
+  check('registers nine slots', registrations.length === 9, registrations.map(r => r.options.name).join(','))
+  const overlayEntry = registrations.find(r => r.options.id === 'account-mesh.trust-request')
   check('overlay entry id names the trust request host', overlayEntry.options.id === 'account-mesh.trust-request')
   check('overlay entry carries a locale namespace', overlayEntry.options.locale === 'account-mesh')
+  const editorEntry = registrations.find(r => r.options.id === 'account-mesh.association-editor')
+  check('overlay registers the association editor', editorEntry?.options.name === 'shell.overlay' && editorEntry.options.locale === 'account-mesh')
   const registration = registrations.find(r => r.options.name === 'settings.section')
   const panelEntry = registrations.find(r => r.options.name === 'main')
   const iconEntry = registrations.find(r => r.options.name === 'sidebar.panellist')
@@ -385,6 +469,9 @@ try {
   // under the parent instead of listing them beside it.
   const DAY = 86_400_000
   const nowMs = Date.now()
+  // Date buckets use the local calendar day; "two hours ago" is yesterday
+  // when the suite runs just after midnight, so pin "today" to 00:01 today.
+  const todayMs = new Date(nowMs).setHours(0, 0, 0, 0) + 60_000
   const childTree = {
     peers: [{
       online: true,
@@ -401,14 +488,14 @@ try {
         name: 'child-workspace',
         path: '/tmp/sim/child',
         sessions: [
-          { id: 'sim-main-recent', title: 'Lead session today', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: null },
+          { id: 'sim-main-recent', title: 'Lead session today', createdAt: todayMs, live: false, persisted: true, parentSessionId: null },
           { id: 'sim-main-old', title: 'Lead session ten days ago', createdAt: nowMs - 10 * DAY, live: false, persisted: true, parentSessionId: null },
-          { id: 'sim-child-sub', title: 'Subagent run', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: 'sim-main-recent', origin: 'subagent' },
-          { id: 'sim-child-team', title: 'Team teammate', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: 'sim-main-recent', origin: 'subagent' },
-          { id: 'sim-grandchild', title: 'Nested subagent run', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: 'sim-child-sub', origin: 'subagent' },
+          { id: 'sim-child-sub', title: 'Subagent run', createdAt: todayMs, live: false, persisted: true, parentSessionId: 'sim-main-recent', origin: 'subagent' },
+          { id: 'sim-child-team', title: 'Team teammate', createdAt: todayMs, live: false, persisted: true, parentSessionId: 'sim-main-recent', origin: 'subagent' },
+          { id: 'sim-grandchild', title: 'Nested subagent run', createdAt: todayMs, live: false, persisted: true, parentSessionId: 'sim-child-sub', origin: 'subagent' },
           { id: 'sim-child-of-old', title: 'Subagent of the old lead', createdAt: nowMs - 10 * DAY, live: false, persisted: true, parentSessionId: 'sim-main-old', origin: 'subagent' },
-          { id: 'sim-orphan-child', title: 'Subagent whose parent is gone', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: 'sim-missing-parent', origin: 'subagent' },
-          { id: 'sim-solo', title: 'Standalone session', createdAt: nowMs - 2 * 3_600_000, live: false, persisted: true, parentSessionId: null },
+          { id: 'sim-orphan-child', title: 'Subagent whose parent is gone', createdAt: todayMs, live: false, persisted: true, parentSessionId: 'sim-missing-parent', origin: 'subagent' },
+          { id: 'sim-solo', title: 'Standalone session', createdAt: todayMs, live: false, persisted: true, parentSessionId: null },
         ],
       }],
       error: null,
@@ -1007,6 +1094,163 @@ try {
   check('platform build guide is specific to the unavailable status', [nativeBrokenText, nightActiveText, nightPendingText].every(text => !text.includes(buildGuide)))
   check('night cruising unavailable shows the links fallback', nightBrokenText.includes('精选配置暂不可用'))
   check('night cruising unavailable offers the enable button', nightBrokenText.includes('"children":["启用 JLC 巡航加速"]'))
+
+  // ── Linked remote sessions (association) ─────────────────────────────────
+  const t = key => {
+    const entry = dicts.find(item => item.ns === 'account-mesh' && item.locale === 'zh') ?? dicts.find(item => item.ns === 'account-mesh')
+    return entry?.dict?.[key] ?? key
+  }
+  const sessionMenu = menus.find(entry => entry.target === 'session')
+  const workspaceMenu = menus.find(entry => entry.target === 'workspace')
+  const routesSource = fs.readFileSync(path.join(import.meta.dirname, '..', 'src', 'routes.js'), 'utf8')
+  check('client reads the peer snapshot route', clientSource.includes("getJson('peers')"))
+  check('host serves /api/peers with the trusted-peer filter', routesSource.includes("'/api/peers'") && routesSource.includes('online === true') && routesSource.includes('trusted === true'))
+  check('session menu registers on the session target', sessionMenu?.target === 'session')
+  check('workspace menu registers on the workspace target', workspaceMenu?.target === 'workspace')
+
+  const bareItems = sessionMenu.resolve({ sessionId: 'local-bare' })
+  check('a bare session offers only the link action', bareItems.length === 1 && bareItems[0].id.endsWith('.create'))
+  check('the link action is disabled without a linkable peer', bareItems[0].disabled === true)
+  check('the disabled link action explains why', bareItems[0].description === t('assocNoPeers'))
+  const linkedItems = sessionMenu.resolve({ sessionId: 'local-linked' })
+  check('a linked session offers edit, jump and clear', linkedItems.length === 3 &&
+    linkedItems[0].id.endsWith('.create') && linkedItems[1].id.endsWith('.jump') && linkedItems[2].id.endsWith('.clear'))
+  check('the edit action switches its label', linkedItems[0].label === t('assocMenuEdit'))
+  check('the clear action is danger-styled', linkedItems[2].danger === true)
+  check('jump and clear are separated from link', linkedItems[1].separatorBefore === true)
+  const menuIcon = { key: 'account-mesh.remote' }
+  check('every session action carries the unified remote icon', [bareItems, linkedItems].flat().every(item => item.icon?.key === menuIcon.key))
+  const menuIconEntry = registrations.find(entry => entry.options.name === 'contextMenu.icon')
+  check('the menu icon slot registers the remote glyph', menuIconEntry?.options.key === menuIcon.key)
+  check('the menu glyph renders the mesh svg', renderElement(menuIconEntry.Component({})).type === 'svg')
+  const rowIconEntry = registrations.find(entry => entry.options.name === 'sidebar.session.row.leading')
+  const linkedRowIcon = renderElement(rowIconEntry.Component({ sessionId: 'local-linked', t }))
+  check('a linked local session gets a leading remote glyph', linkedRowIcon?.type === 'span' && JSON.stringify(linkedRowIcon).includes('"type":"svg"'))
+  check('an unlinked session keeps no leading glyph', rowIconEntry.Component({ sessionId: 'local-bare', t }) === null)
+
+  // Enter the create editor, then the edit editor, and render the panel each time.
+  bareItems[0].run()
+  React.__stateQueue = panelStates({ tree: presetTree, totals: presetTotals })
+  const createPanelText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('create mode asks for a multi-selection', createPanelText.includes(t('assocPanelHint')))
+  check('create mode shows confirm and cancel', createPanelText.includes(t('assocConfirm')) && createPanelText.includes(t('assocCancel')))
+  check('create mode shows a checkbox per session row', createPanelText.includes('"role":"checkbox"'))
+  check('create mode starts with no selection', createPanelText.includes('已选 0'))
+  linkedItems[0].run()
+  React.__stateQueue = panelStates({ tree: presetTree, totals: presetTotals })
+  const editPanelText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('edit mode shows the edit confirm and cancel', editPanelText.includes(t('assocConfirmEdit')) && editPanelText.includes(t('assocCancelEdit')))
+  check('edit mode preselects the committed item', editPanelText.includes('已选 1'))
+  check('edit mode offers select-all', editPanelText.includes(t('assocSelectAll')))
+
+  // Workspace action: absent while no linkable peer is online.
+  const workspaceItems = await workspaceMenu.resolve({ workspaceId: 'sim-ws' })
+  check('the create-session action is absent without a peer', Array.isArray(workspaceItems) && workspaceItems.length === 0)
+  const workspaceText = JSON.stringify(workspaceMenu)
+  check('the workspace action declares the unified remote icon in source', clientSource.includes("id: 'account-mesh.assoc.create-session'") && clientSource.includes("icon: { key: 'account-mesh.remote' }"))
+
+  // Chip codec: the exact prompt text the agent sees.
+  const chipSource = triggerSources.find(source => source.name === 'account-mesh')
+  check('the plugin registers its chip trigger source', chipSource?.trigger === '@')
+  check('the chip offers no @ candidates', (await chipSource.candidates()).length === 0)
+  const chipText = await chipSource.codec.serialize({ items: [{ peer: 'p', sessionId: 's' }], tool: 'mesh_session_fetch' })
+  check('the chip serializes to the required prompt text', chipText === '关联远端会话 [p/s] 使用 mesh_session_fetch 工具调取远端会话信息')
+
+  // Bottom icon: links present -> toggle; no links -> nothing.
+  const toggleEntry = registrations.find(entry => entry.options.id === 'account-mesh.association')
+  check('the association toggle registers in the input row', toggleEntry?.options.name === 'conversation.input.left')
+  const toggleText = JSON.stringify(toggleEntry.Component({
+    sessionId: 'local-linked', translate: t, t,
+    useInput: () => ({ draft: '', occurrences: [], draftRev: 0 }), inputActions: {},
+  }))
+  check('the toggle shows the auto-fill state', toggleText.includes('am-association-toggle') && toggleText.includes(t('assocToggleOn')))
+  const noToggle = toggleEntry.Component({
+    sessionId: 'local-bare', translate: t, t,
+    useInput: () => ({ draft: '', occurrences: [], draftRev: 0 }), inputActions: {},
+  })
+  check('the toggle disappears without links', noToggle === null)
+
+  // Exact filter: comma-separated peer/session tokens narrow to the linked rows.
+  React.__stateQueue = panelStates({ tree: presetTree, filterQuery: 'sim-remote-workspace-0001/sim-session-alpha', totals: presetTotals })
+  const exactText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('exact peer/session filter keeps only the target row', exactText.includes('workspace tour') && !exactText.includes('projection rules'))
+  check('exact filter reports its hit count', exactText.includes(t('sessionFilterExactHint').replace('{n}', '1')))
+  React.__stateQueue = panelStates({ tree: presetTree, filterQuery: 'sim-session-beta', totals: presetTotals })
+  const bareIdText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a bare session id token also matches exactly', bareIdText.includes('projection rules') && !bareIdText.includes('workspace tour'))
+  React.__stateQueue = panelStates({ tree: presetTree, filterQuery: 'simulated remote', totals: presetTotals })
+  const spacesText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a spaced query stays a substring search', spacesText.includes('workspace tour') && spacesText.includes('projection rules'))
+  React.__stateQueue = panelStates({ tree: presetTree, filterQuery: 'sim-remote-workspace/sim-session-alpha,sim-remote-workspace', totals: presetTotals })
+  const barePeerText = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('a bare device token does not admit every session', barePeerText.includes('workspace tour') && !barePeerText.includes('projection rules'))
+
+  // Optional host filter contribution: registered only when the host exposes
+  // the service; the stock-DSH path is exercised by the inject guard above.
+  const linkedFilter = sessionFilters.find(filter => filter.id === 'account-mesh.linked')
+  check('the linked filter registers with the host extension', linkedFilter !== undefined)
+  check('the linked filter carries the unified icon key', linkedFilter.iconKey === 'account-mesh.remote')
+  check('the linked filter label is localized', linkedFilter.label() === t('assocFilterOnly'))
+  check('the linked filter is available while a link exists', linkedFilter.available() === true)
+  check('the linked filter matches only linked sessions', linkedFilter.matches({ id: 'local-linked' }) === true && linkedFilter.matches({ id: 'local-bare' }) === false)
+  check('the linked filter starts inactive', linkedFilter.active() === false)
+  linkedFilter.setActive(true)
+  check('the linked filter toggles its own state', linkedFilter.active() === true)
+  linkedFilter.setActive(false)
+
+  // Chip click opens the editor dialog for that session's links.
+  const chipEditorEntry = registrations.find(entry => entry.options.id === 'account-mesh.association-editor')
+  check('chip click opens the editor overlay', chipSource.openReference({ sessionId: 'local-linked' }, {
+    ref: { items: [{ peer: 'sim-remo…001', deviceId: 'sim-remote-workspace-0001', sessionId: 'sim-session-alpha', title: 'Simulated remote session: workspace tour' }], tool: 'mesh_session_fetch' },
+  }) === true)
+  const dialogTree = chipEditorEntry.Component({ t })
+  const chipEditorText = JSON.stringify(renderElement(dialogTree))
+  check('the editor dialog lists the linked items', chipEditorText.includes(t('assocEditorTitle')) && chipEditorText.includes('sim-session-alpha') && chipEditorText.includes(t('assocEditorSave')))
+  const findButton = (node, label) => {
+    if (!node || typeof node !== 'object') return null
+    if (node.type === 'button' && JSON.stringify(node.children ?? []).includes(label)) return node
+    for (const child of node.children ?? []) {
+      const hit = findButton(child, label)
+      if (hit !== null) return hit
+    }
+    return null
+  }
+  const saveButton = findButton(dialogTree, t('assocEditorSave'))
+  saveButton.props.onClick()
+  const afterSave = sessionMenu.resolve({ sessionId: 'local-linked' })
+  check('saving the chip editor does not cancel the link', afterSave.length === 3)
+
+  // Settings card: count and clear action.
+  const assocSettingsText = renderSettings({ edition: 'dsh', editionSource: 'env', mode: 'jsonl', desired: 'off', active: false, available: false, pendingRestart: false, reason: 'edition-requires-night-cruising', nativeVersion: null, links: { download: null, featured: null }, linksStatus: 'error', linksFetchedAt: null })
+  check('settings shows the association card', assocSettingsText.includes(t('assocSettingsTitle')) && assocSettingsText.includes(t('assocSettingsClear')))
+  check('settings counts linked local sessions', assocSettingsText.includes('当前 1 个本地会话存在关联'))
+
+  // Stock DSH: no sessionFilters service and no filterIcon declaration. The
+  // optional host integration must stay absent without throwing; every other
+  // contribution still applies.
+  const stockCtx = {
+    ...ctx,
+    inject(names, callback) {
+      const requested = Array.isArray(names) ? names : [names]
+      if (requested.includes('sessionFilters')) return () => {}
+      return ctx.inject(names, callback)
+    },
+    slots: {
+      ...ctx.slots,
+      inject(slot, callback) {
+        if (slot === 'sidebar.workspaces.filterIcon') return () => {}
+        return ctx.slots.inject(slot, callback)
+      },
+    },
+  }
+  let stockError = null
+  try {
+    module.apply(stockCtx)
+  } catch (error) {
+    stockError = error
+  }
+  check('stock DSH applies without the optional filter extension', stockError === null, stockError?.message)
+
   React.__stateQueue = []
 
 } catch (error) {

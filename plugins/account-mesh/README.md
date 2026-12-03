@@ -33,6 +33,7 @@
 | 双通道组网 | UDP 组播覆盖物理网段 + `tailscale status` 单播探测覆盖 tailnet（组播不跨 Tailscale） |
 | 无超时设计 | 没有 RPC / 连接 / 空闲期限，只有你主动取消、真实错误或链路状态变化会结束工作 |
 | 可选的 MCP 端点 | 配 `mcpPort` 后，同一套只读工具以 MCP streamable-HTTP 暴露给外部客户端 |
+| 关联远端会话 | 本地会话把远端会话作为只读语料关联；输入框自动填入 chip；左侧视图选项「仅显示已关联」（需 Night Cruising 宿主补丁，原生 DSH 自动隐藏该选项） |
 
 ![手机端 DeepSeek 账号卡（方案 E · owner Remote）](docs/images/account-owner-remote.jpg)
 

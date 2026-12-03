@@ -304,6 +304,17 @@
       "vitest.web-stress.config.ts",
       "vitest.web.config.ts",
       "vitest.web.perf.config.ts"
+    ],
+    "008-workspace-session-filter": [
+      "packages/client/ui-workspace/README.md",
+      "packages/client/ui-workspace/src/client/contract/slots.ts",
+      "packages/client/ui-workspace/src/client/index.ts",
+      "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+      "packages/client/ui-workspace/src/client/session-filters.ts",
+      "packages/client/ui-workspace/src/client/tree.ts",
+      "packages/client/ui-workspace/tests/session-filters.client.spec.ts",
+      "packages/client/ui-workspace/tests/tree.client.spec.ts",
+      "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx"
     ]
   }
 }

@@ -102,6 +102,13 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
         if (route === '/api/tree' && req.method === 'GET') {
           return json(res, 200, await buildTree(mesh, log))
         }
+        // Lightweight peer snapshot for surfaces outside the panel (the
+        // session-row association menu and the composer chip): only peers that
+        // can actually be read right now, plus the local test peer while it is
+        // visible. No remote RPC runs here.
+        if (route === '/api/peers' && req.method === 'GET') {
+          return json(res, 200, { peers: associationPeers(mesh), generatedAt: Date.now() })
+        }
         if (route === '/api/sessions/index' && req.method === 'GET') {
           const peer = String(url.searchParams.get('peer') ?? '')
           const sessionId = String(url.searchParams.get('sessionId') ?? '')
@@ -486,6 +493,39 @@ class TransferCache {
     this.indexes.clear()
     this.pages.clear()
   }
+}
+
+/** Peers a local session may associate with: online, authenticated, trusted; plus the visible local test peer. */
+function associationPeers(mesh) {
+  const peers = mesh.peerViews()
+    .filter(peer => peer.deviceId !== 'local-test' && peer.online === true && peer.verified === true && peer.trusted === true)
+    .map(peer => ({
+      deviceId: peer.deviceId,
+      shortId: peer.shortId,
+      name: peer.name,
+      online: peer.online === true,
+      verified: peer.verified === true,
+      trusted: peer.trusted === true,
+      source: peer.source,
+      rttMs: peer.rttMs ?? null,
+      deviceType: peer.deviceType ?? null,
+      version: peer.version ?? null,
+    }))
+  if (mesh.config.localSessionTest && !hasRealVerifiedPeer(mesh)) {
+    peers.push({
+      deviceId: 'local-test',
+      shortId: 'local-test',
+      name: 'local-test',
+      online: true,
+      verified: true,
+      trusted: true,
+      source: 'local',
+      rttMs: 0,
+      deviceType: null,
+      version: null,
+    })
+  }
+  return peers
 }
 
 /** A real peer is online and authenticated; while one exists the local test peer stays hidden. */
