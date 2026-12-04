@@ -1,0 +1,3 @@
+.local-dev/
+node_modules/
+*.tgz

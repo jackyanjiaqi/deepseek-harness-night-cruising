@@ -1,0 +1,39 @@
+// ICE candidates and SDP travel inside authenticated encrypted signalling frames.
+let native
+try { native = (await import('node-datachannel')).default } catch {}
+export const rtcAvailable = Boolean(native?.PeerConnection)
+
+export class DirectLink {
+  constructor(id,iceServers,signal,receive) {
+    this.pc = new native.PeerConnection(id,{iceServers})
+    this.pc.onLocalDescription((sdp,kind) => signal({type:'description',sdp,kind}))
+    this.pc.onLocalCandidate((candidate,mid) => signal({type:'candidate',candidate,mid}))
+    this.pc.onDataChannel(channel => this.attach(channel))
+    this.receive = receive
+    this.candidates = []
+  }
+  attach(channel) {
+    if (this.channel || channel.getLabel() !== 'subaccount-v1') { channel.close(); return }
+    this.channel = channel
+    channel.onMessage(msg => { if (typeof msg === 'string') this.receive(msg) })
+    channel.onError(()=>this.close())
+  }
+  offer() { this.attach(this.pc.createDataChannel('subaccount-v1')) }
+  apply(packet) {
+    if (packet.type === 'description' && ['offer','answer'].includes(packet.kind) && typeof packet.sdp === 'string') {
+      this.pc.setRemoteDescription(packet.sdp,packet.kind)
+      for (const [candidate,mid] of this.candidates) this.pc.addRemoteCandidate(candidate,mid)
+      this.candidates = []
+    } else if (packet.type === 'candidate' && typeof packet.candidate === 'string' && typeof packet.mid === 'string') {
+      if (this.pc.remoteDescription()) this.pc.addRemoteCandidate(packet.candidate,packet.mid)
+      else if (this.candidates.length < 64) this.candidates.push([packet.candidate,packet.mid])
+    }
+  }
+  get ready() { return !this.closed && this.channel?.isOpen() }
+  close() {
+    if (this.closed) return
+    this.closed = true
+    this.channel?.close()
+    this.pc.close()
+  }
+}

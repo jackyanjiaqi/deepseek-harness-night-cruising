@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>子账号网络</title><link rel="stylesheet" href="./style.css">
+<main><header><h1>子账号网络</h1><p id="platform"></p></header>
+<section><h2>登录子账号</h2><form id="login"><label>邮箱<input name="email" type="email" autocomplete="username" required></label><label>密码<input name="password" type="password" autocomplete="current-password" required></label><button>登录此设备</button></form></section>
+<section id="network" hidden><h2>设备与联系人</h2><label>当前子账号<select id="account"></select></label><p id="device"></p><button id="logout">退出此账号</button>
+<form id="contact"><label>对方子账号 ID<input name="subId" required></label><select name="action" aria-label="联系人操作"><option value="invite">邀请</option><option value="accept">接受邀请</option><option value="remove">移除</option></select><button>确认</button></form><ul id="contacts"></ul>
+<h2>在线设备</h2><label>目标设备<select id="peer"></select></label><span id="transport"></span><button id="connect" hidden>尝试直连</button><form id="send"><label>消息<input name="text" required></label><button>发送</button></form>
+<details><summary>给指定玩家签发零元预验邀请</summary><form id="pretest">
+<label>游戏名称<input name="label" required></label><label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_-]+"></label>
+<label>玩家子账号 ID<input name="holderSubId" required></label>
+<label>游戏构建 SHA-256<input name="buildDigest" required pattern="[0-9a-f]{64}"></label>
+<label>资源清单 SHA-256<input name="manifestDigest" required pattern="[0-9a-f]{64}"></label>
+<label>开场<input name="start" type="datetime-local" required></label><label>结束<input name="end" type="datetime-local" required></label>
+<button>签署预验邀请</button></form></details><h2>已收消息</h2><ul id="inbox"></ul></section><p id="result" role="status"></p></main><script type="module" src="./app.js"></script></html>

@@ -45,15 +45,16 @@ DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里
 
 ## 配套插件
 
-三个插件都可以独立安装，不装也能正常使用发行版本体。
+以下插件各自独立安装。子账号网络插件可从源码在本机验收。
 
 | 插件 | 做什么 | 安装 |
 | --- | --- | --- |
 | [dsh-account-mesh](plugins/account-mesh/README.md) | 同账号多台 DSH 只读互联：看远端会话、工作区、文件，WebRTC 直连 + Ed25519 认证 | `dsh-account-mesh@next` |
+| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.md) | 子账号独立登录、设备发现、WebRTC 与加密中继。入口在设置的「子账号网络」。 | 本地源码验收 |
 | [dsh-doc-server](plugins/doc-server/README.md) | 每个会话一个文档服务，任意工作目录变文档站，Markdown / Mermaid / 知识图谱 | `dsh-doc-server@next` |
 | [dsh-phone-approval](plugins/phone-approval/README.md) | 把阻塞式审批转发到手机，手机点「同意 / 拒绝」走同一条结算路径 | `dsh-phone-approval@next` |
 
-安装方式：在 DSH 里打开 **Plugins → Add plugin**，填入上表的包名即可。
+已发布的插件可在 DSH 的 **Plugins → Add plugin** 中填写包名安装。子账号网络插件按其目录内的本地安装步骤启动。
 
 ## 科普视频
 

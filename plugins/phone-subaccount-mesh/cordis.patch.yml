@@ -1,0 +1,4 @@
+- insert:
+    - id: phone-subaccount-mesh
+      name: dsh-phone-subaccount-mesh
+      config: {}
