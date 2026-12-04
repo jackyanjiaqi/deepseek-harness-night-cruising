@@ -1,9 +1,13 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import { randomUUID } from 'node:crypto'
 import { DomainStore } from './src/domain.js'
 import { SubjectTable } from './src/subjects.js'
-import { digest, platformOrigin, problem, signIn } from './src/identity.js'
+import { digest, problem, signIn, checkAccessToken } from './src/identity.js'
+import manifest from './package.json' with {type:'json'}
+import { discoverSite, readSettings, siteDispatcher, siteProfile, siteSettings, writeSettings } from './src/settings.js'
+import { RememberedSessions, exchange, unlockDevice } from './src/remembered.js'
 import { NetworkClient } from './src/network.js'
 
 export const name = 'phone-subaccount-mesh'
@@ -28,17 +32,149 @@ export class Runtime {
   constructor(options={}) {
     this.clients = new Map()
     this.pending = new Set()
-    if (!options.platformOrigin || !options.registrationPublicKey) return
-    const root = path.join(process.env.DSH_HOME || path.join(os.homedir(),'.dsh'),'phone-subaccount-mesh')
-    const pin = options.registrationPublicKey
-    const origin = platformOrigin(options.platformOrigin)
-    const dataDir=path.join(root,'platforms',digest(origin+'\n'+pin))
+    this.unverified=new Map()
+    this.root = path.join(process.env.DSH_HOME || path.join(os.homedir(),'.dsh'),'phone-subaccount-mesh')
+    this.settingsFile = path.join(this.root,'site.json')
+    this.iceServers = options.iceServers ?? []
+    this.sites = {profiles:[],activeId:null}
+    try { this.sites = readSettings(this.settingsFile,options) }
+    catch (err) {
+      if (!(err instanceof SyntaxError) && err.status !== 400) throw err
+      this.settingsError = err.code || 'invalid-saved-settings'
+    }
+    const active = this.sites.profiles.find(p=>p.id===this.sites.activeId)
+    if (active) this.useSite(this.openSite(siteSettings(active)))
+    this.revision = active ? digest(JSON.stringify(this.sites)) : null
+  }
+  openSite(settings) {
+    const {platformOrigin:origin,registrationPublicKey:pin,tlsCertificate} = settings
+    const dataDir = path.join(this.root,'platforms',digest(origin+'\n'+pin))
     mkdirSync(dataDir,{recursive:true,mode:0o700})
     const domains = new DomainStore({dataDir,registrationPublicKey:pin})
     const subjects = new SubjectTable(path.join(dataDir,'subjects.sqlite'))
-    this.config = {dataDir,origin,pin,domains,subjects,iceServers:options.iceServers ?? []}
+    const dispatcher = siteDispatcher(tlsCertificate)
+    const sessions=new RememberedSessions(dataDir)
+    return {settings,revision:digest(JSON.stringify(settings)),dataDir,origin,pin,domains,subjects,dispatcher,sessions,iceServers:this.iceServers}
+  }
+  useSite(site) {
+    this.config=site
+    this.sessionNotice=''
+    for(const saved of site.sessions.list()){
+      this.unverified.set(saved.subId,saved)
+      void this.restore(saved).catch(()=>{})
+    }
+  }
+  async restore(saved) {
+    const site=this.config, key='refresh/'+saved.subId
+    if(this.pending.has(key))throw problem(409,'reconnect-in-progress')
+    this.pending.add(key)
+    try{
+      const profile=await exchange(site,saved)
+      if(this.disposed || this.config!==site || this.unverified.get(saved.subId)!==saved)return
+      checkAccessToken(profile.token,profile.sessionExpiresAt)
+      unlockDevice(site,saved,profile)
+      const id={...saved,token:profile.token,expiresAt:profile.sessionExpiresAt,displayName:profile.displayName ?? saved.displayName}
+      this.unverified.delete(saved.subId)
+      this.track(new NetworkClient(site,id))
+    }catch(err){
+      if(!this.disposed && this.config===site && this.unverified.get(saved.subId)===saved && (err.status===401 || err.status===403)){
+        site.sessions.forget(saved)
+        this.unverified.delete(saved.subId)
+        this.sessionNotice=(saved.displayName || saved.subId)+' 的登录已失效，请重新登录。'
+      }
+      throw err
+    }finally{this.pending.delete(key)}
+  }
+  track(client) {
+    const id=client.id
+    this.clients.set(id.subId,client)
+    clearTimeout(client.expiryTimer)
+    const expire=()=>{
+      if(this.clients.get(id.subId)!==client)return
+      const left=id.expiresAt-Date.now()
+      if(left<=0){
+        this.clients.delete(id.subId)
+        client.close()
+        delete id.token;delete id.privateKey
+        this.unverified.set(id.subId,id)
+      }
+      else client.expiryTimer=setTimeout(expire,Math.min(left,2147483647)).unref()
+    }
+    expire()
+  }
+  forget(client) {
+    client.config.sessions.forget(client.id)
+    this.clients.delete(client.id.subId)
+    client.close()
+  }
+  settingsState() {
+    return {...this.config?.settings,...this.sites,revision:this.revision,activeRevision:this.config?.revision ?? null,error:this.settingsError}
+  }
+  async configureSite(input) {
+    if ((input.action ?? 'save')!=='save' || input.registrationPublicKey?.trim?.()) return this.saveSite(input)
+    const revision=Object.hasOwn(input,'revision') ? input.revision : this.revision
+    if (revision!==this.revision) throw problem(409,'settings-changed')
+    const site=await discoverSite(input)
+    if (this.disposed) throw problem(503,'plugin-stopped')
+    if (this.sites.profiles.some(p=>p.platformOrigin===site.platformOrigin && p.registrationPublicKey!==site.registrationPublicKey))
+      throw problem(409,'platform-key-changed')
+    return this.saveSite({...input,...site,revision})
+  }
+  saveSite(input) {
+    if (Object.hasOwn(input,'revision') && input.revision !== this.revision) throw problem(409,'settings-changed')
+    let {profiles,activeId} = this.sites
+    const action = input.action ?? 'save'
+    const id = Object.hasOwn(input,'id') ? input.id : activeId
+    const existing = profiles.find(p=>p.id===id)
+    if (id != null && !existing) throw problem(404,'unknown-profile')
+    if (action === 'save') {
+      const profile = siteProfile(id ?? randomUUID(),{...input,label:input.label ?? existing?.label})
+      if (profiles.some(p=>p.id!==profile.id && p.platformOrigin===profile.platformOrigin &&
+          p.registrationPublicKey===profile.registrationPublicKey)) throw problem(409,'duplicate-profile')
+      profiles = existing ? profiles.map(p=>p===existing ? profile : p) : [...profiles,profile]
+      activeId ??= profile.id
+    } else if (action === 'activate' && existing) {
+      activeId = id
+    } else if (action === 'remove' && existing) {
+      if (id===activeId) throw problem(409,'active-profile')
+      profiles = profiles.filter(p=>p!==existing)
+    } else throw problem(400,'invalid-profile')
+
+    const sites = {profiles,activeId}
+    const settings = siteSettings(profiles.find(p=>p.id===activeId))
+    const changed = digest(JSON.stringify(settings)) !== this.config?.revision
+    if (changed && (this.pending.size || (this.clients.size && action!=='activate'))) throw problem(409,'site-in-use')
+    const next = changed ? this.openSite(settings) : this.config
+    try { writeSettings(this.settingsFile,sites) }
+    catch (err) { if (changed) this.closeSite(next); throw err }
+    if (changed) {
+      const previous = this.config
+      const logouts = [...this.clients.values()].map(client=>{
+        if(client.id)previous.sessions.forget(client.id)
+        return client.logout()
+      })
+      for(const saved of this.unverified.values()){
+        previous.sessions.forget(saved)
+        logouts.push(exchange(previous,saved,'logout'))
+      }
+      this.unverified.clear()
+      this.clients.clear()
+      if (logouts.length) void Promise.allSettled(logouts).then(()=>this.closeSite(previous))
+      else this.closeSite(previous)
+      this.useSite(next)
+    }
+    this.sites = sites
+    this.revision = digest(JSON.stringify(sites))
+    this.settingsError = undefined
+    return this.settingsState()
+  }
+  closeSite(site) {
+    site?.sessions.close()
+    site?.subjects.close()
+    if (site?.dispatcher) void site.dispatcher.close().catch(()=>{})
   }
   async login(body) {
+    if (Object.hasOwn(body,'revision') && body.revision !== this.revision && body.revision !== this.config?.revision) throw problem(409,'settings-changed')
     const email = body.email?.trim?.().toLowerCase()
     if (!email) throw problem(400,'credentials-required')
     if (this.pending.has(email)) throw problem(409,'login-in-progress')
@@ -47,40 +183,111 @@ export class Runtime {
     try {
       const identity = await signIn(this.config,body)
       client = new NetworkClient(this.config,identity)
-      await client.start()
+      try{await client.start()}catch(err){
+        if(!identity.rememberSecret || !['mesh-unavailable','mesh-disconnected'].includes(err.code))throw err
+        client.close()
+      }
       if (this.disposed) throw problem(503,'plugin-stopped')
       const previous = this.clients.get(identity.subId)
-      this.clients.set(identity.subId,client)
+      if(identity.rememberSecret){
+        identity.sealed=this.config.sessions.save(this.config,identity,identity.rememberSecret)
+        delete identity.rememberSecret
+        if(!client.presence)identity.privateKey=undefined
+      }
+      this.unverified.delete(identity.subId)
+      this.sessionNotice=''
+      this.track(client)
       if (previous) await previous.logout().catch(()=>{})
       return client.state()
     } catch (e) {if (client) await client.logout().catch(()=>{}); throw e}
     finally { this.pending.delete(email) }
   }
+  async signOutSaved(id) {
+    try{await exchange(this.config,id,'logout')}
+    catch(err){if(err.status!==401 && err.status!==403)throw err}
+  }
+  async reconnect(client) {
+    if(client.presence)return client.state()
+    const {id}=client, key='reconnect/'+id.subId
+    if(this.pending.has(key))throw problem(409,'reconnect-in-progress')
+    this.pending.add(key)
+    try {
+      let profile
+      try {profile=await client.api('/account/me')}
+      catch(err){
+        if(err.status!==401 || this.clients.get(id.subId)!==client)throw err
+        // Only a rejected refresh invalidates the remembered login.
+        this.clients.delete(id.subId)
+        client.close();delete id.token;delete id.privateKey
+        this.unverified.set(id.subId,id)
+        await this.restore(id)
+        const renewed=this.clients.get(id.subId)
+        if(!renewed)throw problem(401,'remembered-session-expired')
+        renewed.id.privateKey=unlockDevice(renewed.config,renewed.id,await renewed.api('/account/me'))
+        await renewed.start()
+        return renewed.state()
+      }
+      if(this.clients.get(id.subId)!==client || this.disposed)throw problem(409,'account-changed')
+      id.privateKey=unlockDevice(client.config,id,profile)
+      client.stopped=false
+      await client.start()
+      if(this.clients.get(id.subId)!==client || this.disposed)throw problem(409,'account-changed')
+      return client.state()
+    }catch(err){
+      if(!this.disposed && this.clients.get(id.subId)===client && (err.status===401 || err.status===403)){
+        this.forget(client)
+        throw problem(401,'remembered-session-expired')
+      }
+      throw err
+    }finally{this.pending.delete(key)}
+  }
   async route(method,route,query,body) {
-    if (route === '/api/state' && method === 'GET') return {configured:!!this.config,platform:this.config?.origin,accounts:[...this.clients.values()].map(c=>c.state())}
+    if (route === '/api/state' && method === 'GET') return {version:manifest.version,configured:!!this.config,platform:this.config?.origin,activeRevision:this.config?.revision,sessionNotice:this.sessionNotice,pendingAccounts:[...this.unverified.values()].map(id=>({subId:id.subId,displayName:id.displayName,busy:this.pending.has('refresh/'+id.subId)})),accounts:[...this.clients.values()].map(c=>c.state())}
+    if (route === '/api/config' && method === 'GET') return this.settingsState()
+    if (route === '/api/config' && method === 'POST') return this.configureSite(body)
     if (!this.config) throw problem(503,'platform-unconfigured')
+    const expected = method === 'GET' ? query.get('activeRevision') : body.activeRevision
+    if (expected != null && expected !== this.config.revision) throw problem(409,'settings-changed')
     if (route === '/api/login' && method === 'POST') return this.login(body)
     const subId = method === 'GET' ? query.get('account') : body.account
+    const saved=this.unverified.get(subId)
+    if(saved && method==='POST' && route==='/api/refresh'){await this.restore(saved);return {ok:true}}
+    if(saved && method==='POST' && route==='/api/logout'){
+      await this.signOutSaved(saved)
+      this.config.sessions.forget(saved)
+      this.unverified.delete(subId)
+      return {ok:true}
+    }
     const client = this.clients.get(subId)
     if (!client) throw problem(401,'account-login-required')
+    if(route==='/api/reconnect' && method==='POST')return this.reconnect(client)
+    if(route==='/api/logout' && method==='POST'){
+      await this.signOutSaved(client.id)
+      this.forget(client)
+      return {ok:true}
+    }
+    if(!client.presence)throw problem(409,'mesh-offline')
+    if (route === '/api/issuing-permission' && method === 'GET') {
+      const account=await client.api('/account/me')
+      return {canIssueTickets:account.canIssueTickets===true}
+    }
     if (route === '/api/peers' && method === 'GET') return {peers:(await client.peers()).map(({peerId,subId,domainId,webRTC})=>({peerId,subId,domainId,webRTC}))}
+    if (route === '/api/devices' && method === 'GET') return client.api('/account/devices')
+    if (route === '/api/device-trust' && method === 'POST') return client.api('/mesh/device-trust',{devicePub:body.devicePub,trusted:body.trusted})
     if (route === '/api/contacts' && method === 'GET') return client.api('/mesh/contacts')
     if (route === '/api/contacts' && method === 'POST') return client.api('/mesh/contacts',{subId:body.subId,action:body.action})
     if (route === '/api/pretest-offers' && method === 'POST') return client.offerPretest(body)
     if (route === '/api/connect' && method === 'POST') return client.connect(body.peerId)
     if (route === '/api/send' && method === 'POST') return client.send(body.peerId,body.text,body.transport==='relay')
-    if (route === '/api/logout' && method === 'POST') {
-      this.clients.delete(subId)
-      await client.logout()
-      return {ok:true}
-    }
     throw problem(404,'unknown-route')
   }
   dispose() {
+    if(this.disposed)return
     this.disposed = true
-    for (const client of this.clients.values()) {client.close();void client.api('/auth/logout',{}).catch(()=>{})}
+    this.unverified.clear()
+    for (const client of this.clients.values()) client.close()
     this.clients.clear()
-    this.config?.subjects.close()
+    this.closeSite(this.config)
   }
 }
 

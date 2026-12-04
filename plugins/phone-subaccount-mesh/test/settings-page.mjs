@@ -1,3 +1,4 @@
+import {X509Certificate} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -34,19 +35,91 @@ for(let i=0;i<8;i++){
 await run('Input.dispatchKeyEvent',{type:'keyDown',key:',',code:'Comma',modifiers:5,windowsVirtualKeyCode:188})
 await run('Input.dispatchKeyEvent',{type:'keyUp',key:',',code:'Comma',modifiers:5,windowsVirtualKeyCode:188})
 try{await until(()=>click(['子账号网络','Subaccount network']))}catch(e){console.log('visible control labels',await js("Array.from(document.querySelectorAll('button,[role=menuitem],[role=tab]')).filter(b=>b.offsetWidth).map(b=>b.getAttribute('aria-label')||b.innerText).slice(0,45)"));throw e}
-const href=await until(()=>js("document.querySelector('a[href=\"/phone-subaccount-mesh/\"]')?.href"))
-await until(()=>click(['打开子账号网络管理页','Open subaccount network']))
-await until(()=>js("document.querySelector('iframe[src=\"/phone-subaccount-mesh/\"]')?.contentDocument?.getElementById('platform')?.textContent.includes('账号平台')"))
-const primaryLabels=['打开主账号网络面板','Open primary account network']
-if(process.argv[4]==='relay'){
-  await until(()=>js("(()=>{const d=document.querySelector('iframe[src=\"/phone-subaccount-mesh/\"]').contentDocument;return d.getElementById('peer').options.length && d.getElementById('connect').hidden && d.getElementById('transport').textContent.includes('加密中继')})()"))
+const inFrame=expression=>js(`(()=>{const d=document.querySelector('iframe[src*="phone-subaccount-mesh"]')?.contentDocument;if(d)return ${expression}})()`)
+await until(()=>inFrame("d.getElementById('site-fields')?.disabled===false"))
+async function checkPanelStyle() {
+  const current=await js("document.body.hasAttribute('data-ds-dark-theme')")
+  for(const dark of [!current,current]){
+    await js(`document.body.toggleAttribute('data-ds-dark-theme',${dark})`)
+    await until(()=>inFrame(`d.documentElement.style.colorScheme===${JSON.stringify(dark?'dark':'light')} &&
+      d.documentElement.style.getPropertyValue('--dsw-alias-bg-layer-1').trim()===getComputedStyle(d.defaultView.frameElement).getPropertyValue('--dsw-alias-bg-layer-1').trim() &&
+      d.defaultView.getComputedStyle(d.querySelector('.card')).borderRadius==='10px'`))
+  }
+  await inFrame("d.getElementById('tls-options').open=true")
+  await until(()=>inFrame("Math.abs(d.querySelector('main').getBoundingClientRect().height-d.defaultView.innerHeight)<2"))
+  await inFrame("d.getElementById('tls-options').open=false")
 }
+if(await inFrame("!d.querySelector('[name=platformOrigin]').value")){
+  await checkPanelStyle()
+  if(await inFrame("!!d.querySelector('[name=registrationPublicKey]').value || !!d.querySelector('[name=tlsCertificate]').value"))throw Error('Expected an empty site')
+  const setField=(name,value)=>inFrame(`(d.querySelector('[name="${name}"]').value=${JSON.stringify(value)})`)
+  const importFile=(id,name,contents)=>inFrame(`(()=>{const input=d.getElementById('${id}');const files=new DataTransfer();files.items.add(new File([${typeof contents==='string'?JSON.stringify(contents):'new Uint8Array('+JSON.stringify([...contents])+')'}],'${name}'));input.files=files.files;input.dispatchEvent(new Event('change'));return true})()`)
+  await setField('platformOrigin',process.env.NC_TEST_ORIGIN+'/account-center/')
+  await setField('registrationPublicKey','invalid')
+  await inFrame("d.getElementById('site-form').requestSubmit()")
+  await until(()=>inFrame("d.getElementById('site-result').textContent.includes('公钥无效')"))
+  await importFile('key-file','issuer.pub',process.env.NC_TEST_PUBLIC_KEY)
+  await until(()=>inFrame("d.querySelector('[name=registrationPublicKey]').value==="+JSON.stringify(process.env.NC_TEST_PUBLIC_KEY)))
+  await importFile('tls-file','test-ca.cer',new X509Certificate(readFileSync(process.env.NC_TEST_CA_FILE)).raw)
+  await until(()=>inFrame("d.querySelector('[name=tlsCertificate]').value.includes('BEGIN CERTIFICATE')"))
+  await setField('registrationPublicKey','')
+  await inFrame("d.getElementById('site-form').requestSubmit()")
+  await until(()=>inFrame("d.getElementById('site-result').textContent.includes('已保存')"))
+  await until(()=>inFrame("d.querySelector('[name=registrationPublicKey]').value==="+JSON.stringify(process.env.NC_TEST_PUBLIC_KEY)))
+  console.log('PASS',edition,'discovered the platform identity key over trusted HTTPS without a manually supplied key')
+  const selectProfile=value=>inFrame(`(()=>{const s=d.getElementById('profile-select');s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change'));return true})()`)
+  const postAction=id=>inFrame(`d.getElementById('${id}').click()`)
+  const original=await inFrame("d.getElementById('profile-select').value")
+  await selectProfile('')
+  await setField('label','本机备用')
+  await setField('platformOrigin','http://127.0.0.1:8787')
+  await setField('registrationPublicKey',process.env.NC_TEST_PUBLIC_KEY)
+  await inFrame("d.getElementById('site-form').requestSubmit()")
+  await until(()=>inFrame("!d.getElementById('activate-profile').hidden && d.getElementById('site-result').textContent.includes('已保存')"))
+  const backup=await inFrame("d.getElementById('profile-select').value")
+  await inFrame("d.defaultView.confirm=()=>true")
+  await postAction('activate-profile')
+  await until(()=>inFrame("d.getElementById('platform').textContent.includes('http://127.0.0.1:8787')"))
+  await selectProfile(original)
+  await postAction('activate-profile')
+  await until(()=>inFrame("d.getElementById('platform').textContent.includes("+JSON.stringify(process.env.NC_TEST_ORIGIN)+")"))
+  await selectProfile(backup)
+  await postAction('remove-profile')
+  await until(()=>inFrame("d.getElementById('profile-select').options.length===2 && d.getElementById('tls-cert').value.includes('BEGIN CERTIFICATE')"))
+  console.log('PASS',edition,'saved alternate backend, explicit activation, switched back with its TLS certificate and removed inactive profile')
+}
+await inFrame("d.getElementById('open-management').click()")
+await until(()=>inFrame("!d.getElementById('back-to-settings').hidden && !d.getElementById('sign-in').disabled"))
+if(process.argv[5]==='resume'){
+  await until(()=>inFrame("d.getElementById('device-status').textContent.includes('等待手动重连') && !d.getElementById('reconnect').hidden"))
+  await inFrame("d.getElementById('reconnect').click()")
+  await until(()=>inFrame("d.getElementById('device-status').textContent==='在线' && d.getElementById('reconnect').hidden"))
+}
+if(process.argv[4]==='relay'){
+  await until(()=>inFrame("d.querySelector('#account option:checked')?.textContent==='房主' && d.getElementById('account').value===d.getElementById('account-id').textContent && d.getElementById('account').value.startsWith('sa_')"))
+  await until(()=>inFrame("d.getElementById('peer').options.length && d.getElementById('connect').hidden && d.getElementById('transport').textContent.includes('加密中继')"))
+}
+await inFrame("d.getElementById('back-to-settings').click()")
+await until(()=>inFrame("!d.getElementById('site-section').hidden"))
+await inFrame("d.getElementById('open-management').click()")
+await run('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
+await run('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
+await until(()=>inFrame("!d.getElementById('site-section').hidden && d.activeElement.id==='open-management'"))
+const primaryLabels=['打开主账号网络面板','Open primary account network']
 if(combination==='both'){
   await until(()=>click(primaryLabels))
-  await until(()=>js("[...document.querySelectorAll('span')].some(el=>['远端工作区','Remote workspaces'].includes(el.textContent.trim()) && el.offsetWidth) && !document.querySelector('iframe[src=\"/phone-subaccount-mesh/\"]')"))
+  await until(()=>js("[...document.querySelectorAll('span')].some(el=>['远端工作区','Remote workspaces'].includes(el.textContent.trim()) && el.offsetWidth) && !document.querySelector('iframe[src*=phone-subaccount-mesh]')"))
 }else if(await click(primaryLabels))throw Error('Primary panel offered on a subaccount-only host')
-await run('Page.navigate',{url:href})
+await run('Page.navigate',{url:new URL('/phone-subaccount-mesh/',launch).href})
 await until(()=>js("document.getElementById('platform')?.textContent.includes('账号平台')"))
-console.log('PASS',edition,combination,'settings, embedded owner page, standalone owner page and available navigation in Chrome')
+await run('Emulation.setDeviceMetricsOverride',{width:360,height:780,deviceScaleFactor:1,mobile:true})
+await until(()=>js("innerWidth===360 && document.documentElement.scrollWidth<=360 && getComputedStyle(document.querySelector('.field-row')).gridTemplateColumns.split(' ').length===1"))
+await run('Emulation.clearDeviceMetricsOverride',{})
+await js("document.getElementById('back-to-host').click()")
+await until(()=>js("location.pathname==='/' && document.querySelectorAll('button').length>4 && !document.getElementById('site-form')"))
+await until(()=>click(['插件','Plugins','插件管理','Plugin manager']))
+await until(()=>js("(()=>{const button=document.querySelector('[data-plugin-package=dsh-phone-subaccount-mesh] button:not([role=switch])');if(button){button.click();return true}})()"))
+await until(()=>inFrame("d.querySelector('[name=platformOrigin]')?.value==="+JSON.stringify(process.env.NC_TEST_ORIGIN)))
+console.log('PASS',edition,combination,'plugin detail, site settings, embedded management Back/Escape, standalone return to DSH')
 ws.close()
 }finally{c.kill();await end;await rm(dir,{recursive:true,force:true,maxRetries:3})}

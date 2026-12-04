@@ -21,7 +21,7 @@ S01–S15、M6 及 H-M1/H-M2 的完整签收尚待平台账号/结算、房主�
 - 另外用临时 TLS 证书建立真实 HTTPS/WSS，客户端校验证书后实收加密中继及直连消息。应用帧使用 X25519 和 AES-GCM。异地运营商和 TURN 尚待实测。以上证据仅覆盖列出的动作。
 
 - 第三份 DSH 配置同时安装两个网络插件。子账号第二台设备收到专用测试消息后，主账号网络的设备视图里没有该子账号或消息，主账号的配对库与测试前逐字节一致。整个控制实验在新的临时 profile 内运行。[三实例测试入口](../../../../../../deepseek-harness-nc-subaccount-backend/scripts/check-stock-mesh.mjs)
-- 实际 PostgreSQL 并发登记第 2、3 台设备只有一台获准。注销旧设备后，在线链接被收回，同一主体另一设备和同机其他账号继续使用。中断信令后插件自动换用新的链路密钥恢复通信。[设备与重连用例](../../../../../../deepseek-harness-nc-subaccount-backend/scripts/check-pretest.mjs)
+- 实际 PostgreSQL 从 010 升级到 011 后，已有账号并发登记第 2、3 台设备均成功。撤销原设备后，该设备断线，另外两台仍可访问账号，同机其他账号也可继续使用。中断信令后插件自动换用新的链路密钥恢复通信。[设备与重连用例](../../../../../../deepseek-harness-nc-subaccount-backend/scripts/check-pretest.mjs)
 - Android 36 上子账号 C 实际接受 B 的零元预验邀请，确认订单、签署房主挑战并绑定本机设备，退票后 UI 和数据库分别看到一笔购买与一笔退回。领取失败与错误口令均未当作游戏入场。本地截图位于[票面绑定](../../../../../../night-cruising-apps/docs/daily/20261204/evidence/android-emulator/tauri-pretest-bound.png)和[退回记录](../../../../../../night-cruising-apps/docs/daily/20261204/evidence/android-emulator/tauri-pretest-refund.png)。
 
 - 在本机安装的 DSH 0.2.2-rc.5 的全新配置中，Chrome 通过设置面板打开「子账号网络」，进入自己的管理页并读取配置的平台地址。[设置入口浏览器用例](../../../../../plugins/phone-subaccount-mesh/test/settings-page.mjs)
@@ -38,3 +38,9 @@ S01–S15、M6 及 H-M1/H-M2 的完整签收尚待平台账号/结算、房主�
 | 社区版 | 先装子账号、再装主账号 | 子账号包以省略原生可选依赖的方式安装。原生 DSH 能识别对方仅支持中继。两端使用中继送达，页面隐藏直连操作。移除主账号插件并重启后沿用原设备收包。 |
 
 两项共存用例均以普通子账号尝试签票，平台返回 `403 issuer-required`。主账号配对文件的存在性和字节内容与各自测试前相同。四格集成用例退出码为 0，插件单测 10/10，后端含 PostgreSQL 的单测 3/3，设备撤销、重连和定向零元预验脚本均通过。[复验命令](../../../../../plugins/phone-subaccount-mesh/README.md)
+
+### 同一子账号的默认设备信任
+
+- Chrome 与 DSH 登录同一子账号后自动建立 WebRTC 直连并双向收发。网页单方取消信任，已有直连关闭，DSH 的加密中继发送被拒；对端无法恢复网页的拒绝。网页恢复后自动重连。[Web 与 DSH 复验](../../../../../../deepseek-harness-nc-subaccount-backend/scripts/check-web.mjs)
+- 三个设备的 PostgreSQL 测试覆盖双向分别拒绝、重新登录仍受限、第三台正常，以及双方各自恢复后的重新发现。[设备对与 Android 复验](../../../../../../deepseek-harness-nc-subaccount-backend/scripts/check-pretest.mjs)
+- Android 36 模拟器上的 Flutter、Tauri 分别通过本机后端与 DSH 双向收发加密消息。原生与社区 DSH 的共存矩阵验证了自动直连和仅中继两种能力。跨公网 NAT 仍待蜂窝、宽带现场验证。

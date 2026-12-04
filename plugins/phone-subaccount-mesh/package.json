@@ -1,6 +1,6 @@
 {
   "name": "dsh-phone-subaccount-mesh",
-  "version": "0.1.0-20261204.2",
+  "version": "0.1.0-20261205.3",
   "type": "module",
   "description": "Independent DSH subaccount identity, peer discovery and encrypted messaging",
   "exports": {
@@ -40,5 +40,8 @@
   },
   "optionalDependencies": {
     "node-datachannel": "0.33.6"
+  },
+  "dependencies": {
+    "undici": "7.30.3"
   }
 }

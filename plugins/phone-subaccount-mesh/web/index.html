@@ -1,13 +1,144 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>子账号网络</title><link rel="stylesheet" href="./style.css">
-<main><header><h1>子账号网络</h1><p id="platform"></p></header>
-<section><h2>登录子账号</h2><form id="login"><label>邮箱<input name="email" type="email" autocomplete="username" required></label><label>密码<input name="password" type="password" autocomplete="current-password" required></label><button>登录此设备</button></form></section>
-<section id="network" hidden><h2>设备与联系人</h2><label>当前子账号<select id="account"></select></label><p id="device"></p><button id="logout">退出此账号</button>
-<form id="contact"><label>对方子账号 ID<input name="subId" required></label><select name="action" aria-label="联系人操作"><option value="invite">邀请</option><option value="accept">接受邀请</option><option value="remove">移除</option></select><button>确认</button></form><ul id="contacts"></ul>
-<h2>在线设备</h2><label>目标设备<select id="peer"></select></label><span id="transport"></span><button id="connect" hidden>尝试直连</button><form id="send"><label>消息<input name="text" required></label><button>发送</button></form>
-<details><summary>给指定玩家签发零元预验邀请</summary><form id="pretest">
-<label>游戏名称<input name="label" required></label><label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_-]+"></label>
-<label>玩家子账号 ID<input name="holderSubId" required></label>
-<label>游戏构建 SHA-256<input name="buildDigest" required pattern="[0-9a-f]{64}"></label>
-<label>资源清单 SHA-256<input name="manifestDigest" required pattern="[0-9a-f]{64}"></label>
-<label>开场<input name="start" type="datetime-local" required></label><label>结束<input name="end" type="datetime-local" required></label>
-<button>签署预验邀请</button></form></details><h2>已收消息</h2><ul id="inbox"></ul></section><p id="result" role="status"></p></main><script type="module" src="./app.js"></script></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>子账号网络</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <header class="page-head">
+    <div class="identity">
+      <h1 id="page-title">子账号网络<span id="version" class="version" hidden></span></h1>
+      <p class="platform" id="platform" role="status">正在读取账号平台…</p>
+    </div>
+    <nav id="navigation" aria-label="页面导航">
+      <a class="text-action" id="back-to-host" href="/">返回 DSH</a>
+      <button type="button" class="button" id="open-management" hidden>设备管理 <span aria-hidden="true">→</span></button>
+      <button type="button" class="button" id="back-to-settings" hidden><span aria-hidden="true">←</span> 返回站点与证书</button>
+    </nav>
+  </header>
+
+  <section id="site-section" class="card">
+    <header class="card-head"><h2>站点与证书</h2><span id="config-status" class="chip" hidden></span></header>
+    <form id="site-form">
+      <fieldset id="site-fields" disabled>
+        <div class="fields">
+          <div class="field-row">
+            <label for="profile-select">后台服务</label>
+            <div class="control-line">
+              <select id="profile-select"></select>
+              <button id="activate-profile" type="button" hidden>设为生效后台</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <label for="profile-label">后台名称</label>
+            <input id="profile-label" name="label" placeholder="可选，例如本机测试">
+          </div>
+          <div class="field-row">
+            <label for="site-url">平台站点地址</label>
+            <input id="site-url" name="platformOrigin" type="url" spellcheck="false" placeholder="https://example.com" required>
+          </div>
+          <details id="key-options" class="disclosure">
+            <summary>平台签名公钥 <span class="optional">自动获取</span></summary>
+            <div class="disclosure-body">
+              <label for="public-key">手动指定公钥</label>
+              <textarea id="public-key" name="registrationPublicKey" rows="2" placeholder="留空即可从站点获取" spellcheck="false" aria-describedby="key-help"></textarea>
+              <div class="import-row">
+                <span id="key-help" class="hint">旧版后台可手动导入 issuer.pub 或 PEM 公钥</span>
+                <label class="file-button"><input id="key-file" type="file" accept=".pub,.pem,.crt,.cer,.txt"><span>导入公钥</span></label>
+              </div>
+            </div>
+          </details>
+          <details id="tls-options" class="disclosure">
+            <summary>私有 TLS 证书 <span class="optional">可选</span></summary>
+            <div class="disclosure-body">
+              <label for="tls-cert">受信任的 TLS 证书</label>
+              <textarea id="tls-cert" name="tlsCertificate" rows="3" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+              <div class="import-row">
+                <span class="hint">支持 PEM 和 DER（.cer）；公开 CA 签发的站点可留空</span>
+                <label class="file-button"><input id="tls-file" type="file" accept=".pem,.crt,.cer"><span>导入证书</span></label>
+              </div>
+            </div>
+          </details>
+        </div>
+        <footer class="actions"><p id="site-result" role="status"></p><button type="button" id="remove-profile" hidden>移除后台</button><button type="submit" class="primary">保存站点与证书</button></footer>
+      </fieldset>
+    </form>
+  </section>
+
+  <div id="management" hidden>
+    <section class="card">
+      <header class="card-head"><h2>登录已有子账号</h2></header>
+      <form id="login">
+        <div class="fields">
+          <div class="field-row"><label for="email">邮箱</label><input id="email" name="email" type="email" autocomplete="username" required></div>
+          <div class="field-row"><label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+        </div>
+        <footer class="actions"><button id="sign-in" class="primary" disabled>登录此设备</button></footer>
+      </form>
+    </section>
+    <p id="result" role="status"></p>
+
+    <p id="session-notice" role="status"></p>
+    <div id="pending-accounts"></div>
+    <div id="network" hidden>
+      <section class="card">
+        <header class="card-head"><h2>当前设备</h2><span id="device-status" class="chip"></span></header>
+        <div class="fields">
+          <div class="field-row"><label for="account">当前子账号</label><select id="account"></select></div>
+          <div class="field-row"><span class="field-label">子账号 ID</span><code id="account-id"></code></div>
+          <div class="field-row"><span class="field-label">登录有效期</span><span id="session-expiry"></span></div>
+          <div class="field-row"><span class="field-label">设备 ID</span><code id="device"></code></div>
+        </div>
+        <footer class="actions"><button id="reconnect" type="button" hidden>重连</button><button id="logout" type="button">退出此账号</button></footer>
+      </section>
+
+      <section class="card">
+        <header class="card-head"><h2>同账号设备</h2></header>
+        <div class="fields"><ul id="own-devices" class="entries"></ul><p id="own-devices-empty" class="empty">暂无其他设备</p></div>
+      </section>
+      <section class="card">
+        <header class="card-head"><h2>跨账号联系人</h2></header>
+        <div class="fields">
+          <form id="contact" class="inline-form">
+            <label class="growing">对方子账号 ID<input name="subId" required></label>
+            <label>操作<select name="action"><option value="invite">邀请</option><option value="accept">接受邀请</option><option value="remove">移除</option></select></label>
+            <button>确认</button>
+          </form>
+          <p id="contacts-empty" class="empty" hidden></p><ul id="contacts" class="entries"></ul>
+        </div>
+      </section>
+
+      <section class="card">
+        <header class="card-head"><h2>设备消息</h2></header>
+        <div class="fields">
+          <div class="field-row"><label for="peer">目标设备</label><div class="control-line"><select id="peer"></select><button id="connect" type="button" hidden>尝试直连</button></div></div>
+          <p id="transport" class="hint"></p>
+          <form id="send" class="field-row"><label for="outgoing">消息</label><div class="control-line"><input id="outgoing" name="text" required><button class="primary">发送</button></div></form>
+          <div><h3>已收消息</h3><p id="inbox-empty" class="empty" hidden></p><ul id="inbox" class="entries"></ul></div>
+        </div>
+      </section>
+
+      <details id="issue-ticket" class="card ticket" hidden>
+        <summary>签发定向预验邀请</summary>
+        <form id="pretest">
+          <div class="fields paired">
+            <label>游戏名称<input name="label" required></label>
+            <label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_-]+"></label>
+            <label class="wide">玩家子账号 ID<input name="holderSubId" required></label>
+            <label>游戏构建 SHA-256<input name="buildDigest" required pattern="[0-9a-f]{64}"></label>
+            <label>资源清单 SHA-256<input name="manifestDigest" required pattern="[0-9a-f]{64}"></label>
+            <label>开场时间<input name="start" type="datetime-local" required></label>
+            <label>结束时间<input name="end" type="datetime-local" required></label>
+          </div>
+          <footer class="actions"><button class="primary">签署零元预验邀请</button></footer>
+        </form>
+      </details>
+    </div>
+  </div>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

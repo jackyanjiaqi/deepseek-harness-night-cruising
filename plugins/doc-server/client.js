@@ -34,6 +34,7 @@ window.__ModuleLoader__.load({
         'view.startDefault': '以工作空间根目录启动',
         'view.chooseDirectory': '选择目录…',
         'view.switchDirectory': '切换目录…',
+        'view.pickerUnavailable': '目录选择不可用：当前构建没有可运行的目录选择界面。',
         'view.stop': '停止',
         'view.refresh': '刷新',
         'view.openExternal': '新窗口打开',
@@ -96,6 +97,7 @@ window.__ModuleLoader__.load({
         'view.startDefault': 'Start at workspace root',
         'view.chooseDirectory': 'Choose directory…',
         'view.switchDirectory': 'Switch directory…',
+        'view.pickerUnavailable': 'Directory picking is unavailable: this build has no runnable directory picker.',
         'view.stop': 'Stop',
         'view.refresh': 'Refresh',
         'view.openExternal': 'Open in new window',
@@ -427,6 +429,47 @@ window.__ModuleLoader__.load({
       return { server: result.server, switched }
     }
 
+    /**
+     * Run the mounted directory-picking interaction for a directory outside
+     * the Workspace add flow. `uiWorkspace.requestDirectoryPick` drives the
+     * same occupant the sidebar uses — the in-app browsing dialog on a browse
+     * deployment, the native chooser on a native one — while
+     * `uiWorkspace.pickDirectory` only reaches the native backend and refuses
+     * on a browse composition. A composition without the plugin hole settles
+     * the request itself with the unavailable message.
+     * @param {string} unavailableMessage - copy for a composition that cannot run the request.
+     * @returns {Promise<string | null>} the picked absolute path, or null when cancelled.
+     */
+    function pickDirectory(unavailableMessage) {
+      return new Promise((resolve, reject) => {
+        const workspace = ctxRef.current?.get?.('uiWorkspace')
+        if (workspace === undefined || typeof workspace.requestDirectoryPick !== 'function') {
+          reject(new Error(unavailableMessage))
+          return
+        }
+        let settled = false
+        let dispose = () => {}
+        const settle = (finish) => {
+          if (settled) return
+          settled = true
+          dispose()
+          finish()
+        }
+        dispose = workspace.requestDirectoryPick({
+          open: true,
+          onPicked: (path) => settle(() => resolve(path)),
+          onCancel: () => settle(() => resolve(null)),
+          onError: (message) => settle(() => reject(new Error(message))),
+        })
+        // The hole was empty (no mounted interaction): nobody will run the
+        // request, so settle it here instead of leaving the caller pending.
+        if (typeof dispose !== 'function') {
+          settled = true
+          reject(new Error(unavailableMessage))
+        }
+      })
+    }
+
     async function stopServer(sessionId) {
       await api.stop(sessionId)
       removeServer(sessionId)
@@ -661,7 +704,7 @@ window.__ModuleLoader__.load({
       const chooseDirectory = async () => {
         setError('')
         try {
-          const directory = await ctxRef.current?.get?.('uiWorkspace')?.pickDirectory?.()
+          const directory = await pickDirectory(t('view.pickerUnavailable'))
           if (directory === null || directory === undefined) return
           setBusy('switch')
           await startOrSwitch(sessionId, directory)

@@ -26,7 +26,9 @@ def host(d,env,patch):
  logfile=d/'host.log'
  cmd=[env['DSH_TEST_BIN'],'web','--patch',str(patch),'--host','127.0.0.1','--port','0','--no-open']
  with logfile.open('w') as log:
-  p=subprocess.Popen(cmd,env=env,cwd=d,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+  host_env=env.copy()
+  host_env.pop('NODE_EXTRA_CA_CERTS',None)
+  p=subprocess.Popen(cmd,env=host_env,cwd=d,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
   try:
    for i in range(180):
     text=logfile.read_text()
@@ -52,11 +54,11 @@ def host(d,env,patch):
     try:p.wait(timeout=5)
     except subprocess.TimeoutExpired:os.killpg(p.pid,signal.SIGKILL);p.wait()
 
-def check_browser(directory, edition, coexist, relay_only=False):
+def check_browser(directory, edition, coexist, relay_only=False, resume=False):
  if not os.environ.get('CHROME_BIN'):
   return
  launch=re.search(r'http://(?:127\.0\.0\.1|localhost):\d+/\?token=[A-Za-z0-9_-]+',(directory/'host.log').read_text())[0]
- subprocess.run(['node',str(package/'test/settings-page.mjs'),edition,'both' if coexist else 'solo','relay' if relay_only else 'rtc'],
+ subprocess.run(['node',str(package/'test/settings-page.mjs'),edition,'both' if coexist else 'solo','relay' if relay_only else 'rtc','resume' if resume else ''],
                 input=launch,text=True,check=True)
 
 def binaries():
@@ -80,16 +82,26 @@ def exercise():
   archive_dir=Path(stack.enter_context(TemporaryDirectory(prefix='subaccount-package-')))
   package_info=json.loads(subprocess.check_output(['npm','pack','--json','--pack-destination',str(archive_dir)],cwd=package))[0]
   archive=archive_dir/package_info['filename']
-  sub_config='- id: phone-subaccount-mesh\n  config:\n    platformOrigin: '+json.dumps(origin)+'\n    registrationPublicKey: '+json.dumps(pin)+'\n'
+  settings={'platformOrigin':origin,'registrationPublicKey':pin,'tlsCertificate':Path(os.environ['NC_TEST_CA_FILE']).read_text()}
+  sub_config='- id: phone-subaccount-mesh\n  config: '+json.dumps(settings)+'\n'
   for (edition,binary),label in zip(editions,('房主','玩家')):
    d,env,run=stack.enter_context(profile(binary))
    run(binary,'plugin','--profile','web','add','file:'+str(archive))
    patch=d/'patch.yml'
-   patch.write_text(sub_config)
+   patch.write_text('- id: phone-subaccount-mesh\n  config: {}\n')
    config=run(binary,'web','--patch',str(patch),'--dump-config')
    assert 'dsh-phone-subaccount-mesh' in config and 'dsh-account-mesh' not in config
+   with host(d,env,patch) as fresh:
+    route='/phone-subaccount-mesh/api/config'
+    assert json.loads(fresh(route)[1])['revision'] is None
+    assert fresh(route,'POST',settings,authenticated=False)[0] in (401,403)
+    if os.environ.get('CHROME_BIN'):
+     check_browser(d,edition,False)
+    else:
+     assert fresh(route,'POST',settings)[0]==200
    call=stack.enter_context(host(d,env,patch))
-   check_browser(d,edition,False)
+   assert json.loads(call(route)[1])['registrationPublicKey']==pin
+   print('PASS',edition,'settings survive restarting a host with empty launch configuration',flush=True)
    base='/phone-subaccount-mesh'
    assert call(base+'/api/state',authenticated=False)[0] in (401,403)
    assert '子账号网络'.encode() in call(base+'/')[1]
@@ -103,6 +115,7 @@ def exercise():
    req=urllib.request.Request(origin+'/auth/email/register',data=json.dumps(signup).encode(),headers={'Content-Type':'application/json'})
    with urllib.request.urlopen(req,context=ssl.create_default_context(cafile=os.environ.get("NC_TEST_CA_FILE"))) as res: assert res.status==201
    identity=api('login',{'email':email,'password':password,'deviceName':label})
+   assert identity['displayName']==label
    auth.append((api,identity,{'email':email,'password':password}))
   (a,A,_),(b,B,cred)=auth
   def contact(api,account,other,action):return api('contacts',dict(account=account['subId'],subId=other['subId'],action=action))
@@ -182,9 +195,11 @@ def exercise():
     if index==1:
      refused=sender('connect',{'account':first['subId'],'peerId':second['peerId']},503)
      assert refused['code']=='webrtc-unavailable'
+    if second['webRTC']:
+     wait_for(lambda:second['peerId'] in sender('state')['accounts'][0]['directPeers'])
     marker='independent-'+uuid4().hex
     sent=sender('send',{'account':first['subId'],'peerId':second['peerId'],'text':marker})
-    assert sent['transport']=='relay'
+    assert sent['transport']==('webrtc' if second['webRTC'] else 'relay')
     def reached():
      s,payload=co('/phone-subaccount-mesh/api/state')
      return s==200 and any(m['id']==sent['id'] for m in json.loads(payload)['accounts'][0]['inbox'])
@@ -200,9 +215,17 @@ def exercise():
    config=run(binary,'web','--patch',str(patch),'--dump-config')
    assert 'dsh-phone-subaccount-mesh' in config and 'dsh-account-mesh' not in config
    with host(d,env,patch) as solo:
-    status,login=solo('/phone-subaccount-mesh/api/login','POST',login_credentials)
-    assert status==200 and json.loads(login)['peerId']==second['peerId']
-    check_browser(d,edition,False,relay_only=index==1)
+    wait_for(lambda:json.loads(solo('/phone-subaccount-mesh/api/state')[1])['accounts'])
+    status,payload=solo('/phone-subaccount-mesh/api/state')
+    saved=json.loads(payload)['accounts'][0]
+    assert status==200 and saved['remembered'] and not saved['online'] and saved['peerId']==second['peerId']
+    assert saved['expiresAt']>=second['expiresAt'] and saved['displayName']==second['displayName']
+    if os.environ.get('CHROME_BIN'):
+     check_browser(d,edition,False,relay_only=index==1,resume=True)
+    else:
+     status,reply=solo('/phone-subaccount-mesh/api/reconnect','POST',{'account':saved['subId']})
+     assert status==200 and json.loads(reply)['online']
+    print('PASS restarted DSH remembered the account offline; server refreshed the login and manual reconnect used the original device.',flush=True)
     receipt=sender('send',{'account':first['subId'],'peerId':second['peerId'],'text':'after-remove'})
     def received_after_removal():
      _,payload=solo('/phone-subaccount-mesh/api/state')

@@ -1,21 +1,17 @@
 // Isolated local DSH profile for reviewing this plugin from the source checkout.
-import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {mkdir,writeFile} from 'node:fs/promises'
 import {spawn,execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 const pkg=fileURLToPath(new URL('../',import.meta.url))
 const dir=join(pkg,'.local-dev')
 const env={...process.env,DSH_HOME:join(dir,'dsh')}
-const origin=process.env.NC_PLATFORM_ORIGIN || 'http://127.0.0.1:8787'
-let pin=process.env.NC_PLATFORM_PUBLIC_KEY
-if(!pin){
-  if(!['http://127.0.0.1:8787','http://localhost:8787'].includes(origin))throw Error('Set NC_PLATFORM_PUBLIC_KEY for this platform')
-  try{pin=(await readFile(new URL('../../../../deepseek-harness-nc-subaccount-backend/.local-dev/issuer.pub',import.meta.url),'utf8')).trim()}
-  catch{throw Error('Start npm run local in the subaccount backend first, or set NC_PLATFORM_PUBLIC_KEY')}
-}
+const origin=process.env.NC_PLATFORM_ORIGIN
+const pin=process.env.NC_PLATFORM_PUBLIC_KEY
 await mkdir(dir,{recursive:true,mode:0o700})
 const patch=join(dir,'profile.yml')
-await writeFile(patch,'- id: phone-subaccount-mesh\n  config:\n    platformOrigin: '+JSON.stringify(origin)+'\n    registrationPublicKey: '+JSON.stringify(pin)+'\n',{mode:0o600})
+const config=origin && pin ? {platformOrigin:origin,registrationPublicKey:pin} : {}
+await writeFile(patch,'- id: phone-subaccount-mesh\n  config: '+JSON.stringify(config)+'\n',{mode:0o600})
 const dsh=process.env.DSH_BIN || 'dsh'
 const run=(...args)=>execFileSync(dsh,args,{env,cwd:dir,encoding:'utf8'})
 if(!run('web','--dump-config').includes('dsh-phone-subaccount-mesh'))run('plugin','--profile','web','add','link:'+pkg)

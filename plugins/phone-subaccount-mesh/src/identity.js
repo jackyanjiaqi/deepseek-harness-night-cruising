@@ -1,5 +1,6 @@
 import { createHash, createCipheriv, createDecipheriv, createPrivateKey, createPublicKey,
   generateKeyPairSync, randomBytes, scrypt, sign } from 'node:crypto'
+import {fetch} from 'undici'
 import { promisify } from 'node:util'
 import { readFile, writeFile, link, unlink, mkdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -12,18 +13,35 @@ export const proof = (key, text) => sign(null, Buffer.from(text), key).toString(
 
 export function platformOrigin(value) {
   const url = new URL(value)
-  if (url.username || url.password || url.origin !== url.href.replace(/\/$/, '') ||
+  const sitePath = ['/', '/account-center', '/account-center/'].includes(url.pathname)
+  if (url.username || url.password || !sitePath || url.search || url.hash ||
       (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)))) {
     throw Error('invalid-platform-origin')
   }
   return url.origin
 }
 
-export async function request(origin, route, body, token) {
+const spkiEd25519Prefix = Buffer.from('302a300506032b6570032100', 'hex')
+
+/** Accept an Ed25519 SPKI DER public key in base64url (padding tolerated) and return its canonical unpadded form. */
+export function registrationKey(value) {
+  const der = Buffer.from(String(value).trim().replace(/-/g,'+').replace(/_/g,'/'), 'base64')
+  if (der.length !== 44 || !der.subarray(0,12).equals(spkiEd25519Prefix)) throw Error('invalid-registration-key')
+  const key = createPublicKey({key:der,format:'der',type:'spki'})
+  if (key.asymmetricKeyType !== 'ed25519') throw Error('invalid-registration-key')
+  return der.toString('base64url')
+}
+
+export async function request(site, route, body, token) {
+  const {origin,dispatcher} = typeof site === 'string' ? {origin:site} : site
   const res = await fetch(origin + route, {
+    dispatcher,
     method: body === undefined ? 'GET' : 'POST', redirect:'error',
     headers: { ...(token ? { authorization: 'Bearer '+token } : {}), ...(body === undefined ? {} : {'content-type':'application/json'}) },
     body: body === undefined ? undefined : JSON.stringify(body)
+  }).catch(err=>{
+    if (/CERT|ISSUER|UNABLE_TO_VERIFY_LEAF/.test(err.cause?.code || '')) throw problem(502,'platform-tls-failed')
+    throw problem(502,'platform-unreachable')
   })
   const data = await res.json()
   if (!res.ok) throw problem(res.status, data.code || 'platform-error')
@@ -64,6 +82,13 @@ async function deviceIdentity(dir, accountKey, password) {
   } finally { key.fill(0) }
 }
 
+export function checkAccessToken(token,expiresAt) {
+  if(!Number.isSafeInteger(expiresAt) || expiresAt<=0)throw problem(502,'server-expiry-required')
+  if(expiresAt<=Date.now())throw problem(401,'remembered-session-expired')
+  const match=typeof token==='string' && /^v1\.(\d{1,15})\.[\w-]{43}$/.exec(token)
+  if(!match || match[1]!==String(expiresAt))throw problem(502,'invalid-session-response')
+}
+
 export async function signIn(config, credentials) {
   const {origin, pin, domains, subjects, dataDir} = config
   const {email,password,deviceName} = credentials
@@ -72,22 +97,34 @@ export async function signIn(config, credentials) {
   const device = await deviceIdentity(path.join(dataDir,'keys'),accountKey,password)
   const devicePubSpki = encodedKey(createPublicKey(device.privateKey))
   const devicePub = digest(Buffer.from(devicePubSpki,'base64url')).slice(0,22)
-  const {challenge} = await request(origin,'/auth/email/challenge',{email,devicePub,devicePubSpki})
-  const {token,deviceCert,subId,domainId} = await request(origin,'/auth/email/login',{
-    email,password,deviceName:deviceName || 'DSH',devicePub,challenge,deviceSig:proof(device.privateKey,'dsh-email-login/v1|'+challenge)
+  const {challenge,registrationPublicKey} = await request(config,'/auth/email/challenge',{email,devicePub,devicePubSpki})
+  if (registrationPublicKey!==undefined && registrationPublicKey!==pin) throw problem(409,'platform-key-changed')
+  const {token,deviceCert,subId,domainId,sessionExpiresAt,refreshToken,refreshExpiresAt} = await request(config,'/auth/email/login',{
+    email,password,rememberDevice:true,deviceName:deviceName || 'DSH',devicePub,challenge,deviceSig:proof(device.privateKey,'dsh-email-login/v1|'+challenge)
   })
   try {
-    const cert = verifyPlatformRecord(deviceCert,pin,'dsh-devcert','device/identity')
+    checkAccessToken(token,sessionExpiresAt)
+    if(typeof refreshToken!=='string' || !Number.isSafeInteger(refreshExpiresAt) ||
+        !/^r1\.\d{1,15}\.[\w-]{43}$/.test(refreshToken) || refreshToken.split('.')[1]!==String(refreshExpiresAt))
+      throw problem(502,'server-refresh-required')
+    let cert
+    try { cert = verifyPlatformRecord(deviceCert,pin,'dsh-devcert','device/identity') }
+    catch { throw problem(502,'platform-signature-invalid') }
     if (cert.subId !== subId || cert.domainId !== domainId || cert.sub !== devicePub || cert.devicePubSpki !== devicePubSpki ||
         cert.exp <= Date.now()/1000) throw Error('invalid-device-certificate')
     await device.save()
-    const bundle = await request(origin,'/account/mesh-registration',undefined,token)
+    const bundle = await request(config,'/account/mesh-registration',undefined,token)
     const registration = verifyPlatformRecord(bundle.registration,pin,'dsh-domain-registration','domain/register')
     const roster = verifyPlatformRecord(bundle.roster,pin,'dsh-subject-snapshot','devices/snapshot')
     if (registration.subId !== subId || registration.scheme !== 'standalone' || registration.domainId !== domainId ||
         roster.subId !== subId || roster.domainId !== domainId || roster.domainRevEpoch !== registration.domainRevEpoch) throw Error('unverified-registration')
     domains.saveRegistration(registration)
     if (subjects.applyVerifiedSnapshot(roster) === 'stale' || !subjects.getActiveBinding({...cert,devicePub})) throw Error('unverified-device')
-    return {privateKey:device.privateKey,token,subId,domainId,devicePub,peerId:subId+'/'+devicePub}
-  } catch (e) { await request(origin,'/auth/logout',{},token).catch(()=>{}); throw e }
+    const profile = await request(config,'/account/me',undefined,token)
+    const displayName = profile?.subId === subId && typeof profile.displayName === 'string' ? profile.displayName.trim() : ''
+    const identity={privateKey:device.privateKey,token,subId,displayName,domainId,devicePub,peerId:subId+'/'+devicePub,expiresAt:sessionExpiresAt,refreshToken,refreshExpiresAt}
+    if(profile?.subId!==subId || profile.devicePub!==devicePub || !profile.csrfToken)throw problem(502,'invalid-session-response')
+    identity.rememberSecret=profile.csrfToken
+    return identity
+  } catch (e) { await request(config,'/auth/logout',{},token).catch(()=>{}); throw e }
 }

@@ -2,7 +2,7 @@ import { createHash, createPublicKey } from 'node:crypto'
 import { chmodSync, closeSync, openSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 
-const limits = new Map([['member', 2], ['tester', 1], ['cohost', 1]])
+const roles = new Set(['member', 'tester', 'cohost'])
 const integer = (n) => Number.isSafeInteger(n) && n >= 0
 const validState = (s) => s === 'active' || s === 'revoked'
 const error = (code) => Object.assign(new Error(code), { code })
@@ -92,7 +92,7 @@ export class SubjectTable {
         return result
       } catch (err) {
         db.exec('ROLLBACK TO incoming')
-        if (['snapshot-conflict', 'snapshot-incomplete', 'invalid-snapshot', 'invalid-device-key', 'device-limit'].includes(err.code)) {
+        if (['snapshot-conflict', 'snapshot-incomplete', 'invalid-snapshot', 'invalid-device-key'].includes(err.code)) {
           db.prepare(`INSERT INTO subjects(domain,sub,version,digest,role,state,domain_epoch,subject_epoch,blocked_version)
             VALUES(?,?,0,'','','',?,?,?) ON CONFLICT(domain,sub) DO UPDATE
             SET blocked_version=max(blocked_version,excluded.blocked_version)`)
@@ -113,12 +113,11 @@ export class SubjectTable {
 
   #replace(s, old) {
     const { domainId, subId, version, domainRevEpoch, subjectRevEpoch, role, state } = s
-    if (!limits.has(role) || !validState(state) || !Array.isArray(s.devices)) throw error('invalid-snapshot')
+    if (!roles.has(role) || !validState(state) || !Array.isArray(s.devices)) throw error('invalid-snapshot')
     const devices = s.devices.map(normalizeDevice).sort((a,b) =>
       a.platformDeviceRowId < b.platformDeviceRowId ? -1 : a.platformDeviceRowId > b.platformDeviceRowId ? 1 : 0)
     if (new Set(devices.map(d => d.devicePub)).size !== devices.length ||
         new Set(devices.map(d => d.platformDeviceRowId)).size !== devices.length) throw error('snapshot-conflict')
-    if (state === 'active' && devices.filter(d => d.state === 'active').length > limits.get(role)) throw error('device-limit')
     const digest = createHash('sha256').update(JSON.stringify([role,state,domainRevEpoch,subjectRevEpoch,devices])).digest('hex')
     if (old?.version === version) {
       if (old.digest !== digest || old.blocked_version) throw error('snapshot-conflict')

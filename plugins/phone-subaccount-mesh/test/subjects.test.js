@@ -34,7 +34,7 @@ function store(t) {
   return db
 }
 
-test('S15 two member devices, per-role caps, replacement and persistent revocation', t => {
+test('S15 multiple devices per role and persistent individual revocation', t => {
   const dir = mkdtempSync(join(tmpdir(),'nc-subjects-'))
   const file = join(dir,'subjects.sqlite')
   let db = new SubjectTable(file)
@@ -47,9 +47,8 @@ test('S15 two member devices, per-role caps, replacement and persistent revocati
   assert.equal(db.getActiveBinding(binding(s,a),200),null)
   assert.equal(db.devicesOf(domainA,'sa_B')[0].devicePubSpki,undefined)
   assert.equal(statSync(file).mode & 0o777,0o600)
-  assert.throws(() => db.applyVerifiedSnapshot({ ...s, version: 2, devices: [a,b,c] }),{ code: 'device-limit' })
-  assert.equal(db.getActiveBinding(binding(s,b),100),null)
-  assert.equal(db.devicesOf(domainA,'sa_B')[0].state,'pending-verification')
+  assert.equal(db.applyVerifiedSnapshot({ ...s, version: 2, devices: [a,b,c] }), 'applied')
+  for (const d of [a,b,c]) assert.ok(db.getActiveBinding(binding(s,d),100))
   const next = { ...s, version: 3, devices: [{ ...a,state:'revoked' },b,c] }
   db.applyVerifiedSnapshot(next)
   db.close()
@@ -58,9 +57,10 @@ test('S15 two member devices, per-role caps, replacement and persistent revocati
   assert.equal(db.getActiveBinding(binding(s,a),100),null)
   assert.equal(db.getActiveBinding(binding(s,c),100).certId,c.certId)
   assert.throws(() => db.applyVerifiedSnapshot({ ...s, version: 4 }),{ code: 'snapshot-conflict' })
-  for (const role of ['tester','cohost']) {
-    assert.throws(() => db.applyVerifiedSnapshot(snapshot([device(5),device(6)],{subId:'sa_'+role,role})),
-      { code: 'device-limit' })
+  for (const [role, ids] of [['tester',[4,5,6]], ['cohost',[7,8,9]]]) {
+    const roster = snapshot(ids.map(device),{subId:'sa_'+role,role})
+    assert.equal(db.applyVerifiedSnapshot(roster),'applied')
+    for (const d of roster.devices) assert.ok(db.getActiveBinding(binding(roster,d),100))
   }
 })
 

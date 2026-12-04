@@ -1,3 +1,4 @@
+import {WebSocket} from 'undici'
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
 import { canonical } from './domain.js'
 import { encodedKey, problem, proof, request } from './identity.js'
@@ -14,9 +15,10 @@ export class NetworkClient {
     this.seq = 0
     this.pipeline = Promise.resolve()
   }
-  api(route,body) { return request(this.config.origin,route,body,this.id.token) }
+  api(route,body) { return request(this.config,route,body,this.id.token) }
   state() {
-    return {subId:this.id.subId,domainId:this.id.domainId,peerId:this.id.peerId,online:!!this.presence,
+    return {subId:this.id.subId,displayName:this.id.displayName,domainId:this.id.domainId,peerId:this.id.peerId,online:!!this.presence,
+      expiresAt:this.id.expiresAt,remembered:!!this.id.sealed,
       webRTC:rtcAvailable,inbox:[...this.inbox],directPeers:[...this.links].filter(([,v])=>v.link.ready).map(([id])=>id)}
   }
   offerPretest(input) {
@@ -32,22 +34,24 @@ export class NetworkClient {
     this.ephemeral = generateKeyPairSync('x25519')
     const url = new URL('/mesh/v1',this.config.origin)
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-    this.ws = new WebSocket(url)
+    this.ws = new WebSocket(url,{dispatcher:this.config.dispatcher})
     await new Promise((resolve,reject)=>{
-      const timer = setTimeout(()=>{reject(problem(503,'mesh-unavailable'));this.ws.close()},12000)
-      const finish = fn => {clearTimeout(timer);fn()}
       const socket=this.ws
+      const timer = setTimeout(()=>{reject(problem(503,'mesh-unavailable'));socket.close()},12000)
+      const finish = fn => {clearTimeout(timer);fn()}
       socket.onclose = event => {
-        if (socket !== this.ws) return
+        if (socket !== this.ws){finish(()=>reject(problem(503,'mesh-disconnected')));return}
         if (event.code === 1000 && event.reason === 'reconnected') this.stopped=true
         this.cleanup();finish(()=>reject(problem(503,'mesh-disconnected')))
-        if (this.started && !this.stopped) this.reconnect()
+        if(this.id.sealed)this.id.privateKey=undefined
       }
       this.ws.onerror = () => finish(()=>reject(problem(503,'mesh-unavailable')))
       this.ws.onmessage = ({data}) => {
+        if(socket!==this.ws || this.stopped)return
         try {
           const frame = JSON.parse(data)
           if (this.presence) {
+            if (frame.type === 'peers-changed') this.enqueue(()=>this.connectOwnDevices())
             if (frame.type === 'ticket-challenge') {
               const {subject,requestId}=frame
               if(subject?.roomAccountId===this.id.subId && subject.domainId===this.id.domainId && subject.hostDevice===this.id.devicePub &&
@@ -68,9 +72,8 @@ export class NetworkClient {
           } else if (frame.type === 'ready') {
             const p = checkPresence(frame.presence,this.config.pin)
             if (p.peerId !== this.id.peerId || p.challenge !== this.challenge || p.xpk !== encodedKey(this.ephemeral.publicKey)) throw Error('mesh-binding')
+            this.iceServers=this.config.iceServers?.length ? this.config.iceServers : (frame.stunServers || [])
             this.presence = p
-            this.started = true
-            this.retryDelay = 500
             finish(resolve)
           } else throw Error('unexpected-handshake')
         } catch (e) {finish(()=>reject(e));socket.close()}
@@ -86,24 +89,9 @@ export class NetworkClient {
     this.links.clear()
     this.received.clear()
   }
-  reconnect() {
-    if (this.stopped || this.retryTimer) return
-    this.retryTimer=setTimeout(async()=>{
-      this.retryTimer=null
-      try {
-        await this.api('/account/me')
-        if (!this.stopped) await this.start()
-      } catch(e) {
-        if (e.status===401 || e.status===403) this.close()
-        else if (!this.stopped) this.reconnect()
-      }
-    },this.retryDelay || 500)
-    this.retryDelay=Math.min(30000,(this.retryDelay || 500)*2)
-    this.retryTimer.unref()
-  }
   close() {
     this.stopped=true
-    clearTimeout(this.retryTimer)
+    clearTimeout(this.expiryTimer)
     this.cleanup()
     this.ws?.close()
   }
@@ -147,7 +135,7 @@ export class NetworkClient {
     return entry?.link
   }
   makeLink(peer) {
-    const link = new DirectLink(peer.peerId,this.config.iceServers || [],packet=>{
+    const link = new DirectLink(peer.peerId,this.iceServers || [],packet=>{
       if (this.presence && this.direct(peer) === link) this.relay(peer,packet)
     },raw=>this.enqueue(async()=>{
       const frame = JSON.parse(raw)
@@ -155,6 +143,16 @@ export class NetworkClient {
     }))
     this.links.set(peer.peerId,{challenge:peer.challenge,link})
     return link
+  }
+  async connectOwnDevices() {
+    const presence=this.presence
+    const peers=await this.peers()
+    if (!presence || this.presence!==presence || !rtcAvailable) return
+    for (const peer of peers) {
+      if (peer.subId!==this.id.subId || peer.domainId!==this.id.domainId || peer.webRTC===false || this.direct(peer)) continue
+      if (this.id.peerId<peer.peerId) this.makeLink(peer).offer()
+      else this.relay(peer,{type:'connect'})
+    }
   }
   async connect(peerId) {
     const p = await this.permitted(peerId)
