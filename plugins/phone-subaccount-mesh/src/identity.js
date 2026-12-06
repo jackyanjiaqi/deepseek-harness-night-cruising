@@ -100,7 +100,7 @@ export async function signIn(config, credentials) {
   const {challenge,registrationPublicKey} = await request(config,'/auth/email/challenge',{email,devicePub,devicePubSpki})
   if (registrationPublicKey!==undefined && registrationPublicKey!==pin) throw problem(409,'platform-key-changed')
   const {token,deviceCert,subId,domainId,sessionExpiresAt,refreshToken,refreshExpiresAt} = await request(config,'/auth/email/login',{
-    email,password,rememberDevice:true,deviceName:deviceName || 'DSH',devicePub,challenge,deviceSig:proof(device.privateKey,'dsh-email-login/v1|'+challenge)
+    email,password,rememberDevice:true,deviceType:'desktop',deviceName:deviceName || 'DSH',devicePub,challenge,deviceSig:proof(device.privateKey,'dsh-email-login/v1|'+challenge)
   })
   try {
     checkAccessToken(token,sessionExpiresAt)

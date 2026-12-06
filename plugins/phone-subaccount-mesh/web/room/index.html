@@ -1,0 +1,6 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>夜间巡航 · 房间牌桌</title><link rel="stylesheet" href="/room.css">
+<main><header><div><small>夜间巡航 / 玩家房间</small><h1 id="title">房间牌桌</h1></div><span>已持票入场</span></header>
+<div id="inside" hidden><section><div class="head"><h2>接龙牌桌</h2><small id="revision"></small></div><p>取走桌上点数最小的一张。房间里的玩家共享这副牌。</p><div id="cards"></div></section>
+<section><div class="head"><h2>房间聊天</h2><span id="carrier"></span></div><p id="empty">还没有消息</p><ol id="chat"></ol><form id="send"><input aria-label="聊天消息" maxlength="1000" placeholder="给房间里的人留句话" required><button>发送</button></form>
+<button id="rtc" hidden>切换到已验签的 WebRTC 直连</button></section></div><p id="status" role="status"></p></main><script type="module" src="/wire.js"></script><script type="module" src="/room.js"></script></html>

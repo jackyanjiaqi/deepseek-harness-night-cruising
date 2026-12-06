@@ -67,9 +67,14 @@ const ReactDOM = {
 
 // The store engine is part of the Web shell baseline; the frame-wide trust host
 // publishes its request list through it.
+let workspaceTagStore
+let associationStateStore
 const createSnapshotStore = init => {
   let value = init
-  return { getSnapshot: () => value, subscribe: () => () => {}, set: next => { value = next }, update: fn => fn(value) }
+  const store = { getSnapshot: () => value, subscribe: () => () => {}, set: next => { value = next }, update: fn => fn(value) }
+  if (init?.blocked && init?.groups) workspaceTagStore = store
+  if (init?.bySession) associationStateStore = store
+  return store
 }
 
 const React = {
@@ -178,9 +183,37 @@ const ctx = {
 
 try {
   check('module loader id matches the package name', captured?.id === 'dsh-account-mesh', captured?.id)
-  const module = captured.factory(name => name === 'react' ? React
+  const loadClient = () => captured.factory(name => name === 'react' ? React
     : name === 'react-dom' ? ReactDOM
       : name === '@deepseek-ai/dsh-client-store' ? { createSnapshotStore } : undefined)
+  const tagKey = 'account-mesh.workspace-tags.v1'
+  const oldTags = {
+    version:1, mode:'filter', groups:['custom','device','account','session'],
+    custom:['Café',' Cafe\u0301 ','Café（2）','CAFÉ'].map((label, i) => ({id:'custom:t'+i, label, color:'#5189c7'})),
+    assigned:{'["device","session"]':['custom:t1']}, order:{custom:['custom:t3','custom:t0'],device:['phone','content','empty-workspace','empty']},
+    blocked:['custom:t1','content','empty-workspace'], hidden:['online','content'],
+  }
+  window.localStorage.setItem(tagKey, JSON.stringify(oldTags))
+  loadClient()
+  const expectedTags = structuredClone(oldTags)
+  expectedTags.blocked = ['custom:t1','empty']
+  expectedTags.hidden = ['online']
+  expectedTags.order.device = ['phone','empty']
+  expectedTags.custom[1].label = 'Cafe\u0301（3）'
+  expectedTags.custom[3].label = 'CAFÉ（4）'
+  const repaired = workspaceTagStore.getSnapshot()
+  check('legacy custom names repaired without changing IDs, assignments or layout',
+    Object.entries(expectedTags).every(([key, value]) => JSON.stringify(repaired[key]) === JSON.stringify(value)))
+  check('repaired tag names persist across restarts', JSON.stringify(repaired) === window.localStorage.getItem(tagKey))
+  loadClient()
+  check('loading repaired tags a second time keeps their names', JSON.stringify(repaired) === JSON.stringify(workspaceTagStore.getSnapshot()))
+  window.localStorage.setItem(tagKey, JSON.stringify({...expectedTags,
+    blocked:['content','empty-workspace'], hidden:['empty-workspace']}))
+  loadClient()
+  check('a disabled legacy empty-workspace filter and the retired content filter never exclude empty branches',
+    workspaceTagStore.getSnapshot().blocked.length === 0 && workspaceTagStore.getSnapshot().hidden.length === 0)
+  window.localStorage.removeItem(tagKey)
+  const module = loadClient()
   module.apply(ctx)
   check('registers zh and en dictionaries', dicts.length === 2 && dicts.some(d => d.locale === 'zh') && dicts.some(d => d.locale === 'en'))
   check('injects into settings.section', injected.includes('settings.section'), injected.join(','))
@@ -284,13 +317,7 @@ try {
     }
     return { ...node, children: Array.isArray(node.children) ? node.children.map(renderElement) : node.children }
   }
-  // MeshPanel consumes twenty-three states, in declaration order: mesh state,
-  // tree, error, expanded, selection, transcript, transcriptError,
-  // loadingMore, view, treeWidth, dragging, forcing, fetching, fetchError,
-  // staged, sessionTotals, filterQuery, filterDate, hideEmptyNodes,
-  // filterMobileDevices, filterOfflineDevices, openFilterMenu, autoScroll. The
-  // queue is filled positionally, so it must stay exactly that long and ordered.
-  // `openFilterMenu` is the id of the open dropdown ('filters' | 'more' | null).
+  // The queue follows MeshPanel's hook order. Device and session tags come from workspaceTagStore.
   const panelStates = ({
     tree = null,
     expanded = {},
@@ -301,21 +328,17 @@ try {
     totals = new Map(),
     filterQuery = '',
     filterDate = 0,
-    hideEmptyNodes = true,
-    filterMobileDevices = true,
-    filterOfflineDevices = true,
-    filterMenuOpen = false,
     filterMoreOpen = false,
     autoScroll = true,
   } = {}) => [
     { data: null, error: null },
     tree, null, expanded, selection, transcript, null, false, view, treeWidth,
     false, false, false, null, false, totals,
-    filterQuery, filterDate, hideEmptyNodes, filterMobileDevices, filterOfflineDevices,
-    filterMenuOpen ? 'filters' : filterMoreOpen ? 'more' : null,
+    filterQuery, filterDate,
+    filterMoreOpen ? 'more' : null,
     autoScroll,
   ]
-  const presetTotals = new Map([['sim-session-alpha', { totalBytes: 4096, totalItems: 4 }]])
+  const presetTotals = new Map([[JSON.stringify([presetSelection.peer,'sim-session-alpha']), { totalBytes: 4096, totalItems: 4 }]])
   React.__stateQueue = panelStates({ tree: presetTree, expanded: {}, selection: presetSelection, transcript: presetTranscript, totals: presetTotals })
   const richPanel = renderElement(panelEntry.Component({}))
   const richText = JSON.stringify(richPanel)
@@ -445,24 +468,11 @@ try {
   const filteredPanel = renderElement(panelEntry.Component({}))
   const filteredText = JSON.stringify(filteredPanel)
   check('empty untitled zero-byte sessions are filtered out', !filteredText.includes('sim-session-empty'))
-  check('a workspace whose sessions were all filtered is dropped', !filteredText.includes('empty-workspace') && !filteredText.includes('Empty workspace'))
+  check('all-tag view includes workspaces with no sessions', filteredText.includes('empty-workspace'))
   check('an untitled session with content survives the filter', filteredText.includes('sim-session-untitled-bytes'))
   check('a titled session survives the filter', filteredText.includes('Kept session'))
-  check('an emptied peer is hidden while the empty-node rule is on', !filteredText.includes('sim-blank-peer') && !filteredText.includes('sim-no-workspace-peer'))
-  // Unchecked: the pane keeps every peer with its own zero-session state, so
-  // the reader can still see which device simply has nothing to show.
-  React.__stateQueue = panelStates({ tree: filteredTree, hideEmptyNodes: false })
-  const keepEmptyText = JSON.stringify(renderElement(panelEntry.Component({})))
-  check('an emptied peer keeps its empty state when the rule is off', keepEmptyText.includes('sim-blank-peer') && keepEmptyText.includes('这个对端没有可展示的会话。'))
-  check('a peer with no workspace keeps its empty state when the rule is off', keepEmptyText.includes('sim-no-workspace-peer') && keepEmptyText.includes('这个对端没有工作区。'))
-  check('the empty-node rule never names a no-match reason on an unfiltered tree', !keepEmptyText.includes('没有匹配的会话'))
-  // Offline peers keep their block only while the offline filter is off (it is
-  // on by default), then they sort after the online peers.
-  React.__stateQueue = panelStates({ tree: filteredTree, filterOfflineDevices: false })
-  const offlineKeptText = JSON.stringify(renderElement(panelEntry.Component({})))
-  check('the offline filter drops offline peers by default', !filteredText.includes('sim-offline-peer'))
-  check('offline peers sort after online peers', offlineKeptText.indexOf('sim-keep-peer') < offlineKeptText.indexOf('sim-offline-peer'))
-
+  check('the default tag view includes devices without sessions and offline devices',
+    filteredText.includes('sim-blank-peer') && filteredText.includes('sim-offline-peer'))
   // ── Child-session subtrees: folded by default, hover-only fold toggle ──────
   // A parent session hosts subagent / Agent Teams teammate sessions (both are
   // subagent-origin headers carrying `parentSession`), so the tree folds them
@@ -529,7 +539,7 @@ try {
     clientSource.includes('inlineActions: children.length > 0') &&
     // The toggle rides the inline slot; the copy button rides the absolute strip.
     /inlineActions:\s*children\.length > 0[\s\S]{0,400}?className: 'am-copy am-subtree-toggle'/.test(clientSource) &&
-    /actions: h\(CopyButton, \{ text: session\.id/.test(clientSource))
+    /h\(CopyButton, \{ text: session\.id/.test(clientSource))
   check('the fold toggle reuses the compact copy button styling and glyph convention',
     clientSource.includes('styles.copyButton, ...styles.copyIconButton') &&
     clientSource.includes('className: \'am-copy am-subtree-toggle\'') &&
@@ -544,7 +554,7 @@ try {
     typeof entry.dict.subagentSessionTag === 'string'))
 
   // Opened subtree: the parent's key turns it on, and the children render.
-  React.__stateQueue = panelStates({ tree: childTree, expanded: { 'sub:sim-main-recent': true } })
+  React.__stateQueue = panelStates({ tree: childTree, expanded: { ['sub:'+JSON.stringify(['sim-child-peer','sim-main-recent'])]: true } })
   const openedText = JSON.stringify(renderElement(panelEntry.Component({})))
   check('opening the subtree reveals the child sessions', openedText.includes('Subagent run') && openedText.includes('Team teammate'))
   check('the opened parent still folds deeper children', openedText.includes('"data-subtree-toggle":"sim-child-sub"') && openedText.includes('收起子会话'))
@@ -596,21 +606,84 @@ try {
   const teamHitText = JSON.stringify(renderElement(panelEntry.Component({})))
   check('a first-level child hit opens its parent only to that child',
     teamHitText.includes('Team teammate') && teamHitText.includes('Lead session today') && !teamHitText.includes('Subagent run'))
-  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'Nested subagent run', expanded: { 'sub:sim-main-recent': false } })
+  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'Nested subagent run', expanded: { ['sub:'+JSON.stringify(['sim-child-peer','sim-main-recent'])]: false } })
   const collapsedHitText = JSON.stringify(renderElement(panelEntry.Component({})))
   check('an explicit collapse wins over the search auto-open',
     collapsedHitText.includes('"data-subtree-open":"false"') && !collapsedHitText.includes('Subagent run'))
+  const defaultTags = workspaceTagStore.getSnapshot()
+  workspaceTagStore.set({...defaultTags, blocked:['empty']})
   React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'no-such-session' })
   const noMatchText = JSON.stringify(renderElement(panelEntry.Component({})))
   check('a no-match filter hides every empty node while the rule is on', !noMatchText.includes('sim-child-peer') && !noMatchText.includes('child-workspace'))
   check('a no-match filter names the reason once every peer is hidden', noMatchText.includes('没有匹配的会话'))
-  // Unchecked: the structure stays, each node carries a zero count, and the
-  // pane never claims a no-match line while empty nodes are still visible.
-  React.__stateQueue = panelStates({ tree: childTree, filterQuery: 'no-such-session', hideEmptyNodes: false })
-  const keptNoMatchText = JSON.stringify(renderElement(panelEntry.Component({})))
-  check('an unchecked no-match filter keeps the structure with zero counts', keptNoMatchText.includes('sim-child-peer') && keptNoMatchText.includes('child-workspace') && keptNoMatchText.includes('0 个会话'))
-  check('an unchecked no-match filter never shows the no-match line', !keptNoMatchText.includes('没有匹配的会话'))
   check('a no-match filter reports zero hits', noMatchText.includes('0 个会话在筛选结果中'))
+  function browseTags(blocked, options = {}) {
+    workspaceTagStore.set({...defaultTags, blocked})
+    React.__stateQueue = panelStates({tree:filteredTree, ...options})
+    return JSON.stringify(renderElement(panelEntry.Component({})))
+  }
+  const mixed = browseTags(['empty'])
+  check('No sessions prunes empty workspaces then empty online devices, leaving offline devices independent',
+    mixed.includes('mixed-workspace') && mixed.includes('sim-offline-peer') &&
+    !['empty-workspace','sim-blank-peer','sim-no-workspace-peer'].some(name => mixed.includes(name)))
+  for (const options of [{}, {filterQuery:'Kept session'}, {filterQuery:'sim-keep-peer/sim-session-titled'}]) {
+    const kept = browseTags(['offline'], options)
+    const hidden = browseTags(['empty','offline'], options)
+    check('visible sessions keep their workspace and device while optional empty branches follow one rule '+JSON.stringify(options),
+      ['sim-keep-peer','mixed-workspace','Kept session'].every(label=>kept.includes(label) && hidden.includes(label)) &&
+      ['empty-workspace','sim-blank-peer','sim-no-workspace-peer'].every(label=>kept.includes(label) && !hidden.includes(label)))
+  }
+  for (const options of [{filterQuery:'no-such-session'}, {filterDate:1}]) {
+    const kept = browseTags([], options)
+    const hidden = browseTags(['empty','offline'], options)
+    check('text/date searches can retain zero-match rows or hide all empty nodes '+JSON.stringify(options),
+      kept.includes('empty-workspace') && kept.includes('sim-blank-peer') &&
+      !hidden.includes('mixed-workspace') && !hidden.includes('sim-offline-peer') && hidden.includes('没有匹配的会话'))
+  }
+  const customId = 'custom:archive'
+  const assigned = Object.fromEntries(['sim-session-titled','sim-session-untitled-bytes'].map(id =>
+    [JSON.stringify(['sim-keep-peer',id]), [customId]]))
+  workspaceTagStore.set({...defaultTags, blocked:['empty',customId], custom:[{id:customId,label:'归档',color:'#5189c7'}], assigned})
+  React.__stateQueue = panelStates({tree:filteredTree})
+  const taggedEmpty = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('No sessions prunes the device after its last visible session is excluded by a custom tag',
+    !taggedEmpty.includes('sim-keep-peer') && taggedEmpty.includes('sim-offline-peer'))
+  const childExcluded = browseTags(['empty','child'], {tree:childTree, filterQuery:'Nested subagent run'})
+  check('excluding the only matching descendant removes its search-only ancestors and empty branch',
+    !childExcluded.includes('Lead session today') && !childExcluded.includes('sim-child-peer') && childExcluded.includes('没有匹配的会话'))
+  const primary = presetTree.peers[0]
+  const other = {...primary, deviceId:'other-device', shortId:'other', name:'Other device',
+    workspaces:[{...primary.workspaces[0], sessions:[{...primary.workspaces[0].sessions[0], title:'Same ID on other device'}]}]}
+  const linkTree = {peers:[primary,other]}
+  const titles = ['workspace tour','projection rules','Same ID on other device']
+  for (const [exclusions,expected] of [
+    [[], [true,true,true]], [['linked'], [false,true,true]],
+    [['unlinked'], [true,false,false]], [['linked','unlinked'], [false,false,false]],
+  ]) {
+    for (const filterQuery of ['', 'sim-session-alpha,sim-session-beta']) {
+      const view = browseTags(exclusions, {tree:linkTree, filterQuery})
+      check('link status partitions sessions by device and session ID '+JSON.stringify({exclusions,filterQuery}),
+        titles.every((title,i) => view.includes(title) === expected[i]))
+    }
+  }
+  const savedLinks = associationStateStore.getSnapshot()
+  const items = savedLinks.bySession['local-linked']
+  associationStateStore.set({...savedLinks, bySession:{legacy:[{peer:primary.shortId, sessionId:'sim-session-alpha'}]}})
+  const legacyLinked = browseTags(['unlinked'],{tree:linkTree})
+  check('old peer-only records resolve unique short IDs without linking a same-ID session on another device',
+    legacyLinked.includes('workspace tour') && !legacyLinked.includes('Same ID on other device'))
+  const sharedShortId = browseTags(['unlinked'],{tree:{peers:[primary,{...other,shortId:primary.shortId}]}})
+  check('ambiguous legacy short IDs never attach the link to the wrong device',
+    !sharedShortId.includes('workspace tour') && !sharedShortId.includes('Same ID on other device'))
+  associationStateStore.set({...savedLinks, bySession:{'another-local':items}, enabled:{'another-local':false}})
+  check('a remaining committed link still counts when insertion is disabled',
+    browseTags(['unlinked'],{tree:linkTree}).includes('workspace tour'))
+  associationStateStore.set({...savedLinks, bySession:{}, picks:items})
+  check('removing the last committed link returns the session to Unlinked even with pending picks',
+    !browseTags(['unlinked'],{tree:linkTree}).includes('workspace tour') &&
+    browseTags(['linked'],{tree:linkTree}).includes('workspace tour'))
+  associationStateStore.set(savedLinks)
+  workspaceTagStore.set(defaultTags)
   check('the filter bar offers every date bucket', richText.includes('今天') && richText.includes('最近 3 天') && richText.includes('最近 7 天') && richText.includes('全部'))
   check('the filter bar carries a text query input', richText.includes('"type":"search"') && richText.includes('am-filter-input') && richText.includes('筛选会话：标题 / 会话 ID / 设备名'))
   check('an unfiltered tree shows no clear-filter action', !richText.includes('am-filter-clear'))
@@ -628,7 +701,7 @@ try {
     typeof entry.dict.filterMobileDevices === 'string' &&
     typeof entry.dict.filterMobileDevicesHint === 'string'))
 
-  // ── Device list: phones filtered by default, empty nodes hidden by default ─
+  // ── Device tags: all visible initially, exclusions apply to the entire device ─
   const phoneTree = {
     peers: [
       {
@@ -672,32 +745,19 @@ try {
   }
   React.__stateQueue = panelStates({ tree: phoneTree })
   const phoneText = JSON.stringify(renderElement(panelEntry.Component({})))
-  check('the empty-node rule is checked by default', phoneText.includes('"checked":true') && phoneText.includes('隐藏无会话的设备-工作空间'))
-  check('the mobile-device filter is checked by default', phoneText.includes('过滤移动设备') && phoneText.includes('"aria-label":"过滤移动设备"'))
-  check('a phone peer leaves the device list by default', !phoneText.includes('sim-phone-peer') && !phoneText.includes('Phone session') && !phoneText.includes('sim-phone-offline-peer'))
-  check('desktop peers and peers of unknown type stay listed', phoneText.includes('sim-desktop-peer') && phoneText.includes('Desktop session') && phoneText.includes('sim-legacy-peer') && phoneText.includes('Legacy session'))
-  check('the device count counts the surviving devices', phoneText.includes('2'))
-  React.__stateQueue = panelStates({ tree: phoneTree, filterMobileDevices: false, filterOfflineDevices: false })
-  const mobileKeptText = JSON.stringify(renderElement(panelEntry.Component({})))
-  check('an unchecked mobile filter lists phone devices again', mobileKeptText.includes('sim-phone-peer') && mobileKeptText.includes('Phone session') && mobileKeptText.includes('sim-phone-offline-peer'))
-
-  // ── One dropdown carries the three list switches ─────────────────────────
-  check('the three list switches collapse into one dropdown trigger',
-    phoneText.includes('am-filter-menu-button') && phoneText.includes('过滤 · 3'))
-  check('the closed dropdown keeps every switch in the tree',
-    phoneText.includes('"display":"none"') &&
-    phoneText.includes('隐藏无会话的设备-工作空间') &&
-    phoneText.includes('过滤移动设备') &&
-    phoneText.includes('过滤离线设备'))
-  check('the dropdown trigger reports the active switch count',
-    mobileKeptText.includes('过滤 · 1'))
-  React.__stateQueue = panelStates({ tree: phoneTree, filterMenuOpen: true })
-  const openMenuText = JSON.stringify(renderElement(panelEntry.Component({})))
-  check('the open dropdown renders as a visible group',
-    openMenuText.includes('"display":"flex"') &&
-    openMenuText.includes('"role":"group"') &&
-    openMenuText.includes('"aria-expanded":true') &&
-    openMenuText.includes('am-filter-menu'))
+  check('all device types are visible by default', ['sim-phone-peer','sim-desktop-peer','sim-legacy-peer'].every(id=>phoneText.includes(id)))
+  check('narrow trigger keeps the descriptive accessible name', phoneText.includes('标签展示') && phoneText.includes('标签'))
+  check('untyped devices retain a generic icon', phoneText.includes('"data-device-type":"unknown"') && phoneText.includes('设备类型未知'))
+  const savedTags = workspaceTagStore.getSnapshot()
+  for (const mode of ['show','filter']) {
+    workspaceTagStore.set({...savedTags,mode,blocked:['phone']})
+    React.__stateQueue = panelStates({tree:phoneTree})
+    const filteredPhones = JSON.stringify(renderElement(panelEntry.Component({})))
+    check(mode+' hides online and offline phones together with their sessions',
+      !['sim-phone-peer','sim-phone-offline-peer','Phone session'].some(text=>filteredPhones.includes(text)) &&
+      ['sim-desktop-peer','sim-legacy-peer','Desktop session'].every(text=>filteredPhones.includes(text)))
+  }
+  workspaceTagStore.set(savedTags)
   // ── The filter row never wraps; overflow folds into the "…" list ──────────
   check('the filter row never wraps', phoneText.includes('"flexWrap":"nowrap"'))
   check('a narrow pane keeps the more trigger on the row', phoneText.includes('am-filter-more-button') && phoneText.includes('…'))
@@ -727,12 +787,6 @@ try {
     !clientSource.includes("style: styles.treeMeta, padding: '0 10px 6px'"))
   check('the filter hint renders with the pane inset',
     childHitText.includes('"flex":"none","padding":"0 10px 6px"'))
-  // The menu is flush with the pane's right edge (the filter bar is its
-  // positioning context), never left-aligned to a trigger that may wrap.
-  check('the dropdown right-aligns to the pane edge',
-    openMenuText.includes('"position":"absolute","top":"calc(100% + 4px)","right":0') &&
-    !openMenuText.includes('"top":"calc(100% + 4px)","left":0') &&
-    phoneText.includes('"padding":"6px 10px 8px","position":"relative"'))
   // The panel head's inset must match the tree pane's heading inset (pane 8px
   // + pane head 10px = 18px), and darwin adds the frame clearance on top.
   check('the panel head insets like the tree pane heading',
@@ -782,7 +836,7 @@ try {
     clientSource.includes('panelCache.scrollTop = event.currentTarget.scrollTop') &&
     clientSource.includes('if (node && panelCache.scrollTop > 0) node.scrollTop = panelCache.scrollTop'))
   check('the cached selection keeps its transcript instead of clearing it',
-    clientSource.includes('if (panelCache.transcript && cached') &&
+    clientSource.includes("if (!selection.peer.startsWith('sub-') && panelCache.transcript && cached") &&
     clientSource.includes('panelCache.selection?.sessionId'))
 
   // Second render: the trajectory tab, with reasoning expanded and full calls/errors.

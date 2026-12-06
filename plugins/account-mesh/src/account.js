@@ -79,3 +79,5 @@ export async function readAccount(ctx, { version } = {}) {
     origin: session?.origin,
   }
 }
+
+export const isSubDevice = id => /^sub-[A-Za-z0-9_-]{43}$/.test(id)

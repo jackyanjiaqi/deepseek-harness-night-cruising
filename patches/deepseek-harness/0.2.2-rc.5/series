@@ -7,3 +7,4 @@
 006-vault-release-confirm.patch
 007-tool-call-default.patch
 008-workspace-session-filter.patch
+009-plugin-directory-picker.patch

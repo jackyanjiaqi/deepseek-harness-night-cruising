@@ -1,3 +1,6 @@
+import {GameRoom} from './game-room.js'
+import {roomIdentity} from './room-identity.js'
+import { WorkspaceReads } from './workspaces.js'
 import {WebSocket} from 'undici'
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
 import { canonical } from './domain.js'
@@ -12,6 +15,7 @@ export class NetworkClient {
     this.links = new Map()
     this.received = new Map()
     this.inbox = []
+    this.workspaceReads = new WorkspaceReads(this)
     this.seq = 0
     this.pipeline = Promise.resolve()
   }
@@ -19,14 +23,30 @@ export class NetworkClient {
   state() {
     return {subId:this.id.subId,displayName:this.id.displayName,domainId:this.id.domainId,peerId:this.id.peerId,online:!!this.presence,
       expiresAt:this.id.expiresAt,remembered:!!this.id.sealed,
-      webRTC:rtcAvailable,inbox:[...this.inbox],directPeers:[...this.links].filter(([,v])=>v.link.ready).map(([id])=>id)}
+      room:this.room?.epoch?this.room.state():null,webRTC:rtcAvailable,inbox:[...this.inbox],directPeers:[...this.links].filter(([,v])=>v.link.ready).map(([id])=>id)}
   }
-  offerPretest(input) {
-    const g = {v:1,purpose:'subaccount/issue-private-pretest',grantId:input.grantId,
+  async openRoom(roomId,origin) {
+    if(this.room)throw problem(409,'room-already-open')
+    const room=new GameRoom(this,roomId)
+    this.room=room
+    try{return await room.start(origin)}catch(err){await room.stop().catch(()=>{});if(this.room===room)this.room=null;throw err}
+  }
+  async closeRoom(){
+    const room=this.room;this.room=null
+    if(room)await room.stop()
+    return {ok:true}
+  }
+  async offerPretest(input) {
+    const live=this.room?.epoch && this.room.roomId===input.roomId ? this.room : null
+    if(live && (live.buildDigest!==input.buildDigest || live.manifestDigest!==input.manifestDigest))throw problem(409,'room-deployment-mismatch')
+    const identity=live?.identity ?? await roomIdentity(this,input.roomId)
+    const purpose=input.delivery==='free-board'?'subaccount/issue-free-board':
+      input.delivery==='bearer-ticket'?'subaccount/issue-bearer-ticket':'subaccount/issue-private-pretest'
+    const g = {v:2,roomCert:identity.roomCert,purpose,grantId:input.grantId,
       roomAccountId:this.id.subId,domainId:this.id.domainId,hostId:this.id.devicePub,
-      roomId:input.roomId,holderSubId:input.holderSubId,label:input.label,
+      roomId:input.roomId,holderSubId:purpose==='subaccount/issue-private-pretest'?input.holderSubId:null,label:input.label,
       notBefore:input.notBefore,notAfter:input.notAfter,buildDigest:input.buildDigest,manifestDigest:input.manifestDigest}
-    return this.api('/host/pretest-offers',{grant:g,sig:proof(this.id.privateKey,canonical(g))})
+    return this.api('/host/pretest-offers',{grant:g,roomSig:identity.sign('room/issue/v1',g),sig:proof(this.id.privateKey,canonical(g))})
   }
   async start() {
     if (this.stopped) throw problem(503,'mesh-stopped')
@@ -67,7 +87,7 @@ export class NetworkClient {
           if (frame.type === 'challenge' && !this.challenge) {
             this.challenge = frame.challenge
             const xpk = encodedKey(this.ephemeral.publicKey)
-            this.ws.send(JSON.stringify({type:'authenticate',token:this.id.token,xpk,webRTC:rtcAvailable,
+            this.ws.send(JSON.stringify({type:'authenticate',token:this.id.token,xpk,workspaceReader:this.config.readWorkspace?1:undefined,webRTC:rtcAvailable,
               sig:proof(this.id.privateKey,hello({peerId:this.id.peerId,challenge:this.challenge,xpk}))}))
           } else if (frame.type === 'ready') {
             const p = checkPresence(frame.presence,this.config.pin)
@@ -84,10 +104,12 @@ export class NetworkClient {
     this.pipeline = this.pipeline.then(fn).catch(()=>{}) // Discard unauthenticated or stale frames.
   }
   cleanup() {
+    void this.closeRoom().catch(()=>{})
     this.presence = null
     for (const {link} of this.links.values()) link.close()
     this.links.clear()
     this.received.clear()
+    this.workspaceReads.clear()
   }
   close() {
     this.stopped=true
@@ -189,6 +211,7 @@ export class NetworkClient {
     if (last?.challenge === peer.challenge && frame.seq <= last.seq) return
     const value = frameCrypto(this.ephemeral.privateKey,peer,peer,this.presence,frame.seq,carrier).decrypt(frame.ciphertext)
     this.received.set(slot,{seq:frame.seq,challenge:peer.challenge})
+    if (carrier==='relay' && value.type?.startsWith('workspace-')) return this.workspaceReads.receive(peer,value)
     if (value.type === 'message' && typeof value.id === 'string' && typeof value.text === 'string' && Buffer.byteLength(value.text)<=8192) {
       this.inbox.push({id:value.id,from:peer.peerId,transport:carrier,text:value.text,at:new Date().toISOString()})
       if (this.inbox.length>200) this.inbox.shift()

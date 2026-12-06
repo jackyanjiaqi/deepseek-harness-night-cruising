@@ -86,6 +86,17 @@ def exercise():
   sub_config='- id: phone-subaccount-mesh\n  config: '+json.dumps(settings)+'\n'
   for (edition,binary),label in zip(editions,('房主','玩家')):
    d,env,run=stack.enter_context(profile(binary))
+   # Real, persisted DSH data; the transcript spans multiple encrypted frames.
+   fixture=Path(env['DSH_HOME'])/'sessions'/'_no-cwd'/'workspace-test'
+   fixture.mkdir(parents=True)
+   text='workspace-read-'+'文'*16000
+   rows=[dict(type='session',version=3,id='workspace-test',createdAt=1,isSeeded=False,delegationDepth=0),
+         dict(type='user/message',seq=0,time=2,surfaceOp='append',data=dict(id='test',role='user',source=dict(kind='user'),content=[dict(type='text',text=text)])),
+         dict(type='session/title',seq=1,time=3,data=dict(title='Shared workspace test',source=dict(kind='fallback'),messageSeqs=[0]))]
+   lines=[(json.dumps(row,ensure_ascii=False)+'\n').encode() for row in rows]
+   compress=lambda data:subprocess.check_output(['node','--input-type=module','-e',
+    "import {readFileSync} from 'node:fs';import {zstdCompressSync} from 'node:zlib';process.stdout.write(zstdCompressSync(readFileSync(0)))"],input=data)
+   (fixture/'session.v3.jsonl.zstd').write_bytes(compress(lines[0])+compress(b''.join(lines[1:])))
    run(binary,'plugin','--profile','web','add','file:'+str(archive))
    patch=d/'patch.yml'
    patch.write_text('- id: phone-subaccount-mesh\n  config: {}\n')
@@ -151,6 +162,9 @@ def exercise():
   print('PASS direct WebRTC receipt, removed contact denied, logout and same-device relogin.',flush=True)
 
   control=os.environ.get('NC_TEST_COEXISTENCE_PLUGIN')
+  if control:
+   primary_info=json.loads(subprocess.check_output(['npm','pack','--json','--pack-destination',str(archive_dir)],cwd=control))[0]
+   primary_package='file:'+str(archive_dir/primary_info['filename'])
   for index,(edition,binary) in enumerate(editions if control else []):
    d,env,run=stack.enter_context(profile(binary))
    sub_package='file:'+str(archive)
@@ -161,11 +175,21 @@ def exercise():
     relay_package=d/'package'
     run('npm','install','--prefix',str(relay_package),'--omit=optional','--ignore-scripts','--no-audit','--no-fund')
     sub_package='link:'+str(relay_package)
-   primary_package='link:'+str(Path(control).resolve())
    order=(primary_package,sub_package) if index==0 else (sub_package,primary_package)
    for locator in order:
     run(binary,'plugin','--profile','web','add',locator)
    patch=d/'patch.yml'
+   # A v2 trust entry from a mobile client has a key-derived id, but no type.
+   key=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""
+import {generateKeyPairSync,createHash} from 'node:crypto';
+const {publicKey}=generateKeyPairSync('ed25519');
+const fingerprint=createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('base64url').slice(0,22);
+console.log(JSON.stringify({deviceId:'phone-'+fingerprint,name:'Legacy mobile fixture',fingerprint,
+  via:'manual',publicKey:publicKey.export({type:'spki',format:'pem'})}));
+"""]))
+   trust_dir=Path(env['DSH_HOME'])/'account-mesh'
+   trust_dir.mkdir(parents=True,exist_ok=True)
+   (trust_dir/'peers.json').write_text(json.dumps({'version':2,'peers':[key]}))
    patch.write_text('- id: account-mesh\n  config:\n    tailscaleProbe: false\n    vaultEnabled: false\n'+sub_config)
    with host(d,env,patch) as co:
     sender,first,login_credentials=auth[1-index]
@@ -183,15 +207,33 @@ def exercise():
     assert status==200,(status,login[:120])
     second=json.loads(login)
     assert second['subId']==first['subId'] and second['peerId']!=first['peerId']
+    status,payload=co('/account-mesh/api/tree')
+    assert status==200
+    tree=json.loads(payload)
+    same=[p for p in tree['peers'] if p.get('source')=='subaccount' and p.get('online')]
+    assert len(same)==1 and same[0]['readable'] and 'error' not in same[0],same
+    status,payload=co('/account-mesh/api/peers')
+    assert status==200 and same[0]['deviceId'] in [p['deviceId'] for p in json.loads(payload)['peers']]
+    node=same[0]
+    assert any(s['id']=='workspace-test' for w in node['workspaces'] for s in w['sessions']),node['workspaces']
+    query='?peer='+node['deviceId']+'&sessionId=workspace-test'
+    status,payload=co('/account-mesh/api/transcript'+query)
+    assert status==200 and json.loads(payload)['items'][0]['text']==text,(status,payload[:550])
+    status,payload=co('/account-mesh/api/fetch','POST',{'peer':node['deviceId'],'sessionId':'workspace-test'})
+    assert status==200 and json.loads(payload)['items'][0]['text']==text
+    sender('device-trust',{'account':first['subId'],'devicePub':second['peerId'].split('/')[-1],'trusted':False})
+    assert co('/account-mesh/api/transcript'+query)[0]!=200
+    assert node['deviceId'] not in [p['deviceId'] for p in json.loads(co('/account-mesh/api/tree')[1])['peers']]
+    sender('device-trust',{'account':first['subId'],'devicePub':second['peerId'].split('/')[-1],'trusted':True})
+    print('PASS co-installed workspace reads a standalone host catalog over the subaccount connection.',flush=True)
     assert second['webRTC']==(index==0),(edition,second['webRTC'])
     offer={'account':first['subId'],'grantId':uuid4().hex,'roomId':'compat','holderSubId':auth[index][1]['subId'],
            'label':'compat','notBefore':int(time.time()),'notAfter':int(time.time())+3600,
            'buildDigest':'1'*64,'manifestDigest':'2'*64}
     status,body=co('/phone-subaccount-mesh/api/pretest-offers','POST',offer)
-    assert status==403 and json.loads(body)['code']=='issuer-required'
-    check_browser(d,edition,True,relay_only=index==1)
+    assert status==200 and json.loads(body)['offerId']==offer['grantId'],(status,body[:250])
     visible=sender('peers?account='+first['subId'])['peers']
-    assert next(p for p in visible if p['peerId']==second['peerId'])['webRTC']==second['webRTC']
+    assert any(p['peerId']==second['peerId'] and p['webRTC']==second['webRTC'] for p in visible)
     if index==1:
      refused=sender('connect',{'account':first['subId'],'peerId':second['peerId']},503)
      assert refused['code']=='webrtc-unavailable'
@@ -202,13 +244,21 @@ def exercise():
     assert sent['transport']==('webrtc' if second['webRTC'] else 'relay')
     def reached():
      s,payload=co('/phone-subaccount-mesh/api/state')
-     return s==200 and any(m['id']==sent['id'] for m in json.loads(payload)['accounts'][0]['inbox'])
-    wait_for(reached)
+     return s==200 and any(m['id']==sent['id'] for account in json.loads(payload)['accounts'] for m in account['inbox'])
+    try:wait_for(reached)
+    except AssertionError:
+     status,body=co('/phone-subaccount-mesh/api/state')
+     state=json.loads(body)
+     print('coexistence status',status,'accounts',[(x['displayName'],x['online'],len(x['inbox'])) for x in state.get('accounts',[])],
+           'pending',len(state.get('pendingAccounts',[])),'session notice',state.get('sessionNotice'),flush=True)
+     raise
     state=json.dumps(primary())
     assert first['subId'] not in state and marker not in state and trust()==initial
     assert (isolated/'phone-subaccount-mesh'/'platforms').is_dir()
     assert not (isolated/'account-mesh'/'accounts'/first['domainId']).exists()
     print(f'PASS {edition} coexistence (RTC={second["webRTC"]}), message receipt and primary trust isolation.',flush=True)
+    # Editing host settings in the browser can reload Cordis plugins and end this mesh session.
+    check_browser(d,edition,True,relay_only=index==1)
 
    run(binary,'plugin','--profile','web','remove','dsh-account-mesh')
    patch.write_text(sub_config)

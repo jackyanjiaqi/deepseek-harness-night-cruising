@@ -1,3 +1,11 @@
+# 对 deepseek-harness 原生项目的修改必须同步到 patches 目录
+
+deepseek-harness 原生项目只读，不允许修改。
+
+如果遇到意外对 deepseek-harness 项目做了修改 则必须同步到 deepseek-harness-night-cruising/patches 目录指定的 项目名/版本号 之下，且同步之后清除原项目保持其提交基线干净。严格禁止不同步就只修改 deepseek-harness 下的原始项目。patches 回放发生在 patches 目录内部，不允许在原生项目本体上做回放动作。
+
+构建 deepseek-harness-night-cruising 产物之前检查 deepseek-harness 原生项目是否有未同步的内容，如果有则做补救式同步。
+
 # 底部栏配置项
 
 如果工程目录是 deepseek-harness-night-cruising 配置项放在 deepseek-harness-night-cruising/bottom-settings.mjs 进行说明。

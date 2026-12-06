@@ -1,3 +1,4 @@
+import { hostReader, workspaceProvider } from './src/workspaces.js'
 import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -30,6 +31,7 @@ async function readJson(req) {
 
 export class Runtime {
   constructor(options={}) {
+    this.readWorkspace=options.readWorkspace
     this.clients = new Map()
     this.pending = new Set()
     this.unverified=new Map()
@@ -54,7 +56,7 @@ export class Runtime {
     const subjects = new SubjectTable(path.join(dataDir,'subjects.sqlite'))
     const dispatcher = siteDispatcher(tlsCertificate)
     const sessions=new RememberedSessions(dataDir)
-    return {settings,revision:digest(JSON.stringify(settings)),dataDir,origin,pin,domains,subjects,dispatcher,sessions,iceServers:this.iceServers}
+    return {readWorkspace:this.readWorkspace,settings,revision:digest(JSON.stringify(settings)),dataDir,origin,pin,domains,subjects,dispatcher,sessions,iceServers:this.iceServers}
   }
   useSite(site) {
     this.config=site
@@ -242,7 +244,7 @@ export class Runtime {
     }finally{this.pending.delete(key)}
   }
   async route(method,route,query,body) {
-    if (route === '/api/state' && method === 'GET') return {version:manifest.version,configured:!!this.config,platform:this.config?.origin,activeRevision:this.config?.revision,sessionNotice:this.sessionNotice,pendingAccounts:[...this.unverified.values()].map(id=>({subId:id.subId,displayName:id.displayName,busy:this.pending.has('refresh/'+id.subId)})),accounts:[...this.clients.values()].map(c=>c.state())}
+    if (route === '/api/state' && method === 'GET') return {version:manifest.version,supportsDirectTickets:true,configured:!!this.config,platform:this.config?.origin,activeRevision:this.config?.revision,sessionNotice:this.sessionNotice,pendingAccounts:[...this.unverified.values()].map(id=>({subId:id.subId,displayName:id.displayName,busy:this.pending.has('refresh/'+id.subId)})),accounts:[...this.clients.values()].map(c=>c.state())}
     if (route === '/api/config' && method === 'GET') return this.settingsState()
     if (route === '/api/config' && method === 'POST') return this.configureSite(body)
     if (!this.config) throw problem(503,'platform-unconfigured')
@@ -276,6 +278,12 @@ export class Runtime {
     if (route === '/api/device-trust' && method === 'POST') return client.api('/mesh/device-trust',{devicePub:body.devicePub,trusted:body.trusted})
     if (route === '/api/contacts' && method === 'GET') return client.api('/mesh/contacts')
     if (route === '/api/contacts' && method === 'POST') return client.api('/mesh/contacts',{subId:body.subId,action:body.action})
+    if (route==='/api/room-open' && method==='POST')return client.openRoom(body.roomId,body.origin?.trim())
+    if (route==='/api/room-close' && method==='POST')return client.closeRoom()
+    if (route==='/api/room-chat' && method==='POST'){
+      if(!client.room?.epoch)throw problem(409,'room-offline')
+      client.room.chat(client.id.displayName||client.id.subId,body.message);return {ok:true}
+    }
     if (route === '/api/pretest-offers' && method === 'POST') return client.offerPretest(body)
     if (route === '/api/connect' && method === 'POST') return client.connect(body.peerId)
     if (route === '/api/send' && method === 'POST') return client.send(body.peerId,body.text,body.transport==='relay')
@@ -292,7 +300,8 @@ export class Runtime {
 }
 
 export function apply(ctx,options={}) {
-  const runtime = new Runtime(options)
+  const runtime = new Runtime({...options,readWorkspace:hostReader(ctx)})
+  ctx.provide('subaccountWorkspaces',workspaceProvider(runtime))
   ctx.effect(()=>()=>runtime.dispose())
   ctx.inject(['webServer','connection'],child=>{
     child.effect(()=>child.webServer.register({kind:'prefix',path:prefix,handler:async(req,res)=>{

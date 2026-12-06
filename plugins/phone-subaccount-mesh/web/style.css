@@ -89,7 +89,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .hint:empty, .actions p:empty, #result:empty { display: none; }
 #site-result, #result { color: var(--secondary); overflow-wrap: anywhere; font-size: 12px; }
 #result:not(:empty) { margin: 0 0 12px; }
-#site-result[data-error], #result[data-error] { color: var(--error); }
+#site-result[data-error], #result[data-error], #issue-result[data-error] { color: var(--error); }
 
 .control-line > :first-child, .growing { flex: 1; min-width: 0; }
 .control-line button, .inline-form button { flex: none; }

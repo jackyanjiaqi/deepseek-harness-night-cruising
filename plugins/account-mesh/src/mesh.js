@@ -19,7 +19,7 @@ import { HostedVault } from './vault2.js'
 import { DataPlane, rpcError } from './data.js'
 import { PendingCalls, requestFrame, toWireError } from './rpc.js'
 import { fingerprintOf, loadOrCreateIdentity, pairCode, signBytes, verifyBytes } from './identity.js'
-import { readAccount } from './account.js'
+import { readAccount, isSubDevice } from './account.js'
 import { TrustStore } from './trust.js'
 import { TicketStore } from './ticket.js'
 import { Enrollment } from './enroll.js'
@@ -91,6 +91,13 @@ export const DEFAULT_CONFIG = {
   vaultApprovalTimeoutMs: 60000,
   vaultRelease: 'auto',
   vaultRoot: '',
+}
+
+// Early mobile clients identified themselves by their public-key fingerprint
+// before they advertised a device type. This fallback is for presentation only.
+function peerDeviceType(reported, deviceId, fingerprint) {
+  if (reported === 'phone' || reported === 'desktop') return reported
+  return fingerprint && deviceId === 'phone-' + fingerprint ? 'phone' : null
 }
 
 export class Mesh {
@@ -906,8 +913,18 @@ export class Mesh {
     return { bytes: snapshot?.sizeBytes ?? null, mtimeMs }
   }
 
+  readSubWorkspace(peer,op,params) {
+    const source=this.ctx.get('subaccountWorkspaces')
+    if (!source) throw rpcError('peer-offline','Subaccount workspace provider is offline')
+    return source.read(peer,op,params)
+  }
+
   /** Pull one remote session with JLC into memory and project it. */
   fetchSession(peerId, sessionId, options = {}) {
+    if (isSubDevice(peerId)) {
+      return this.transfer.fetchJsonl({peerId,sessionId,onProgress:options.onProgress,
+        call:(target,op,params)=>this.readSubWorkspace(target,op,params)})
+    }
     const call = (target, op, params) => this.call(target, op, params, options.signal)
     // Compression is never edition-gated: any Host with the native module
     // loaded (either edition, even with the local intent `off`) pulls JLC.
@@ -1121,6 +1138,7 @@ export class Mesh {
       const stored = this.trust.get(peer.deviceId)
       const trusted = this.trust.isTrusted(peer.deviceId)
       const revoked = stored?.revoked === true
+      const fingerprint = fingerprintOf(peer.publicKey)
       views.push({
         deviceId: peer.deviceId,
         shortId: shortId(peer.deviceId),
@@ -1135,13 +1153,11 @@ export class Mesh {
         verified: entry?.verified === true,
         link: entry?.link?.state ?? 'idle',
         rttMs: entry?.rtt ?? null,
-        fingerprint: fingerprintOf(peer.publicKey),
+        fingerprint,
         pairCode: trusted ? pairCode(this.identity.publicKey, peer.publicKey) : null,
         trustedAt: trusted ? stored.trustedAt ?? null : null,
         lastSeenAt: trusted ? stored.lastSeen ?? null : null,
-        // M2: structured device type from the peer's announce (null for older
-        // peers, which the panel renders exactly as before).
-        deviceType: peer.deviceType ?? stored?.deviceType ?? null,
+        deviceType: peerDeviceType(peer.deviceType ?? stored?.deviceType, peer.deviceId, fingerprint),
         // S11: admitted without an account tag while P0 debug mode allows it.
         tagless: peer.tagless === true,
         // C-2: how trust was granted and when a ticket-backed one expires.
@@ -1176,7 +1192,7 @@ export class Mesh {
         pairCode: pairCode(this.identity.publicKey, trusted.publicKey),
         trustedAt: trusted.trustedAt ?? null,
         lastSeenAt: trusted.lastSeen ?? null,
-        deviceType: trusted.deviceType ?? null,
+        deviceType: peerDeviceType(trusted.deviceType, trusted.deviceId, trusted.fingerprint),
         tagless: false,
         via: trusted.via ?? 'account',
         ticketId: trusted.ticketId ?? null,

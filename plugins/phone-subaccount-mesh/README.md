@@ -7,7 +7,7 @@
 ```sh
 npm ci
 npm pack
-dsh plugin --profile web add file:"$PWD/dsh-phone-subaccount-mesh-0.1.0-20261205.3.tgz"
+dsh plugin --profile web add file:"$PWD/dsh-phone-subaccount-mesh-0.1.0-20261206.1.tgz"
 ```
 
 ## 记住账号与手动重连
@@ -44,6 +44,6 @@ NC_TEST_DATABASE_URL='postgresql://user:password@localhost/test' \
 node scripts/check-stock-mesh.mjs
 ```
 
-有显式签发资格的房主可在插件中给指定子账号签署零元预验邀请。订单在平台结算，房主在线插件为玩家发出一次性绑定挑战；玩家的普通联系人列表和房间票权分别授权。[房主与玩家操作步骤](../../../deepseek-harness-nc-subaccount-backend/README.md)
+在设备管理页选择在线子账号，展开「签发门票」，可发布到免费门票布告板、生成不公开的领取码，或给指定子账号签发定向邀请。后台迁移 017 为已有和新注册子账号默认开通门票签发权。玩家可以离线收邀请，稍后登录账号中心领取。绑定设备时，房主签发邀请的 DSH 须在线。[房主与玩家操作步骤](../../../deepseek-harness-nc-subaccount-backend/README.md)
 
 同一后台、同一子账号的设备登录后自动发现并尝试直连。在「同账号设备」可单方面取消或恢复对指定设备的信任。其他设备的连接、账号登录和门票权限独立于这项选择。跨账号联系人继续使用邀请与接受流程。

@@ -1,9 +1,9 @@
 # 0.2.2-rc.5-fixing：迁移版补丁集
 
 - 基线：`9c2670d3bce5275e0d1610272958121af87787bb`
-- 结构：**1 个资源目录补丁 + 6 个业务 diff 补丁**
-- 重放结果：与旧 19 补丁集的最终树 **逐字节一致**（tree `ecc4cf0e…`）；`007-tool-call-default` 为迁移后新增的尾补丁，默认值改为 120s 后不再逐字节一致
-- 验证：`pnpm patch:verify` → `重放通过：8 个补丁`
+- 当前共 10 个补丁，包括 1 个资源目录补丁和 9 个代码补丁。
+- 旧 19 补丁集迁移时的对照树为 `ecc4cf0e…`。后续改动按 `series` 顺序叠加。
+- 运行 `pnpm patch:verify` 可从固定基线验证全部 10 个补丁。
 
 ## 1. 结构
 
@@ -15,23 +15,26 @@
 | `003-timeout-policy` | diff | 39 | 超时注册表、Shell/Job/MCP/子 agent/会话等待、底部设置存储、守卫、SDK 依赖补丁 | 002 004 006(SDK) 012 015 018 |
 | `004-session-titles` | diff | 18 | 标题生成、会话统计（TPS 可信度）、bundle 配置、boot、workflow、SDK server | 003(标题) 004 |
 | `005-test-infrastructure` | diff | 184 | `apps/web` e2e 夹具、stress、vitest、Python SDK、脚本夹具 | 006(测试) |
+| `006-vault-release-confirm` | diff | 1 | 保险柜释放确认 | 新增 |
 | `007-tool-call-default` | diff | 4 | 底部栏「工具调用」默认值 0 → 120s：注册表规则、底栏目录、两份测试 | 新增（迁移后） |
+| `008-workspace-session-filter` | diff | 9 | 侧栏会话筛选扩展和「仅显示已关联」 | 新增 |
+| `009-plugin-directory-picker` | diff | 13 | 向插件提供 `uiWorkspace.requestDirectoryPick`，使文档服务的「选择目录…」可复用网页或原生选择器 | 接在 008 后 |
 
-代码补丁都是**基线 → 最终**的净差异，文件集合互不重叠；二进制只出现在 `000` 的 `files/` 下，任何 `.patch` 里都不会出现 `GIT binary patch` 或 base64 媒体。
+每个代码补丁都相对于上一项重放后的源码生成。`008` 和 `009` 共享 5 个 `ui-workspace` 文件，须按顺序重放以保留筛选和目录选择两项能力。二进制资源位于 `000` 的 `files/` 下。
 
 ## 2. 升级 DSH 主版本
 
 1. 根 `package.json` 的 `patches-tools.versions` 增加新版本 → 新基线 commit，并切 `patches-tools.version`。
 2. 复制本目录为 `patches/deepseek-harness/<新版本>-fixing/`。
 3. 资源：把 `000-night-cruising-assets/files/` 覆盖到新树，重建 `meta.json`（`added` 4 项、`before` 留空）。
-4. 代码：按 `manifest.json` 的分组文件清单，对每个业务组生成净差异：
+4. 代码：按 `series` 顺序逐组迁移，以应用前序补丁后的树为起点。按 `manifest.json` 中该组的文件清单导出该步差异：
 
    ```sh
    git -C <编辑副本> diff --binary --full-index --no-renames \
-     <新基线> <目标树> -- $(jq -r '.groups["003-timeout-policy"][]' manifest.json)
+     <前序补丁完成树> <当前组完成树> -- $(jq -r '.groups["003-timeout-policy"][]' manifest.json)
    ```
 
-5. `pnpm patch:verify --version <新版本>`；冲突只可能出现在该组自己的文件里，不会出现补丁间上下文叠加。
+5. 运行 `pnpm patch:verify --version <新版本>` 检查整组重放，特别核对跨补丁共用文件上的行为。
 6. 文件增删时同步更新 `manifest.json`。
 
 ## 3. 约定

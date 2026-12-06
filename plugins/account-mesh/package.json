@@ -1,6 +1,6 @@
 {
   "name": "dsh-account-mesh",
-  "version": "0.2.0-alpha.1",
+  "version": "0.2.0-alpha.9",
   "description": "Read-only same-account mesh between DSH instances on the LAN, including Tailscale, over WebRTC data channels",
   "license": "MIT",
   "author": "jackyanjiaqi",

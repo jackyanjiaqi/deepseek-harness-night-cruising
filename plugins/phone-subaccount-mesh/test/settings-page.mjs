@@ -99,6 +99,20 @@ if(process.argv[4]==='relay'){
   await until(()=>inFrame("d.querySelector('#account option:checked')?.textContent==='房主' && d.getElementById('account').value===d.getElementById('account-id').textContent && d.getElementById('account').value.startsWith('sa_')"))
   await until(()=>inFrame("d.getElementById('peer').options.length && d.getElementById('connect').hidden && d.getElementById('transport').textContent.includes('加密中继')"))
 }
+if(combination==='both'){
+  await until(()=>inFrame("!d.getElementById('issue-ticket').hidden && !d.getElementById('pretest').hidden"))
+  await inFrame("d.getElementById('issue-ticket').open=true")
+  await inFrame(`(()=>{
+    const form=d.getElementById('pretest'),f=form.elements
+    f.delivery.value='free-board';f.delivery.dispatchEvent(new Event('change'))
+    const localTime=ms=>new Date(ms-new Date(ms).getTimezoneOffset()*60000).toISOString().slice(0,16)
+    f.label.value='布告板验收';f.roomId.value='board-test';f.buildDigest.value='a'.repeat(64);f.manifestDigest.value='b'.repeat(64)
+    f.start.value=localTime(Date.now()+60000);f.end.value=localTime(Date.now()+3600000)
+    if(!f.holderSubId.disabled || !form.reportValidity())throw Error('免费票表单未就绪')
+    form.requestSubmit()
+  })()`)
+  await until(()=>inFrame("d.getElementById('issue-result').textContent.includes('已发布至 Web 账号中心')"))
+}
 await inFrame("d.getElementById('back-to-settings').click()")
 await until(()=>inFrame("!d.getElementById('site-section').hidden"))
 await inFrame("d.getElementById('open-management').click()")
@@ -109,6 +123,8 @@ const primaryLabels=['打开主账号网络面板','Open primary account network
 if(combination==='both'){
   await until(()=>click(primaryLabels))
   await until(()=>js("[...document.querySelectorAll('span')].some(el=>['远端工作区','Remote workspaces'].includes(el.textContent.trim()) && el.offsetWidth) && !document.querySelector('iframe[src*=phone-subaccount-mesh]')"))
+  const {exerciseTags}=await import('../../account-mesh/spike/workspace-tags-browser.mjs')
+  await exerciseTags({js,until,click,run})
 }else if(await click(primaryLabels))throw Error('Primary panel offered on a subaccount-only host')
 await run('Page.navigate',{url:new URL('/phone-subaccount-mesh/',launch).href})
 await until(()=>js("document.getElementById('platform')?.textContent.includes('账号平台')"))

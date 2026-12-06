@@ -96,6 +96,33 @@
       </section>
 
       <section class="card">
+        <header class="card-head"><h2>发布 HTTPS 房间</h2></header>
+        <div class="fields"><form id="open-room" class="inline-form"><label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_\-]+" maxlength="100"></label><label>对外 HTTPS 地址（可选）<input name="origin" type="url" placeholder="https://房主地址:9443"></label><button>启动聊天与牌桌</button></form>
+        <div id="live-room" hidden><p><a id="room-url" target="_blank" rel="noopener noreferrer"></a></p><p id="room-pin" class="hint"></p>
+        <button id="use-room">用本场证书和摘要签票</button> <button id="close-room">关闭房间</button>
+        <ul id="room-chats" class="entries"></ul><form id="room-chat" class="inline-form"><label class="growing">房主消息<input name="message" maxlength="1000" required></label><button>发送到房间</button></form></div>
+        <p class="hint">留空仅本机访问。跨设备测试请填写玩家能访问的房主地址和端口，使用与账号后台不同的主机名。房间仅在持票设备通过验证并核销后下发网页和游戏资源。直接打开地址会收到 403。</p></div></section>
+      <details id="issue-ticket" class="card ticket" hidden>
+        <summary>签发门票</summary>
+        <p class="hint" id="issue-status" role="status"></p>
+        <form id="pretest" hidden>
+          <div class="fields paired">
+            <label class="wide">发放方式<select name="delivery"><option value="free-board">免费门票布告板</option><option value="bearer-ticket">凭码领取</option><option value="private-pretest">定向预验邀请</option></select></label>
+            <label>游戏名称<input name="label" required maxlength="120"></label>
+            <label>房间 ID<input name="roomId" required maxlength="100" pattern="[A-Za-z0-9_\-]+"></label>
+            <label class="wide" id="ticket-holder" hidden>玩家子账号 ID<input name="holderSubId" disabled maxlength="100"></label>
+            <label>游戏构建 SHA-256<input name="buildDigest" required pattern="[0-9a-f]{64}"></label>
+            <label>资源清单 SHA-256<input name="manifestDigest" required pattern="[0-9a-f]{64}"></label>
+            <label>开场时间<input name="start" type="datetime-local" required></label>
+            <label>结束时间<input name="end" type="datetime-local" required></label>
+          </div>
+          <footer class="actions"><button class="primary">签发并发布免费门票</button></footer>
+        </form>
+        <p class="hint" id="issue-result" role="status"></p>
+        <label id="ticket-code-output" hidden>领取码（复制给玩家）<input id="ticket-code" readonly autocomplete="off"></label>
+      </details>
+
+      <section class="card">
         <header class="card-head"><h2>同账号设备</h2></header>
         <div class="fields"><ul id="own-devices" class="entries"></ul><p id="own-devices-empty" class="empty">暂无其他设备</p></div>
       </section>
@@ -112,30 +139,16 @@
       </section>
 
       <section class="card">
-        <header class="card-head"><h2>设备消息</h2></header>
+        <header class="card-head"><h2>设备消息 · 连通测试</h2></header>
         <div class="fields">
           <div class="field-row"><label for="peer">目标设备</label><div class="control-line"><select id="peer"></select><button id="connect" type="button" hidden>尝试直连</button></div></div>
+          <p class="hint">测试设备直连或中继。房间聊天使用独立门票和证书。</p>
           <p id="transport" class="hint"></p>
           <form id="send" class="field-row"><label for="outgoing">消息</label><div class="control-line"><input id="outgoing" name="text" required><button class="primary">发送</button></div></form>
           <div><h3>已收消息</h3><p id="inbox-empty" class="empty" hidden></p><ul id="inbox" class="entries"></ul></div>
         </div>
       </section>
 
-      <details id="issue-ticket" class="card ticket" hidden>
-        <summary>签发定向预验邀请</summary>
-        <form id="pretest">
-          <div class="fields paired">
-            <label>游戏名称<input name="label" required></label>
-            <label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_-]+"></label>
-            <label class="wide">玩家子账号 ID<input name="holderSubId" required></label>
-            <label>游戏构建 SHA-256<input name="buildDigest" required pattern="[0-9a-f]{64}"></label>
-            <label>资源清单 SHA-256<input name="manifestDigest" required pattern="[0-9a-f]{64}"></label>
-            <label>开场时间<input name="start" type="datetime-local" required></label>
-            <label>结束时间<input name="end" type="datetime-local" required></label>
-          </div>
-          <footer class="actions"><button class="primary">签署零元预验邀请</button></footer>
-        </form>
-      </details>
     </div>
   </div>
 </main>

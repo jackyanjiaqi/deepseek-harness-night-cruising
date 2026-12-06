@@ -4,7 +4,8 @@ try { native = (await import('node-datachannel')).default } catch {}
 export const rtcAvailable = Boolean(native?.PeerConnection)
 
 export class DirectLink {
-  constructor(id,iceServers,signal,receive) {
+  constructor(id,iceServers,signal,receive,label='subaccount-v1') {
+    this.label=label
     this.pc = new native.PeerConnection(id,{iceServers})
     this.pc.onLocalDescription((sdp,kind) => signal({type:'description',sdp,kind}))
     this.pc.onLocalCandidate((candidate,mid) => signal({type:'candidate',candidate,mid}))
@@ -13,12 +14,12 @@ export class DirectLink {
     this.candidates = []
   }
   attach(channel) {
-    if (this.channel || channel.getLabel() !== 'subaccount-v1') { channel.close(); return }
+    if (this.channel || channel.getLabel() !== this.label) { channel.close(); return }
     this.channel = channel
     channel.onMessage(msg => { if (typeof msg === 'string') this.receive(msg) })
     channel.onError(()=>this.close())
   }
-  offer() { this.attach(this.pc.createDataChannel('subaccount-v1')) }
+  offer() { this.attach(this.pc.createDataChannel(this.label)) }
   apply(packet) {
     if (packet.type === 'description' && ['offer','answer'].includes(packet.kind) && typeof packet.sdp === 'string') {
       this.pc.setRemoteDescription(packet.sdp,packet.kind)

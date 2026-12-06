@@ -12,13 +12,6 @@ __pycache__/
 /plugins/*/spike/.tmp/
 /plugins/*/*.tgz
 tutorial/
-# BEGIN sync-agents
-# source "../shared-agent-config"
-/.agents
-/AGENTS.md
-/docs/AGENTS.md
-/docs/daily/YYYYMM月归档说明.md
-# END sync-agents
 
 # 文档/证据大文件产物（截图、构建产物、日志、FIFO 不入库；文档正文/源码保留）
 /docs/daily/**/screenshots/
@@ -36,3 +29,11 @@ tutorial/
 /docs/daily/**/*.apk
 /docs/daily/**/*.aab
 *.fifo
+# BEGIN sync-agents
+# source "../shared-agent-config"
+/.agents
+# parts "AGENTS.md" 0
+/AGENTS.md
+/docs/AGENTS.md
+/docs/daily/YYYYMM月归档说明.md
+# END sync-agents

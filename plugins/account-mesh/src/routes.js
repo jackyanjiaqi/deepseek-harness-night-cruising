@@ -1,3 +1,4 @@
+import { isSubDevice } from './account.js'
 /**
  * Same-origin HTTP routes backing the settings panel.
  *
@@ -100,14 +101,28 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
           return json(res, 200, { ok: true, transfer: result })
         }
         if (route === '/api/tree' && req.method === 'GET') {
-          return json(res, 200, await buildTree(mesh, log))
+          const [tree, sub] = await Promise.all([buildTree(mesh, log), subaccountList(ctx)])
+          const main = await mainProfile(mesh)
+          for (const node of tree.peers) Object.assign(node,main)
+          const nodes = await Promise.all(sub.peers.map(async peer => {
+            if (!peer.readable) return peer
+            try {
+              const catalog = await ctx.get('subaccountWorkspaces').read(peer.deviceId,'catalog',{})
+              return {...peer,workspaces:groupSessions(catalog.workspaces,catalog.sessions)}
+            } catch(error) { return {...peer,error:error.message} }
+          }))
+          const realSub = nodes.some(peer=>peer.online)
+          return json(res,200,{...tree,accounts:[...(mesh.account?.status==='ready'?[main]:[]),...sub.accounts],
+            peers:[...tree.peers.filter(p=>!realSub || p.deviceId!=='local-test'),...nodes]})
         }
         // Lightweight peer snapshot for surfaces outside the panel (the
         // session-row association menu and the composer chip): only peers that
         // can actually be read right now, plus the local test peer while it is
         // visible. No remote RPC runs here.
         if (route === '/api/peers' && req.method === 'GET') {
-          return json(res, 200, { peers: associationPeers(mesh), generatedAt: Date.now() })
+          const sub = await subaccountList(ctx)
+          const main = associationPeers(mesh).filter(p=>p.deviceId!=='local-test' || !sub.peers.some(s=>s.online))
+          return json(res,200,{peers:[...main,...sub.peers.filter(p=>p.readable)],generatedAt:Date.now()})
         }
         if (route === '/api/sessions/index' && req.method === 'GET') {
           const peer = String(url.searchParams.get('peer') ?? '')
@@ -115,14 +130,14 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
           if (!peer || !sessionId) return json(res, 400, { error: 'peer and sessionId are required' })
           const force = isTruthy(url.searchParams.get('force'))
           const key = `${peer}\u0000${sessionId}`
-          if (!force) {
+          if (!force && !isSubDevice(peer)) {
             const hit = cache.getIndex(key)
             if (hit) return json(res, 200, { ...hit.value, cached: true, bytes: 0 })
           }
           try {
             const index = await readRemote(mesh, peer, 'sessions/index', { sessionId })
             const bytes = Buffer.byteLength(JSON.stringify(index), 'utf8')
-            cache.putIndex(key, index, bytes)
+            if (!isSubDevice(peer)) cache.putIndex(key, index, bytes)
             return json(res, 200, { ...index, cached: false, bytes })
           } catch (error) {
             return json(res, 502, { error: error.message, code: error.code ?? 'remote-failed' })
@@ -136,14 +151,14 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
           const limit = Number(url.searchParams.get('limit') ?? 200) || 200
           const force = isTruthy(url.searchParams.get('force'))
           const key = `${peer}\u0000${sessionId}\u0000${fromSeq}\u0000${limit}`
-          if (!force) {
+          if (!force && !isSubDevice(peer)) {
             const hit = cache.getPage(key)
             if (hit) return json(res, 200, { ...hit.value, cached: true, bytes: 0 })
           }
           try {
             const page = await readRemote(mesh, peer, 'sessions/events', { sessionId, fromSeq, limit })
             const bytes = Buffer.byteLength(JSON.stringify(page), 'utf8')
-            cache.putPage(key, page, bytes)
+            if (!isSubDevice(peer)) cache.putPage(key, page, bytes)
             return json(res, 200, { ...page, cached: false, bytes })
           } catch (error) {
             return json(res, 502, { error: error.message, code: error.code ?? 'remote-failed' })
@@ -370,6 +385,30 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
  * peers are queried; every remote failure stays attached to that peer instead
  * of failing the whole panel.
  */
+async function subaccountList(ctx) {
+  const source=ctx.get('subaccountWorkspaces')
+  return source?source.list():{accounts:[],peers:[]}
+}
+
+const profiles = new WeakMap()
+async function mainProfile(mesh) {
+  const accountId='main-'+(mesh.account?.accountTag ?? 'local')
+  const base={accountId,accountName:'DeepSeek',avatar:null}
+  if(mesh.account?.status!=='ready')return base
+  const cached=profiles.get(mesh)
+  if(cached?.accountId===accountId && Date.now()<cached.until)return cached.value
+  let value=base
+  try {
+    const profile=await mesh.ctx.get('deepseekAccount')?.getProfile({version:mesh.version,locale:'zh',timezoneOffsetSeconds:0})
+    if(profile?.status==='ready' && profile.value.id===mesh.account.userId) {
+      const {avatarUrl,name}=profile.value
+      value={accountId,accountName:name || 'DeepSeek',avatar:/^https:\/\//i.test(avatarUrl ?? '')?avatarUrl:null}
+    }
+  } catch {}
+  profiles.set(mesh,{accountId,value,until:Date.now()+60000})
+  return value
+}
+
 async function buildTree(mesh, log) {
   const peers = mesh.peerViews()
   const nodes = []
@@ -422,6 +461,7 @@ async function buildTree(mesh, log) {
         online: true,
         verified: true,
         deviceId: 'local-test',
+        deviceType: 'desktop',
         shortId: 'local-test',
         name: 'local-test',
         source: 'local',
@@ -444,6 +484,7 @@ async function buildTree(mesh, log) {
  * it produces exactly the shape a remote peer would.
  */
 async function readRemote(mesh, peer, op, params) {
+  if (isSubDevice(peer)) return mesh.readSubWorkspace(peer,op,params)
   if (peer === 'local-test') {
     if (!(mesh.config.localSessionTest && !hasRealVerifiedPeer(mesh))) {
       throw Object.assign(new Error('local test peer is hidden while a real peer is connected'), { code: 'local-test-hidden' })

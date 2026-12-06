@@ -33,6 +33,10 @@ window.__ModuleLoader__.load({
         'view.start': '启动文档服务',
         'view.startDefault': '以工作空间根目录启动',
         'view.chooseDirectory': '选择目录…',
+        'picker.parent': '上一级',
+        'picker.child': '打开子目录',
+        'picker.confirm': '使用当前目录',
+        'picker.cancel': '取消',
         'view.switchDirectory': '切换目录…',
         'view.pickerUnavailable': '目录选择不可用：当前构建没有可运行的目录选择界面。',
         'view.stop': '停止',
@@ -96,6 +100,10 @@ window.__ModuleLoader__.load({
         'view.start': 'Start document service',
         'view.startDefault': 'Start at workspace root',
         'view.chooseDirectory': 'Choose directory…',
+        'picker.parent': 'Parent directory',
+        'picker.child': 'Open subdirectory',
+        'picker.confirm': 'Use this directory',
+        'picker.cancel': 'Cancel',
         'view.switchDirectory': 'Switch directory…',
         'view.pickerUnavailable': 'Directory picking is unavailable: this build has no runnable directory picker.',
         'view.stop': 'Stop',
@@ -429,45 +437,94 @@ window.__ModuleLoader__.load({
       return { server: result.server, switched }
     }
 
-    /**
-     * Run the mounted directory-picking interaction for a directory outside
-     * the Workspace add flow. `uiWorkspace.requestDirectoryPick` drives the
-     * same occupant the sidebar uses — the in-app browsing dialog on a browse
-     * deployment, the native chooser on a native one — while
-     * `uiWorkspace.pickDirectory` only reaches the native backend and refuses
-     * on a browse composition. A composition without the plugin hole settles
-     * the request itself with the unavailable message.
-     * @param {string} unavailableMessage - copy for a composition that cannot run the request.
-     * @returns {Promise<string | null>} the picked absolute path, or null when cancelled.
-     */
-    function pickDirectory(unavailableMessage) {
+    // A registered picker owns its UI until delivery, cancellation or view disposal.
+    function waitForDirectory(register, signal) {
       return new Promise((resolve, reject) => {
-        const workspace = ctxRef.current?.get?.('uiWorkspace')
-        if (workspace === undefined || typeof workspace.requestDirectoryPick !== 'function') {
-          reject(new Error(unavailableMessage))
-          return
-        }
+        let dispose
         let settled = false
-        let dispose = () => {}
-        const settle = (finish) => {
+        const finish = (callback, value) => {
           if (settled) return
           settled = true
-          dispose()
-          finish()
+          signal.removeEventListener('abort', cancel)
+          dispose?.()
+          callback(value)
         }
-        dispose = workspace.requestDirectoryPick({
-          open: true,
-          onPicked: (path) => settle(() => resolve(path)),
-          onCancel: () => settle(() => resolve(null)),
-          onError: (message) => settle(() => reject(new Error(message))),
-        })
-        // The hole was empty (no mounted interaction): nobody will run the
-        // request, so settle it here instead of leaving the caller pending.
-        if (typeof dispose !== 'function') {
-          settled = true
-          reject(new Error(unavailableMessage))
+        const cancel = () => finish(resolve, null)
+        if (signal.aborted) return cancel()
+        signal.addEventListener('abort', cancel, { once: true })
+        try {
+          const stop = register({
+            open: true,
+            onPicked: path => finish(resolve, path),
+            onCancel: cancel,
+            onError: message => finish(reject, new Error(message)),
+          })
+          if (typeof stop !== 'function') finish(resolve, undefined)
+          else if (settled) stop()
+          else dispose = stop
+        } catch (error) {
+          finish(reject, error)
         }
       })
+    }
+
+    async function pickDirectory(initialPath, signal, showBrowser, unavailable) {
+      const workspace = ctxRef.current?.get?.('uiWorkspace')
+      if (workspace?.requestDirectoryPick) {
+        const result = await waitForDirectory(request => workspace.requestDirectoryPick(request), signal)
+        if (result !== undefined) return result
+      }
+      if (workspace?.listDirectory) {
+        try {
+          const initial = await workspace.listDirectory(initialPath, signal)
+          return waitForDirectory(request => {
+            showBrowser({ initial, workspace, request })
+            return () => showBrowser(null)
+          }, signal)
+        } catch (failure) {
+          // Stock DSH reports the selected backend in the typed Remote failure.
+          const error = failure.rpcError
+          if (error?.code !== 'directory-picker/unavailable' || error.details?.capability !== 'native') throw failure
+        }
+      }
+      if (signal.aborted) return null
+      if (workspace?.pickDirectory) return workspace.pickDirectory()
+      throw new Error(unavailable)
+    }
+
+    function DirectoryBrowser({ initial, workspace, request, t }) {
+      const [listing, setListing] = React.useState(initial)
+      const [loading, setLoading] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const pending = React.useRef(null)
+      React.useEffect(() => () => pending.current?.abort(), [])
+      const open = async path => {
+        pending.current?.abort()
+        const attempt = new AbortController()
+        pending.current = attempt
+        setError('')
+        setLoading(true)
+        try {
+          const next = await workspace.listDirectory(path, attempt.signal)
+          if (!attempt.signal.aborted) setListing(next)
+        } catch (failure) {
+          if (!attempt.signal.aborted) setError(failure.message)
+        } finally {
+          if (!attempt.signal.aborted) setLoading(false)
+        }
+      }
+      const parent = listing.crumbs.at(-2)
+      return h('section', { className: 'dsd-toolbar', 'aria-label': t('view.chooseDirectory') },
+        h('span', { className: 'dsd-mono' }, listing.path),
+        h('button', { type: 'button', className: 'dsd-button', disabled: loading || !parent, onClick: () => open(parent.path) }, t('picker.parent')),
+        h('select', { value: '', disabled: loading || !listing.entries.length, 'aria-label': t('picker.child'),
+          onChange: event => open(event.target.value) },
+        h('option', { value: '', disabled: true }, t('picker.child')),
+        listing.entries.map(entry => h('option', { key: entry.path, value: entry.path }, entry.name))),
+        h('button', { type: 'button', className: 'dsd-button dsd-button-primary', disabled: loading,
+          onClick: () => request.onPicked(listing.path) }, t('picker.confirm')),
+        h('button', { type: 'button', className: 'dsd-button', onClick: request.onCancel }, t('picker.cancel')),
+        error && h('span', { role: 'alert', className: 'dsd-error' }, error))
     }
 
     async function stopServer(sessionId) {
@@ -621,7 +678,7 @@ window.__ModuleLoader__.load({
     }
 
     function DocServerView(props) {
-      return h(DocErrorBoundary, { t: props.t }, h(DocViewBody, props))
+      return h(DocErrorBoundary, { t: props.t }, h(DocViewBody, { ...props, key: props.sessionId }))
     }
 
     function DocViewBody(props) {
@@ -634,6 +691,9 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState('')
       const [error, setError] = React.useState('')
       const [probing, setProbing] = React.useState(true)
+      const [browser, setBrowser] = React.useState(null)
+      const activePicker = React.useRef(null)
+      React.useEffect(() => () => activePicker.current?.abort(), [])
       const mountedKey = React.useRef('')
       React.useEffect(() => retain(), [])
       const cwd = useSessions((sessions) => sessions.byId[sessionId]?.cwd)
@@ -702,16 +762,21 @@ window.__ModuleLoader__.load({
       }
 
       const chooseDirectory = async () => {
+        if (activePicker.current) return
+        const picker = new AbortController()
+        activePicker.current = picker
         setError('')
+        setBusy('pick')
         try {
-          const directory = await pickDirectory(t('view.pickerUnavailable'))
-          if (directory === null || directory === undefined) return
+          const directory = await pickDirectory(server?.root || cwd, picker.signal, setBrowser, t('view.pickerUnavailable'))
+          if (picker.signal.aborted || directory == null) return
           setBusy('switch')
           await startOrSwitch(sessionId, directory)
         } catch (failure) {
-          setError(failure.message)
+          if (!picker.signal.aborted) setError(failure.message)
         } finally {
-          setBusy('')
+          activePicker.current = null
+          if (!picker.signal.aborted) setBusy('')
         }
       }
 
@@ -803,6 +868,7 @@ window.__ModuleLoader__.load({
           'data-dsh-doc-server-view': sessionId,
         },
         toolbar,
+        browser && h(DirectoryBrowser, { ...browser, t }),
         error === '' ? null : h('div', { className: 'dsd-error' }, error),
         body))
     }
