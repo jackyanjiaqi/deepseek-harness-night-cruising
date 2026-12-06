@@ -99,20 +99,7 @@ if(process.argv[4]==='relay'){
   await until(()=>inFrame("d.querySelector('#account option:checked')?.textContent==='房主' && d.getElementById('account').value===d.getElementById('account-id').textContent && d.getElementById('account').value.startsWith('sa_')"))
   await until(()=>inFrame("d.getElementById('peer').options.length && d.getElementById('connect').hidden && d.getElementById('transport').textContent.includes('加密中继')"))
 }
-if(combination==='both'){
-  await until(()=>inFrame("!d.getElementById('issue-ticket').hidden && !d.getElementById('pretest').hidden"))
-  await inFrame("d.getElementById('issue-ticket').open=true")
-  await inFrame(`(()=>{
-    const form=d.getElementById('pretest'),f=form.elements
-    f.delivery.value='free-board';f.delivery.dispatchEvent(new Event('change'))
-    const localTime=ms=>new Date(ms-new Date(ms).getTimezoneOffset()*60000).toISOString().slice(0,16)
-    f.label.value='布告板验收';f.roomId.value='board-test';f.buildDigest.value='a'.repeat(64);f.manifestDigest.value='b'.repeat(64)
-    f.start.value=localTime(Date.now()+60000);f.end.value=localTime(Date.now()+3600000)
-    if(!f.holderSubId.disabled || !form.reportValidity())throw Error('免费票表单未就绪')
-    form.requestSubmit()
-  })()`)
-  await until(()=>inFrame("d.getElementById('issue-result').textContent.includes('已发布至 Web 账号中心')"))
-}
+if(await inFrame("!!d.querySelector('#issue-ticket, #pretest, #open-room, #account-cards')"))throw Error('设备管理页面包含签票控件')
 await inFrame("d.getElementById('back-to-settings').click()")
 await until(()=>inFrame("!d.getElementById('site-section').hidden"))
 await inFrame("d.getElementById('open-management').click()")

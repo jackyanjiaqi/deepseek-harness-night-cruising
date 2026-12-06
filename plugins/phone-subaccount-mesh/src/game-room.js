@@ -1,6 +1,7 @@
 import https from 'node:https'
-import {readFile} from 'node:fs/promises'
-import {randomBytes} from 'node:crypto'
+import {readFile,mkdir,rename,writeFile,rm} from 'node:fs/promises'
+import {join} from 'node:path'
+import {randomBytes,randomUUID} from 'node:crypto'
 import {canonical,verifyPlatformRecord} from './domain.js'
 import {problem} from './identity.js'
 import {roomIdentity,sha} from './room-identity.js'
@@ -19,9 +20,47 @@ export class GameRoom {
   constructor(client,roomId){
     this.client=client;this.roomId=roomId;this.sessions=new Map();this.chats=[];this.table=new CardTable()
   }
-  state(){return {roomId:this.roomId,origin:this.origin,epoch:this.epoch,certHash:this.identity?.certHash,buildDigest:this.buildDigest,manifestDigest:this.manifestDigest,chats:this.chats.slice(-30)}}
-  async start(advertised){
-    const external=advertised || process.env.NC_ROOM_PUBLIC_ORIGIN
+  state(){
+    return {activityId:this.activityId,version:this.version,roomId:this.roomId,origin:this.origin,epoch:this.epoch,
+      bind:this.probeDeployment?.bind,listenPort:this.probeDeployment?.listenPort,certHash:this.identity?.certHash,
+      buildDigest:this.buildDigest,manifestDigest:this.manifestDigest,table:{cards:this.table.cards,version:this.table.version},
+      chats:this.chats.slice(-30),officialReview:this.officialReview}
+  }
+  checkpointPath(){
+    const dir=join(this.client.config.dataDir,'room-state')
+    return {dir,file:join(dir,sha(canonical([this.client.config.origin,this.client.id.subId,this.client.id.devicePub,this.activityId]))+'.json')}
+  }
+  async saveCheckpoint(){
+    const state={activityId:this.activityId,epoch:this.epoch,version:this.version,deployment:this.probeDeployment,
+      table:{version:this.table.version,cards:[...this.table.cards]}}
+    const {dir,file}=this.checkpointPath()
+    // Serialize local snapshots, including a candidate taking over on the same device.
+    const write=async()=>{
+      if(this.closed)return
+      await mkdir(dir,{recursive:true,mode:0o700})
+      const temp=file+'.'+randomUUID()
+      try{await writeFile(temp,JSON.stringify(state),{mode:0o600,flag:'wx',flush:true});await rename(temp,file)}
+      finally{await rm(temp,{force:true})}
+    }
+    const previous=this.client.checkpointWrite || Promise.resolve()
+    const next=previous.catch(()=>{}).then(write);this.client.checkpointWrite=next
+    await next
+  }
+  async start(advertised,options={}){
+    const {items}=await this.client.api('/host/rooms/registered',{roomId:this.roomId})
+    if(!options.activityId && !options.newActivity && items.length>1)throw problem(409,'room-activity-review')
+    const saved=options.newActivity?null:options.activityId?items.find(a=>a.activityId===options.activityId):items[0]
+    if(options.activityId && !saved)throw problem(409,'activity-unavailable')
+    if(saved && options.expectedEpoch!==undefined && options.expectedEpoch!==saved.epoch)throw problem(409,'room-reconnected')
+    if(saved && !saved.table)throw problem(409,'room-state-unavailable')
+    this.activityId=saved?.activityId || randomUUID()
+    if(saved){
+      let local
+      try{local=JSON.parse(await readFile(this.checkpointPath().file,'utf8'))}catch(e){if(e.code!=='ENOENT' && !(e instanceof SyntaxError))throw e}
+      const matches=local?.activityId===saved.activityId && canonical(local.table)===canonical(saved.table)
+      Object.assign(this.table,matches?local.table:saved.table)
+    }
+    const external=advertised || process.env.NC_ROOM_PUBLIC_ORIGIN || saved?.deployment.origin
     let host
     if(external){
       let url
@@ -29,7 +68,8 @@ export class GameRoom {
       if(!url || url.protocol!=='https:' || url.origin!==external || url.hostname===new URL(this.client.config.origin).hostname)throw problem(400,'invalid-room-origin')
       host=url.hostname.replace(/^\[|\]$/g,'')
     }
-    this.identity=await roomIdentity(this.client,this.roomId,host)
+    const credentialId=options.rotateCredential?randomUUID():saved?.deployment.credentialId
+    this.identity=await roomIdentity(this.client,this.roomId,host,credentialId)
     this.files=new Map()
     for(const [route,name] of Object.entries(assets)){
       this.files.set(route,await readFile(new URL('../web/room/'+name,import.meta.url)))
@@ -38,26 +78,58 @@ export class GameRoom {
     this.manifest=Object.fromEntries([...this.files].map(([route,bytes])=>[route,sha(bytes)]))
     this.manifestDigest=sha(canonical(this.manifest))
     this.server=https.createServer({cert:this.identity.cert,key:this.identity.key,minVersion:'TLSv1.2'},(req,res)=>this.serve(req,res))
-    const bind=process.env.NC_ROOM_BIND || (advertised && !['localhost','127.0.0.1','::1'].includes(host)?(host.includes(':')?'::':'0.0.0.0'):'127.0.0.1')
-    const port=Number(process.env.NC_ROOM_PORT ?? (external?(new URL(external).port||443):0))
+    const bind=process.env.NC_ROOM_BIND || saved?.deployment.bind || (external && !['localhost','127.0.0.1','::1'].includes(host)?(host.includes(':')?'::':'0.0.0.0'):'127.0.0.1')
+    const port=Number(process.env.NC_ROOM_PORT ?? (saved?.deployment.listenPort && !options.move?saved.deployment.listenPort:external?(new URL(external).port||443):0))
     if(this.closed)throw problem(409,'room-offline')
     await new Promise((resolve,reject)=>{this.server.once('error',reject);this.server.listen(port,bind,resolve)})
     const alias=new URL(this.client.config.origin).hostname==='localhost'?'127.0.0.1':'localhost'
     this.origin=external || 'https://'+alias+':'+this.server.address().port
     const deployment={access:'ticket-first/v1',roomId:this.roomId,origin:this.origin,hostAccount:this.client.id.subId,hostDevice:this.client.id.devicePub,
       roomCert:this.identity.roomCert,buildDigest:this.buildDigest,manifestDigest:this.manifestDigest}
-    const {epoch}=await this.client.api('/host/rooms/open',{deployment,sig:this.identity.sign('room/publish/v1',deployment)})
+    Object.assign(deployment,{activityId:this.activityId,requestId:randomUUID(),expectedEpoch:saved?.epoch??null,
+      expectedVersion:saved?.version??null,...(credentialId?{credentialId}:{}),bind,listenPort:this.server.address().port,move:!!options.move,reason:options.reason||''})
+    this.probeDeployment={access:deployment.access,origin:this.origin,roomCert:this.identity.roomCert,certHash:this.identity.certHash,
+      buildDigest:this.buildDigest,manifestDigest:this.manifestDigest,...(credentialId?{credentialId}:{}),bind,listenPort:this.server.address().port}
+    const body={deployment,sig:this.identity.sign('room/publish/v1',deployment)}
+    let response
+    try{response=await this.client.api('/host/rooms/open',body)}catch(err){
+      if(err.status && err.status<500)throw err
+      response=await this.client.api('/host/rooms/open',body)
+    }
+    const {epoch,version,table}=response
+    this.version=version
+    Object.assign(this.table,table)
+    this.heartbeat=setInterval(async()=>{
+      try{const heartbeat=await this.client.api('/host/rooms/heartbeat',{epoch});this.officialReview=heartbeat.officialReview}
+      catch(e){if(e.code==='room-reconnected')await this.stop().catch(()=>{})}
+    },10000).unref()
     this.epoch=epoch
+    await this.saveCheckpoint()
     if(this.closed){await this.client.api('/host/rooms/close',{epoch});throw problem(409,'room-offline')}
     this.timer=setInterval(()=>{for(const [k,s] of this.sessions)if(s.until<=Date.now()){s.link?.close();this.sessions.delete(k)}},15000).unref()
     return this.state()
   }
-  async stop(){
-    this.closed=true;clearInterval(this.timer)
+  async suspendListener(){
+    this.suspended=true
+    for(const session of this.sessions.values())session.link?.close()
+    this.sessions.clear()
+    if(this.server.listening)await new Promise(resolve=>{this.server.close(resolve);this.server.closeAllConnections()})
+  }
+  async resumeListener(){
+    if(this.closed)return
+    await new Promise((resolve,reject)=>{
+      const failed=error=>reject(error)
+      this.server.once('error',failed)
+      this.server.listen(this.probeDeployment.listenPort,this.probeDeployment.bind,()=>{this.server.off('error',failed);resolve()})
+    })
+    this.suspended=false
+  }
+  async stop(reason){
+    this.closed=true;clearInterval(this.timer);clearInterval(this.heartbeat)
     if(this.server?.listening){this.server.close();this.server.closeAllConnections()}
     for(const s of this.sessions.values())s.link?.close()
     this.sessions.clear()
-    if(this.epoch)await this.client.api('/host/rooms/close',{epoch:this.epoch})
+    if(this.epoch)await this.client.api('/host/rooms/close',{epoch:this.epoch,reason})
   }
   chat(name,message){
     if(typeof message!=='string'||!message.trim()||message.length>1000)throw problem(400,'invalid-message')
@@ -95,9 +167,13 @@ export class GameRoom {
         if(p.epoch!==this.epoch || p.nonce!==f.nonce || p.certHash!==this.identity.certHash || p.ticketId!==s.ticketId || p.joinBy*1000<=Date.now())throw problem(403,'invalid-room-pass')
       }else if(!s.pass)throw problem(403,'ticket-required')
       const pass=entering?value.pass:s.pass
-      const {name}=await this.client.api('/host/rooms/check',{pass,action,roomSig:this.identity.sign('room/check/v1',{pass,action})})
-      if(this.closed || !this.client.presence)throw problem(409,'room-offline')
-      if(entering){s.pass=pass;s.until=pass.exp*1000}
+      if(this.closed || this.suspended || !this.client.presence)throw problem(409,'room-offline')
+      const check={pass,action:value.action==='play'?'play':action,...(s.visitId?{visitId:s.visitId}:{}),
+        ...(value.action==='play'?{move:{card:value.card,version:value.version}}:{})}
+      const {name,visitId,table,played}=await this.client.api('/host/rooms/check',{...check,roomSig:this.identity.sign('room/check/v1',check)})
+      if(this.closed || this.suspended || !this.client.presence)throw problem(409,'room-offline')
+      if(entering){s.pass=pass;s.visitId=visitId;s.until=pass.exp*1000}
+      if(table && table.version>this.table.version){Object.assign(this.table,table);await this.saveCheckpoint()}
       if(value.action==='asset'){
         const asset=this.files.get(value.path)
         if(!asset)throw problem(404,'unknown-asset')
@@ -105,7 +181,7 @@ export class GameRoom {
       }
       let error
       if(value.action==='chat')this.chat(name,value.message)
-      else if(value.action==='play' && !this.table.play(value.card,value.version))error='请按从小到大的顺序出牌，查看最新桌面后再试。'
+      else if(value.action==='play' && !played)error='请按从小到大的顺序出牌，查看最新桌面后再试。'
       else if(value.action==='signal'){
         if(carrier!=='https'||!rtcAvailable)throw problem(409,'webrtc-unavailable')
         if(!s.link || s.link.closed){
@@ -121,7 +197,7 @@ export class GameRoom {
         }
         for(const packet of value.packets||[])s.link.apply(packet)
       }else if(!['enter','read','chat','play'].includes(value.action))throw problem(400,'invalid-action')
-      return seal(s.key,f.nonce,f.seq,'room',{...(entering?{manifest:this.manifest}:{}),name,carrier,chats:this.chats,cards:this.table.cards,version:this.table.version,
+      return seal(s.key,f.nonce,f.seq,'room',{...(entering?{manifest:this.manifest,visitId:s.visitId}:{}),name,carrier,chats:this.chats,cards:this.table.cards,version:this.table.version,
         rtc:rtcAvailable,signals:value.action==='signal'?s.signals.splice(0):[],error})
     }finally{s.busy=false}
   }
@@ -131,7 +207,15 @@ export class GameRoom {
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors "+platform+"; form-action 'none'")
     try{
-      if(this.closed||!this.epoch)throw problem(503,'room-offline')
+      if(!this.closed && !this.epoch && this.probeDeployment && req.method==='POST' && req.url==='/room-recheck'){
+        const input=await json(req)
+        const record=verifyPlatformRecord(input,this.client.config.pin,'dsh-room-probe','room/recheck')
+        if(record.exp*1000<=Date.now() || record.activityId!==this.activityId || record.tableVersion!==this.table.version ||
+          record.digest!==sha(canonical(this.probeDeployment)))throw problem(403,'room-recheck-failed')
+        res.setHeader('content-type','application/json')
+        res.end(JSON.stringify({sig:this.identity.sign('room/recheck/v1',input)}));return
+      }
+      if(this.closed||this.suspended||!this.epoch)throw problem(503,'room-offline')
       const path=new URL(req.url,this.origin).pathname
       // HTTPS authenticates the publisher. No navigation, HEAD, range or static-file
       // handler serves room bytes. Only the checked session's encrypted asset action does.

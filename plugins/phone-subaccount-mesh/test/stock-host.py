@@ -230,6 +230,15 @@ console.log(JSON.stringify({deviceId:'phone-'+fingerprint,name:'Legacy mobile fi
     offer={'account':first['subId'],'grantId':uuid4().hex,'roomId':'compat','holderSubId':auth[index][1]['subId'],
            'label':'compat','notBefore':int(time.time()),'notAfter':int(time.time())+3600,
            'buildDigest':'1'*64,'manifestDigest':'2'*64}
+    base='/phone-subaccount-mesh/api/'
+    account_state=json.loads(co(base+'state')[1])['accounts']
+    current=next(a['room'] for a in account_state if a['subId']==first['subId'])
+    if not current:
+     status,pub=co(base+'room-open','POST',{'account':first['subId'],'roomId':'compat'})
+     assert status==200
+     current=json.loads(pub)
+    offer.update({key:current[key] for key in ('activityId','epoch','roomId','buildDigest','manifestDigest')})
+    offer['devicePub']=first['peerId'].split('/')[-1]
     status,body=co('/phone-subaccount-mesh/api/pretest-offers','POST',offer)
     assert status==200 and json.loads(body)['offerId']==offer['grantId'],(status,body[:250])
     visible=sender('peers?account='+first['subId'])['peers']

@@ -9,10 +9,10 @@ import {problem} from './identity.js'
 
 const exec=promisify(execFile)
 export const sha=value=>createHash('sha256').update(value).digest('hex')
-export async function roomIdentity(client,roomId,hostname) {
+export async function roomIdentity(client,roomId,hostname,credentialId) {
   if(typeof roomId!=='string'|| !/^[\w-]{1,100}$/.test(roomId))throw problem(400,'invalid-room')
   const root=join(client.config.dataDir,'room-keys')
-  const dir=join(root,sha(canonical([client.id.subId,client.id.devicePub,roomId])))
+  const dir=join(root,sha(canonical([client.id.subId,client.id.devicePub,roomId,...(credentialId?[credentialId]:[])])))
   let certFile=process.env.NC_ROOM_TLS_CERT_FILE,keyFile=process.env.NC_ROOM_TLS_KEY_FILE
   if(Boolean(certFile)!==Boolean(keyFile))throw problem(400,'invalid-room-certificate')
   if(!certFile){

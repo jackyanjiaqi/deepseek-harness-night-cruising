@@ -1,75 +1,44 @@
-const el = id=>document.getElementById(id)
-const fields = form=>Object.fromEntries(new FormData(form))
-function feedback(id,text,error=false) {
-  const output=el(id)
-  output.textContent=text
-  output.toggleAttribute('data-error',error)
-}
-async function api(route,body){
-  const res=await fetch('./api/'+route,{method:body?'POST':'GET',headers:body?{'content-type':'application/json'}:{},body:body&&JSON.stringify(route==='config'?body:{...body,activeRevision:catalog?.activeRevision})})
-  const data=await res.json()
-  if(!res.ok)throw Error(messages[data.code] || data.code)
-  return data
-}
-const messages = {
-  'issuer-required':'后台已关闭这个子账号的门票签发权。',
-  'own-ticket':'不能邀请当前签发账号领取自己的门票，请填写另一个子账号 ID。',
-  'holder-not-found':'未找到可领票的玩家，请核对同一后台的玩家子账号 ID。',
-  'expired':'场次已经结束，请调整结束时间。',
-  'invalid-room-origin':'请填写完整的 HTTPS 源（含端口，不含路径），与账号后台使用不同主机名。地址须在房间证书的 SAN 中。',
-  'invalid-room-certificate':'房间证书需为有效的 P-256 证书，并覆盖整段票期。',
-  'room-publisher-update-required':'请重载子账号插件后重新开房。',
-  'room-deployment-mismatch':'摘要与已部署房间不一致，请点击「用本场证书和摘要签票」。',
-  'room-already-open':'请先关闭当前房间。',
-  'invalid-grant':'请核对房间 ID、两项摘要和场次时间，结束时间须在房主账号有效期内。',
-  'server-refresh-required':'后台不支持设备签名恢复登录，请更新后台。',
-  'server-expiry-required':'后台未返回登录会话截止时间，请更新子账号后台。',
-  'invalid-session-response':'后台返回的登录凭据无效。',
-  'remembered-session-expired':'登录已失效，请重新输入账号和口令。',
-  'reconnect-in-progress':'正在重连，请稍候。',
-  'mesh-offline':'设备已离线，请点击重连。',
-  'device-limit':'该站点使用旧版设备数量规则，请更新子账号后端。',
-  'invalid-platform-origin':'请输入完整的 HTTPS 站点地址，可填写站点根地址或 /account-center/ 地址。本机回环地址也支持 HTTP。',
-  'platform-key-unavailable':'站点未提供签名公钥。请确认站点地址，或展开「平台签名公钥」导入该站点提供的公钥。',
-  'platform-key-changed':'该站点公布的公钥与已保存的公钥不同。请核实站点更换密钥后，手动导入新公钥。',
-  'invalid-platform-key':'平台签名公钥无效。请选择 Ed25519 公钥文件或粘贴其公开内容。',
-  'invalid-tls-certificate':'TLS 证书无效。可导入 PEM 或 DER 公开证书，也可粘贴 PEM 文本。',
-  'tls-requires-https':'使用 TLS 证书时，站点地址须为 HTTPS。',
-  'site-in-use':'请等待正在进行的登录完成。修改当前后台的地址或证书前，请先退出已登录的子账号。',
-  'duplicate-profile':'这个地址和签名公钥已保存，请选择对应的后台。',
-  'unknown-profile':'后台已被移除，请刷新列表。',
-  'active-profile':'请先启用另一个后台，再移除此项。',
-  'settings-changed':'站点配置已被其他窗口更改，请刷新后确认站点并重试。',
-  'platform-tls-failed':'站点 TLS 证书校验失败，请核对地址和受信任的 TLS 证书。',
-  'platform-signature-invalid':'平台签名校验失败，请核对该站点的 Ed25519 公钥。',
-  'platform-unreachable':'无法连接子账号平台，请检查站点地址和网络。'
-}
-const embeddedSettings = window.parent !== window && new URLSearchParams(location.search).get('view') === 'settings'
-function showPage(managing) {
-  el('site-section').hidden=embeddedSettings && managing
-  el('management').hidden=embeddedSettings && !managing
-  el('open-management').hidden=!embeddedSettings || managing
-  el('back-to-settings').hidden=!embeddedSettings || !managing
+import {el, fields, feedback, request, messages, bindAction, pollPanel} from './panel.js'
+
+const mode=new URLSearchParams(location.search).get('view')
+const settingsView=mode==='settings' || mode==='manage'?'settings':'all'
+let viewMode
+function showPage(view){
+  viewMode=view
+  const title=view==='manage'?'设备管理':'子账号网络'
+  document.title=title
+  el('page-title').firstChild.textContent=title
+  el('site-section').hidden=view==='manage'
+  el('management').hidden=view==='settings'
+  el('open-management').hidden=view!=='settings'
+  el('back-to-settings').hidden=view!=='manage'
   el('back-to-host').hidden=window.parent!==window
+  document.body.dataset.view=view
 }
-el('open-management').onclick=()=>{showPage(true);el('back-to-settings').focus()}
+el('to-ticket').onclick=()=>{
+  if(mode==='manage' && new URLSearchParams(location.search).get('from')==='tickets'){
+    location.replace('?view=tickets')
+  }else if(document.documentElement.dataset.ticketPanelAvailable==='true'){
+    parent.postMessage('subaccount-panel-open',location.origin)
+  }else{
+    location.assign('?view=tickets&from='+viewMode)
+  }
+}
+el('open-management').onclick=()=>showPage('manage')
 function back(){
-  showPage(false)
+  showPage(settingsView)
   el('open-management').focus()
 }
 el('back-to-settings').onclick=back
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape' && !el('back-to-settings').hidden){
-    event.preventDefault()
-    event.stopPropagation()
-    back()
-  }
+  if(event.key==='Escape' && viewMode==='manage'){event.preventDefault();back()}
 })
-showPage(false)
+showPage(mode==='manage'?'manage':settingsView)
 
 const siteForm=el('site-form')
 const profileSelect=el('profile-select')
 let catalog
+const api=(route,body)=>request(route,body,catalog?.activeRevision)
 let editorVersion=0
 function editProfile(id) {
   editorVersion++
@@ -150,8 +119,6 @@ async function changeProfile(action) {
       el('login').reset()
       el('contact').reset()
       el('send').reset()
-      offerForm.reset()
-      grantId=undefined
       feedback('result','')
     }
     showSettings(settings,action==='remove'?settings.activeId:id ?? added?.id)
@@ -201,40 +168,12 @@ function showTransport(localRTC,peers) {
   el('peer').onchange=update
   update()
 }
-const offerForm=el('pretest')
-let grantId, currentRoom, supportsDirectTickets=false
-function showDelivery(){
-  const delivery=offerForm.elements.delivery.value
-  const named=delivery==='private-pretest'
-  el('ticket-holder').hidden=!named
-  offerForm.elements.holderSubId.disabled=!named
-  offerForm.elements.holderSubId.required=named
-  offerForm.querySelector('button').textContent=named?'签署零元预验邀请':delivery==='free-board'?'签发并发布免费门票':'签发领取码'
-}
-function clearTicketOutput(){
-  el('ticket-code-output').hidden=true
-  el('ticket-code').value=''
-  feedback('issue-result','')
-}
-offerForm.elements.delivery.onchange=showDelivery
-el('ticket-code').onclick=event=>event.target.select()
-function setTicketPermission(message){
-  offerForm.hidden=!!message
-  el('issue-status').textContent=message
-}
-async function refreshTicketPermission(suffix,n){
-  let message
-  try{
-    const permission=await api('issuing-permission'+suffix)
-    message=permission.canIssueTickets?'':messages['issuer-required']
-  }catch(err){message='签票资格查询失败，将自动重试。'+err.message}
-  if(n===epoch)setTicketPermission(message)
-}
-let epoch=0
+
+const account=()=>el('account').value
+let subjectKey='',epoch=0,accountKey
 async function refresh(){
   const n=++epoch,state=await api('state')
   if(n!==epoch)return
-  supportsDirectTickets=state.supportsDirectTickets===true
   el('version').textContent=state.version?'v'+state.version:''
   el('version').hidden=!state.version
   el('platform').textContent=state.configured?'账号平台 · '+state.platform:'登录前，请先保存注册子账号时使用的站点地址。'
@@ -262,27 +201,14 @@ async function refresh(){
     row.append(retry);return row
   }))
   select('account',state.accounts.map(a=>[a.subId,a.displayName || a.subId]))
+  accountKey='phone-subaccount/selected/'+state.platform
+  const savedAccount=sessionStorage.getItem(accountKey)
+  if(state.accounts.some(x=>x.subId===savedAccount))el('account').value=savedAccount
+
   const a=state.accounts.find(a=>a.subId===el('account').value)
   el('network').hidden=!a
-  const issueTicket=el('issue-ticket')
-  issueTicket.hidden=!a
-  if(issueTicket.dataset.account!==(a?.subId ?? '')){
-    issueTicket.open=false
-    issueTicket.dataset.account=a?.subId ?? ''
-    offerForm.reset()
-    showDelivery()
-    grantId=undefined
-    clearTicketOutput()
-    setTicketPermission('正在查询签票资格…')
-  }
-  currentRoom=a?.room
-  el('open-room').hidden=!!currentRoom
-  el('live-room').hidden=!currentRoom
-  if(currentRoom){
-    el('room-url').href=currentRoom.origin;el('room-url').textContent=currentRoom.origin
-    el('room-pin').textContent='证书 SHA-256 · '+currentRoom.certHash
-    el('room-chats').replaceChildren(...currentRoom.chats.map(m=>{const li=document.createElement('li');li.textContent=m.name+' · '+m.message;return li}))
-  }
+  subjectKey=a?JSON.stringify([state.platform,a.subId,a.peerId]):''
+  el('network').inert=false
   if(!a)return
   el('account-id').textContent=a.subId
   el('device').textContent=a.peerId
@@ -291,10 +217,10 @@ async function refresh(){
   el('reconnect').hidden=a.online
   el('session-expiry').textContent=a.expiresAt?new Date(a.expiresAt).toLocaleString():'重连时向后台查询'
   for(const box of el('network').querySelectorAll('section.card:not(:first-child)'))box.hidden=!a.online
-  if(!a.online){setTicketPermission('请在「当前设备」点击重连后签发门票。');return}
+  if(!a.online)return
   list('inbox',a.inbox.map(m=>[m.from+' · '+m.transport,m.text]),'暂无已收消息')
   const suffix='?'+new URLSearchParams({account:a.subId,activeRevision:state.activeRevision})
-  const [p,c,devices]=await Promise.all([api('peers'+suffix),api('contacts'+suffix),api('devices'+suffix),refreshTicketPermission(suffix,n)])
+  const [p,c,devices]=await Promise.all([api('peers'+suffix),api('contacts'+suffix),api('devices'+suffix)])
   if(n!==epoch)return
   const own=devices.items.filter(d=>!d.revokedAt && a.peerId!==a.subId+'/'+d.devicePub)
   el('own-devices-empty').hidden=own.length>0
@@ -322,24 +248,13 @@ async function refresh(){
   showTransport(a.webRTC,p.peers)
   list('contacts',c.items.map(v=>[v.hostSubId+' → '+v.guestSubId,v.acceptedAt?'已连接':'待接受']),'暂无联系人')
 }
-function bind(id,event,work){
-  el(id).addEventListener(event,async e=>{
-    e.preventDefault()
-    try{const result=await work();feedback('result',result||'');await refresh()}
-    catch(err){feedback('result',err.message,true)}
-  })
-}
+const bind=(id,event,work)=>bindAction(id,event,work,refresh,()=>subjectKey)
 bind('login','submit',async()=>{const form=el('login');const a=await api('login',fields(form));form.reset();return a.online?'设备登录成功':'已记住账号，可点击重连'})
-const account=()=>el('account').value
-bind('open-room','submit',async()=>{await api('room-open',{account:account(),...fields(el('open-room'))});return '房间已启动'})
-bind('close-room','click',async()=>{await api('room-close',{account:account()});return '房间已关闭'})
-bind('room-chat','submit',async()=>{await api('room-chat',{account:account(),...fields(el('room-chat'))});el('room-chat').reset()})
-el('use-room').onclick=()=>{
-  if(!currentRoom)return
-  for(const k of ['roomId','buildDigest','manifestDigest'])offerForm.elements[k].value=currentRoom[k]
-  grantId=undefined;clearTicketOutput();el('issue-ticket').open=true;offerForm.elements.label.focus()
+el('account').onchange=()=>{
+  sessionStorage.setItem(accountKey,account())
+  el('network').inert=true
+  refresh().catch(e=>feedback('result',e.message,true))
 }
-bind('account','change',async()=>{})
 bind('contact','submit',async()=>{await api('contacts',{account:account(),...fields(el('contact'))});return '联系人已更新'})
 bind('reconnect','click',async()=>{
   const button=el('reconnect')
@@ -350,49 +265,4 @@ bind('reconnect','click',async()=>{
 bind('logout','click',async()=>{await api('logout',{account:account()});return '已退出'})
 bind('connect','click',async()=>{await api('connect',{account:account(),peerId:el('peer').value});return '已请求建立直连'})
 bind('send','submit',async()=>{const form=el('send');const r=await api('send',{account:account(),peerId:el('peer').value,...fields(form)});form.reset();return '已发送 · '+r.transport})
-let polling=false
-async function poll(){
-  if(polling)return
-  polling=true
-  try{await refresh()}catch(err){feedback('result',err.message,true)}
-  finally{polling=false}
-}
-poll()
-setInterval(poll,3000)
-
-offerForm.addEventListener('input',()=>{grantId=undefined;clearTicketOutput()})
-offerForm.addEventListener('submit',async event=>{
-  event.preventDefault()
-  const button=offerForm.querySelector('button')
-  const issuer=account()
-  if(offerForm.hidden || button.disabled || el('issue-ticket').dataset.account!==issuer)return
-  const f=fields(offerForm)
-  if(!supportsDirectTickets && f.delivery!=='private-pretest'){
-    feedback('issue-result','当前 DSH 仍在运行旧版子账号插件，请重新启动 DSH 以加载免费门票签发功能。',true)
-    return
-  }
-  const start=Math.floor(Date.parse(f.start)/1000),end=Math.floor(Date.parse(f.end)/1000)
-  if(end<=start || end<=Date.now()/1000){
-    feedback('issue-result','结束时间须晚于开场时间和当前时间。',true)
-    return
-  }
-  grantId ||= crypto.randomUUID()
-  const submittedGrant=grantId
-  button.disabled=true
-  offerForm.inert=true
-  try{
-    const r=await api('pretest-offers',{...f,holderSubId:f.holderSubId?.trim(),grantId,account:issuer,notBefore:start,notAfter:end})
-    if(issuer===account() && submittedGrant===grantId){
-      offerForm.reset();showDelivery();grantId=undefined
-      clearTicketOutput()
-      if(r.mode==='free-board'){
-        feedback('issue-result','已发布至 Web 账号中心的「免费门票」。票号 '+r.ticketId)
-      }else if(r.mode==='bearer-ticket'){
-        el('ticket-code').value=r.claimCode
-        el('ticket-code-output').hidden=false
-        feedback('issue-result','请保存领取码。玩家可登录「我的门票」凭码领取。')
-      }else feedback('issue-result','已签发预验邀请 · '+r.offerId+'。玩家可以在「我的门票」领取。')
-    }
-  }catch(err){if(issuer===account())feedback('issue-result',err.message,true)}
-  finally{button.disabled=false;offerForm.inert=false}
-})
+pollPanel(refresh)

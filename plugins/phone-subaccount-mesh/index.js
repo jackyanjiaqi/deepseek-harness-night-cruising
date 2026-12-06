@@ -9,12 +9,13 @@ import { digest, problem, signIn, checkAccessToken } from './src/identity.js'
 import manifest from './package.json' with {type:'json'}
 import { discoverSite, readSettings, siteDispatcher, siteProfile, siteSettings, writeSettings } from './src/settings.js'
 import { RememberedSessions, exchange, unlockDevice } from './src/remembered.js'
+import {CardTable} from './src/card-game.js'
 import { NetworkClient } from './src/network.js'
 
 export const name = 'phone-subaccount-mesh'
 export const inject = []
 const prefix = '/phone-subaccount-mesh'
-const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/style.css',['style.css','text/css']]])
+const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/style.css',['style.css','text/css']]])
 
 async function readJson(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw problem(415,'json-required')
@@ -245,6 +246,16 @@ export class Runtime {
   }
   async route(method,route,query,body) {
     if (route === '/api/state' && method === 'GET') return {version:manifest.version,supportsDirectTickets:true,configured:!!this.config,platform:this.config?.origin,activeRevision:this.config?.revision,sessionNotice:this.sessionNotice,pendingAccounts:[...this.unverified.values()].map(id=>({subId:id.subId,displayName:id.displayName,busy:this.pending.has('refresh/'+id.subId)})),accounts:[...this.clients.values()].map(c=>c.state())}
+    if (route === '/api/ticket-state' && method === 'GET') {
+      return {
+        version:manifest.version, supportsDirectTickets:true, configured:!!this.config,
+        platform:this.config?.origin, activeRevision:this.config?.revision,
+        accounts:[...this.clients.values()].map(client=>({
+          subId:client.id.subId, displayName:client.id.displayName, devicePub:client.id.devicePub,
+          online:!!client.presence, roomUpdate:client.roomUpdate, room:client.room?.epoch?client.room.state():null
+        }))
+      }
+    }
     if (route === '/api/config' && method === 'GET') return this.settingsState()
     if (route === '/api/config' && method === 'POST') return this.configureSite(body)
     if (!this.config) throw problem(503,'platform-unconfigured')
@@ -271,15 +282,27 @@ export class Runtime {
     if(!client.presence)throw problem(409,'mesh-offline')
     if (route === '/api/issuing-permission' && method === 'GET') {
       const account=await client.api('/account/me')
-      return {canIssueTickets:account.canIssueTickets===true}
+      const {avatar}=await client.api('/account/avatar')
+      return {canIssueTickets:account.canIssueTickets===true,...(avatar?{avatar}:{})}
     }
     if (route === '/api/peers' && method === 'GET') return {peers:(await client.peers()).map(({peerId,subId,domainId,webRTC})=>({peerId,subId,domainId,webRTC}))}
     if (route === '/api/devices' && method === 'GET') return client.api('/account/devices')
     if (route === '/api/device-trust' && method === 'POST') return client.api('/mesh/device-trust',{devicePub:body.devicePub,trusted:body.trusted})
     if (route === '/api/contacts' && method === 'GET') return client.api('/mesh/contacts')
     if (route === '/api/contacts' && method === 'POST') return client.api('/mesh/contacts',{subId:body.subId,action:body.action})
-    if (route==='/api/room-open' && method==='POST')return client.openRoom(body.roomId,body.origin?.trim())
-    if (route==='/api/room-close' && method==='POST')return client.closeRoom()
+    if(route==='/api/issued-tickets' && method==='GET')return client.api('/account/issued-tickets')
+    if(route==='/api/room-registered' && method==='POST')return client.api('/host/rooms/registered',{roomId:body.roomId})
+    if(method==='POST' && ['/api/room-close','/api/room-chat','/api/pretest-offers','/api/trial'].includes(route)){
+      const room=client.room
+      if(!room?.epoch || room.closed || body.epoch!==room.epoch || body.activityId!==room.activityId || body.devicePub!==client.id.devicePub)throw problem(409,'room-reconnected')
+      if(route==='/api/trial'){
+        if(body.reset || !room.trial)room.trial=new CardTable()
+        if(body.card!==undefined)room.trial.play(body.card,body.version)
+        return {cards:room.trial.cards,version:room.trial.version}
+      }
+    }
+    if (route==='/api/room-open' && method==='POST')return client.openRoom(body.roomId,body.origin?.trim(),body)
+    if (route==='/api/room-close' && method==='POST')return client.closeRoom('host-interrupted')
     if (route==='/api/room-chat' && method==='POST'){
       if(!client.room?.epoch)throw problem(409,'room-offline')
       client.room.chat(client.id.displayName||client.id.subId,body.message);return {ok:true}
@@ -315,8 +338,19 @@ export function apply(ctx,options={}) {
         const url = new URL(req.url,'http://localhost')
         if (url.pathname === prefix) {res.writeHead(302,{Location:prefix+'/'});res.end();return}
         const route = url.pathname.slice(prefix.length)
+        if(req.method==='GET' && route==='/preview'){
+          const room=runtime.clients.get(url.searchParams.get('account'))?.room
+          if(!room?.epoch || room.epoch!==url.searchParams.get('epoch'))throw problem(409,'room-reconnected')
+          const nonce=randomUUID()
+          res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts`)
+          const html=room.files.get('/').toString().replace('<title>', '<meta name="room-platform" content="'+(req.socket.encrypted?'https':'http')+'://'+new URL('http://'+req.headers.host).host+'"><title>')
+            .replace('<link rel="stylesheet" href="/room.css">',()=>'<style nonce="'+nonce+'">'+room.files.get('/room.css')+'</style>')
+            .replace(/<script type="module" src="(\/wire.js|\/room.js)"><\/script>/g,(_,file)=>'<script type="module" nonce="'+nonce+'" src="data:text/javascript;base64,'+room.files.get(file).toString('base64')+'"></script>')
+          res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return
+        }
         if(req.method === 'GET' && assets.has(route)){
-          const [file,type] = assets.get(route)
+          const [asset,type] = assets.get(route)
+          const file=route==='/' && url.searchParams.get('view')==='tickets'?'tickets.html':asset
           res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
           res.end(readFileSync(new URL('./web/'+file,import.meta.url)));return
         }

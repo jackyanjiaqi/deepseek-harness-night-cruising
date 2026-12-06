@@ -24,6 +24,14 @@ main { max-width: 760px; margin: 24px auto; padding: 4px 16px 24px; }
 .embedded, .embedded body { background: transparent; }
 .embedded main { margin: 0; padding: 4px 2px 12px; }
 
+.ticket-panel main, body[data-view="tickets"] main {
+  max-width: 824px;
+  margin: 0 auto;
+  padding: clamp(18px, 2.5vw, 28px) clamp(16px, 4vw, 32px) 32px;
+}
+#live-room { min-width: 0; overflow-wrap: anywhere; }
+#room-digests { white-space: pre-wrap; }
+
 .page-head, nav, .card-head, .import-row, .actions, .control-line, .inline-form {
   display: flex; align-items: center; gap: 10px;
 }
@@ -114,3 +122,5 @@ h3 { margin: 2px 0 6px; }
   .actions { gap: 6px; }
   .actions p { flex-basis: 100%; }
 }
+#account-cards{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}#account-cards button{display:flex;align-items:center;gap:6px;min-height:40px}#account-cards [aria-pressed=true]{outline:2px solid var(--focus)}#account-cards img{width:26px;height:26px;border-radius:50%}#account-admin{margin:10px 0}#live-frame{display:block;width:100%;height:440px;border:1px solid var(--border);border-radius:10px}
+#issuer-notice:not(:empty) { margin: 0 0 12px; }

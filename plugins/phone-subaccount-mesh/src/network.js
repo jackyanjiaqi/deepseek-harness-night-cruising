@@ -1,9 +1,8 @@
 import {GameRoom} from './game-room.js'
-import {roomIdentity} from './room-identity.js'
 import { WorkspaceReads } from './workspaces.js'
 import {WebSocket} from 'undici'
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
-import { canonical } from './domain.js'
+import { canonical,verifyPlatformRecord } from './domain.js'
 import { encodedKey, problem, proof, request } from './identity.js'
 import { checkPresence, frameCrypto, hello } from './channel.js'
 import { DirectLink, rtcAvailable } from './rtc.js'
@@ -23,30 +22,61 @@ export class NetworkClient {
   state() {
     return {subId:this.id.subId,displayName:this.id.displayName,domainId:this.id.domainId,peerId:this.id.peerId,online:!!this.presence,
       expiresAt:this.id.expiresAt,remembered:!!this.id.sealed,
-      room:this.room?.epoch?this.room.state():null,webRTC:rtcAvailable,inbox:[...this.inbox],directPeers:[...this.links].filter(([,v])=>v.link.ready).map(([id])=>id)}
+      roomUpdate:this.roomUpdate,room:this.room?.epoch?this.room.state():null,webRTC:rtcAvailable,inbox:[...this.inbox],directPeers:[...this.links].filter(([,v])=>v.link.ready).map(([id])=>id)}
   }
-  async openRoom(roomId,origin) {
+  async openRoom(roomId,origin,options={}) {
+    if(options.move && this.room?.epoch){
+      const current=this.room
+      if(current.roomId!==roomId || options.activityId!==current.activityId || options.expectedEpoch!==current.epoch || this.candidate)throw problem(409,'room-reconnected')
+      const candidate=new GameRoom(this,roomId);this.candidate=candidate
+      const target=new URL(origin || current.origin)
+      const samePort=Number(process.env.NC_ROOM_PORT??(target.port||443))===current.probeDeployment.listenPort
+      try{
+        if(samePort)await current.suspendListener()
+        const result=await candidate.start(origin,options)
+        if(this.room!==current)throw problem(409,'room-reconnected')
+        this.room=candidate
+        await current.stop().catch(()=>{})
+        return result
+      }catch(err){
+        await candidate.stop().catch(()=>{})
+        if(samePort && this.room===current)await current.resumeListener()
+        throw err
+      }
+      finally{this.candidate=null}
+    }
     if(this.room)throw problem(409,'room-already-open')
     const room=new GameRoom(this,roomId)
     this.room=room
-    try{return await room.start(origin)}catch(err){await room.stop().catch(()=>{});if(this.room===room)this.room=null;throw err}
+    try{return await room.start(origin,options)}catch(err){await room.stop().catch(()=>{});if(this.room===room)this.room=null;throw err}
   }
-  async closeRoom(){
+  async closeRoom(reason){
     const room=this.room;this.room=null
-    if(room)await room.stop()
+    if(room)await room.stop(reason)
     return {ok:true}
   }
   async offerPretest(input) {
     const live=this.room?.epoch && this.room.roomId===input.roomId ? this.room : null
-    if(live && (live.buildDigest!==input.buildDigest || live.manifestDigest!==input.manifestDigest))throw problem(409,'room-deployment-mismatch')
-    const identity=live?.identity ?? await roomIdentity(this,input.roomId)
+    if(!live)throw problem(409,'room-offline')
+    if(input.epoch!==undefined && input.epoch!==live.epoch)throw problem(409,'room-reconnected')
+    if(live.buildDigest!==input.buildDigest || live.manifestDigest!==input.manifestDigest)throw problem(409,'room-deployment-mismatch')
+    const identity=live.identity
     const purpose=input.delivery==='free-board'?'subaccount/issue-free-board':
       input.delivery==='bearer-ticket'?'subaccount/issue-bearer-ticket':'subaccount/issue-private-pretest'
-    const g = {v:2,roomCert:identity.roomCert,purpose,grantId:input.grantId,
+    const g = {v:3,activityId:live.activityId,epoch:live.epoch,roomCert:identity.roomCert,purpose,grantId:input.grantId,
       roomAccountId:this.id.subId,domainId:this.id.domainId,hostId:this.id.devicePub,
       roomId:input.roomId,holderSubId:purpose==='subaccount/issue-private-pretest'?input.holderSubId:null,label:input.label,
       notBefore:input.notBefore,notAfter:input.notAfter,buildDigest:input.buildDigest,manifestDigest:input.manifestDigest}
     return this.api('/host/pretest-offers',{grant:g,roomSig:identity.sign('room/issue/v1',g),sig:proof(this.id.privateKey,canonical(g))})
+  }
+  async syncRoomUpdates(){
+    const {items}=await this.api('/account/room-updates')
+    for(const update of items){
+      const ticket=verifyPlatformRecord(update.ticket,this.config.pin,'dsh-room-certificate','ticket/publish')
+      if(ticket.ticketId!==update.ticketId || ticket.activityId!==update.activityId || ticket.version!==Number(update.version))throw problem(403,'room-certificate-mismatch')
+      await this.api('/account/room-updates/ack',{ticketId:ticket.ticketId,version:ticket.version})
+      this.roomUpdate='门票已更新 · '+ticket.roomId
+    }
   }
   async start() {
     if (this.stopped) throw problem(503,'mesh-stopped')
@@ -71,6 +101,7 @@ export class NetworkClient {
         try {
           const frame = JSON.parse(data)
           if (this.presence) {
+            if (frame.type === 'room-updated')this.enqueue(()=>this.syncRoomUpdates())
             if (frame.type === 'peers-changed') this.enqueue(()=>this.connectOwnDevices())
             if (frame.type === 'ticket-challenge') {
               const {subject,requestId}=frame
@@ -94,6 +125,7 @@ export class NetworkClient {
             if (p.peerId !== this.id.peerId || p.challenge !== this.challenge || p.xpk !== encodedKey(this.ephemeral.publicKey)) throw Error('mesh-binding')
             this.iceServers=this.config.iceServers?.length ? this.config.iceServers : (frame.stunServers || [])
             this.presence = p
+            this.enqueue(()=>this.syncRoomUpdates())
             finish(resolve)
           } else throw Error('unexpected-handshake')
         } catch (e) {finish(()=>reject(e));socket.close()}

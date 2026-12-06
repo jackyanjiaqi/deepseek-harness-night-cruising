@@ -1,6 +1,7 @@
 const {seal,unseal}=window.ticketRoomWire
 const $=id=>document.getElementById(id)
 const platform=document.querySelector('meta[name=room-platform]').content
+let preview=false
 let service,hello,key,seq,joined=false,chain=Promise.resolve(),pc,dc,pending,boardVersion
 async function api(path,body){
   const r=await fetch(service+path,{method:'POST',credentials:'omit',redirect:'error',
@@ -26,6 +27,10 @@ function resetRTC(){
   old?.close()
 }
 function command(value,forceHTTPS=false){
+  if(preview){
+    if(value.action==='play')parent.postMessage({type:'trial-play',card:value.card,version:value.version},platform)
+    return Promise.resolve()
+  }
   const run=chain.then(async()=>{
     const n=++seq, outbound=await seal(key,hello.nonce,n,'player',value)
     let frame
@@ -42,6 +47,14 @@ function command(value,forceHTTPS=false){
   chain=run.catch(()=>{});return run
 }
 addEventListener('message',e=>{
+  if(e.source===parent && e.origin===platform && ['trial-state','live-state'].includes(e.data?.type) && !joined){
+    preview=true;show(e.data.state);$('inside').hidden=false;$('send').hidden=true;$('rtc').hidden=true
+    const live=e.data.type==='live-state'
+    $('title').textContent=live?'正式牌桌':'本机试玩';$('carrier').textContent=live?'房主预览':'独立测试局'
+    document.querySelector('header>span').textContent=live?'房主预览':'本机试玩'
+    if(live)for(const button of $('cards').children)button.disabled=true
+    return
+  }
   if(joined || e.source!==parent || e.origin!==platform || e.data?.type!=='room-session')return
   const session=e.data
   joined=true;service=session.origin;hello=session.hello;seq=session.seq;key=session.key
@@ -51,15 +64,16 @@ addEventListener('message',e=>{
     if(!joined)return
     try{await command({action:'read'})}catch(err){
       report(err)
-      if(/room-ticket-unavailable|invalid-room-pass|invalid-room-frame|unauthenticated|room-seat-unavailable|room-deployment-mismatch/.test(err.message)){
-        joined=false;resetRTC();$('inside').replaceChildren();$('inside').hidden=true;return
-      }
+      joined=false;resetRTC();$('inside').hidden=true
+      parent.postMessage({type:'room-lost'},platform);return
     }
     setTimeout(refresh,2200)
   }
   setTimeout(refresh,2200)
 })
-$('send').onsubmit=async e=>{e.preventDefault();const input=$('send').querySelector('input');try{await command({action:'chat',message:input.value});input.value=''}catch(e){report(e)}}
+const sendMessage=async e=>{e.preventDefault();const input=$('send').querySelector('input');try{await command({action:'chat',message:input.value});input.value=''}catch(e){report(e)}}
+$('send').querySelector('button').onclick=sendMessage
+$('send').querySelector('input').onkeydown=e=>{if(e.key==='Enter' && !e.isComposing)sendMessage(e)}
 $('rtc').onclick=async()=>{
   if(pc)return
   const connection=new RTCPeerConnection();pc=connection

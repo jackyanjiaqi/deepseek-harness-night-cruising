@@ -1,0 +1,73 @@
+export const el = id=>document.getElementById(id)
+export const fields = form=>Object.fromEntries(new FormData(form))
+export function feedback(id,text,error=false) {
+  const output=el(id)
+  output.textContent=text
+  output.toggleAttribute('data-error',error)
+}
+export async function request(route,body,activeRevision){
+  const res=await fetch('./api/'+route,{method:body?'POST':'GET',headers:body?{'content-type':'application/json'}:{},body:body&&JSON.stringify(route==='config'?body:{...body,activeRevision})})
+  const data=await res.json()
+  if(!res.ok)throw Error(messages[data.code] || data.code)
+  return data
+}
+export const messages = {
+  'room-reconnected':'房间已重连，请刷新并核对本场。',
+  'room-already-registered':'房间 ID 已有活动，请恢复原活动，或为独立活动填写新的房间 ID。',
+  'room-activity-review':'原活动记录有歧义，请先由平台核对。',
+  'room-state-unavailable':'缺少可验证的原牌局，需平台核对。',
+  'EADDRINUSE':'登记端口正在使用，请恢复原端口或申请故障换线。',
+  'room-recheck-failed':'候选线路复检失败，原登记保持有效。',
+  'issuer-required':'后台已关闭这个子账号的门票签发权。',
+  'own-ticket':'不能邀请当前签发账号领取自己的门票，请填写另一个子账号 ID。',
+  'holder-not-found':'未找到可领票的玩家，请核对同一后台的玩家子账号 ID。',
+  'expired':'场次已经结束，请调整结束时间。',
+  'invalid-room-origin':'请填写完整的 HTTPS 源（含端口，不含路径），与账号后台使用不同主机名。地址须在房间证书的 SAN 中。',
+  'invalid-room-certificate':'房间证书需为有效的 P-256 证书，并覆盖整段票期。',
+  'room-publisher-update-required':'请重载子账号插件后重新开房。',
+  'room-deployment-mismatch':'摘要与已部署房间不一致，请点击「用本场证书和摘要签票」。',
+  'room-already-open':'请先关闭当前房间。',
+  'invalid-grant':'请核对房间 ID、两项摘要和场次时间，结束时间须在房主账号有效期内。',
+  'server-refresh-required':'后台不支持设备签名恢复登录，请更新后台。',
+  'server-expiry-required':'后台未返回登录会话截止时间，请更新子账号后台。',
+  'invalid-session-response':'后台返回的登录凭据无效。',
+  'remembered-session-expired':'登录已失效，请重新输入账号和口令。',
+  'reconnect-in-progress':'正在重连，请稍候。',
+  'mesh-offline':'设备已离线，请点击重连。',
+  'device-limit':'该站点使用旧版设备数量规则，请更新子账号后端。',
+  'invalid-platform-origin':'请输入完整的 HTTPS 站点地址，可填写站点根地址或 /account-center/ 地址。本机回环地址也支持 HTTP。',
+  'platform-key-unavailable':'站点未提供签名公钥。请确认站点地址，或展开「平台签名公钥」导入该站点提供的公钥。',
+  'platform-key-changed':'该站点公布的公钥与已保存的公钥不同。请核实站点更换密钥后，手动导入新公钥。',
+  'invalid-platform-key':'平台签名公钥无效。请选择 Ed25519 公钥文件或粘贴其公开内容。',
+  'invalid-tls-certificate':'TLS 证书无效。可导入 PEM 或 DER 公开证书，也可粘贴 PEM 文本。',
+  'tls-requires-https':'使用 TLS 证书时，站点地址须为 HTTPS。',
+  'site-in-use':'请等待正在进行的登录完成。修改当前后台的地址或证书前，请先退出已登录的子账号。',
+  'duplicate-profile':'这个地址和签名公钥已保存，请选择对应的后台。',
+  'unknown-profile':'后台已被移除，请刷新列表。',
+  'active-profile':'请先启用另一个后台，再移除此项。',
+  'settings-changed':'站点配置已被其他窗口更改，请刷新后确认站点并重试。',
+  'platform-tls-failed':'站点 TLS 证书校验失败，请核对地址和受信任的 TLS 证书。',
+  'platform-signature-invalid':'平台签名校验失败，请核对该站点的 Ed25519 公钥。',
+  'platform-unreachable':'无法连接子账号平台，请检查站点地址和网络。'
+}
+
+export function bindAction(id,event,work,refresh,currentOwner){
+  el(id).addEventListener(event,async e=>{
+    e.preventDefault()
+    const owner=currentOwner()
+    try{const result=await work();if(owner===currentOwner())feedback('result',result||'');await refresh()}
+    catch(err){if(owner===currentOwner())feedback('result',err.message,true)}
+  })
+}
+
+export function pollPanel(refresh){
+  let polling=false
+  async function poll(){
+    if(polling)return
+    polling=true
+    try{await refresh()}catch(err){feedback('result',err.message,true)}
+    finally{polling=false}
+  }
+  poll()
+  setInterval(poll,3000)
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>子账号签票</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-view="tickets">
+<main>
+  <header class="page-head">
+    <div class="identity">
+      <h1>子账号签票<span id="version" class="version" hidden></span></h1>
+      <p class="platform" id="platform" role="status"></p>
+    </div>
+    <nav aria-label="页面导航"><button id="ticket-settings" type="button">前往设备管理</button> <button id="panel-back" type="button">返回</button></nav>
+  </header>
+  <section aria-labelledby="issuer-heading">
+    <h2 id="issuer-heading">签发身份</h2>
+    <div id="account-cards" role="group" aria-labelledby="issuer-heading"></div>
+    <p id="issuer-notice" class="hint" role="status">正在读取签发身份…</p>
+  </section>
+  <p id="result" role="status"></p>
+  <div id="ticket-workflow" hidden>
+    <section class="card">
+      <header class="card-head"><h2>发布 HTTPS 房间</h2></header>
+      <div class="fields"><form id="open-room" class="inline-form"><label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_\-]+" maxlength="100"></label><label>对外 HTTPS 地址（可选）<input name="origin" type="url" placeholder="https://房主地址:9443"></label><label>发布方式<select name="mode"><option value="restore">启动或恢复原房间</option><option value="new">另开独立活动</option><option value="move">申请故障换线</option></select></label><label><input type="checkbox" name="rotateCredential">更新房间凭据</label><label>换线原因<input name="reason" maxlength="500"></label><button>发布房间</button></form>
+      <div id="live-room" hidden><p><a id="room-url" target="_blank" rel="noopener noreferrer"></a></p><p id="room-listener" class="hint"></p><details><summary>部署摘要</summary><pre id="room-digests"></pre></details><p id="room-pin" class="hint"></p>
+      <button id="use-room">用本场证书和摘要签票</button> <button id="change-line">申请故障换线</button> <button id="close-room">中断直播</button><p id="table-state"></p><button id="trial">本机试玩</button><iframe id="live-frame" title="正式牌桌" sandbox="allow-scripts"></iframe>
+      <ul id="room-chats" class="entries"></ul><form id="room-chat" class="inline-form"><label class="growing">房主消息<input name="message" maxlength="1000" required></label><button>发送到房间</button></form></div>
+      <p class="hint">留空仅本机访问。跨设备测试请填写玩家能访问的房主地址和端口，使用与账号后台不同的主机名。房间仅在持票设备通过验证并核销后下发网页和游戏资源。直接打开地址会收到 403。</p></div></section>
+    <details id="issue-ticket" class="card ticket" hidden>
+      <summary>签发门票</summary>
+      <p class="hint" id="official-review" role="status" hidden></p>
+      <p class="hint" id="issue-status" role="status"></p>
+      <form id="pretest" hidden>
+        <div class="fields paired">
+          <label class="wide">发放方式<select name="delivery"><option value="free-board">免费门票布告板</option><option value="bearer-ticket">凭码领取</option><option value="private-pretest">定向预验邀请</option></select></label>
+          <label>游戏名称<input name="label" required maxlength="120"></label>
+          <label>房间 ID<input name="roomId" required maxlength="100" pattern="[A-Za-z0-9_\-]+"></label>
+          <label class="wide" id="ticket-holder" hidden>玩家子账号 ID<input name="holderSubId" disabled maxlength="100"></label>
+          <label>游戏构建 SHA-256<input name="buildDigest" required pattern="[0-9a-f]{64}"></label>
+          <label>资源清单 SHA-256<input name="manifestDigest" required pattern="[0-9a-f]{64}"></label>
+          <label>开场时间<input name="start" type="datetime-local" required></label>
+          <label>结束时间<input name="end" type="datetime-local" required></label>
+        </div>
+        <p id="issue-summary" class="hint"></p><footer class="actions"><button class="primary">签发并发布免费门票</button></footer>
+      </form>
+      <button type="button" id="query-issue">查询签发结果</button><p class="hint" id="issue-result" role="status"></p>
+      <label id="ticket-code-output" hidden>领取码（复制给玩家）<input id="ticket-code" readonly autocomplete="off"></label>
+    </details>
+  </div>
+</main>
+<script type="module" src="./tickets.js"></script>
+</body>
+</html>

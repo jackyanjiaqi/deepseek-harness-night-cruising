@@ -14,7 +14,7 @@
       <p class="platform" id="platform" role="status">正在读取账号平台…</p>
     </div>
     <nav id="navigation" aria-label="页面导航">
-      <a class="text-action" id="back-to-host" href="/">返回 DSH</a>
+      <button id="to-ticket" type="button">去签票</button><a class="text-action" id="back-to-host" href="/">返回 DSH</a>
       <button type="button" class="button" id="open-management" hidden>设备管理 <span aria-hidden="true">→</span></button>
       <button type="button" class="button" id="back-to-settings" hidden><span aria-hidden="true">←</span> 返回站点与证书</button>
     </nav>
@@ -68,7 +68,7 @@
     </form>
   </section>
 
-  <div id="management" hidden>
+  <div id="management" hidden><details id="account-admin"><summary>账号管理</summary>
     <section class="card">
       <header class="card-head"><h2>登录已有子账号</h2></header>
       <form id="login">
@@ -79,7 +79,7 @@
         <footer class="actions"><button id="sign-in" class="primary" disabled>登录此设备</button></footer>
       </form>
     </section>
-    <p id="result" role="status"></p>
+    </details><p id="result" role="status"></p>
 
     <p id="session-notice" role="status"></p>
     <div id="pending-accounts"></div>
@@ -94,33 +94,6 @@
         </div>
         <footer class="actions"><button id="reconnect" type="button" hidden>重连</button><button id="logout" type="button">退出此账号</button></footer>
       </section>
-
-      <section class="card">
-        <header class="card-head"><h2>发布 HTTPS 房间</h2></header>
-        <div class="fields"><form id="open-room" class="inline-form"><label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_\-]+" maxlength="100"></label><label>对外 HTTPS 地址（可选）<input name="origin" type="url" placeholder="https://房主地址:9443"></label><button>启动聊天与牌桌</button></form>
-        <div id="live-room" hidden><p><a id="room-url" target="_blank" rel="noopener noreferrer"></a></p><p id="room-pin" class="hint"></p>
-        <button id="use-room">用本场证书和摘要签票</button> <button id="close-room">关闭房间</button>
-        <ul id="room-chats" class="entries"></ul><form id="room-chat" class="inline-form"><label class="growing">房主消息<input name="message" maxlength="1000" required></label><button>发送到房间</button></form></div>
-        <p class="hint">留空仅本机访问。跨设备测试请填写玩家能访问的房主地址和端口，使用与账号后台不同的主机名。房间仅在持票设备通过验证并核销后下发网页和游戏资源。直接打开地址会收到 403。</p></div></section>
-      <details id="issue-ticket" class="card ticket" hidden>
-        <summary>签发门票</summary>
-        <p class="hint" id="issue-status" role="status"></p>
-        <form id="pretest" hidden>
-          <div class="fields paired">
-            <label class="wide">发放方式<select name="delivery"><option value="free-board">免费门票布告板</option><option value="bearer-ticket">凭码领取</option><option value="private-pretest">定向预验邀请</option></select></label>
-            <label>游戏名称<input name="label" required maxlength="120"></label>
-            <label>房间 ID<input name="roomId" required maxlength="100" pattern="[A-Za-z0-9_\-]+"></label>
-            <label class="wide" id="ticket-holder" hidden>玩家子账号 ID<input name="holderSubId" disabled maxlength="100"></label>
-            <label>游戏构建 SHA-256<input name="buildDigest" required pattern="[0-9a-f]{64}"></label>
-            <label>资源清单 SHA-256<input name="manifestDigest" required pattern="[0-9a-f]{64}"></label>
-            <label>开场时间<input name="start" type="datetime-local" required></label>
-            <label>结束时间<input name="end" type="datetime-local" required></label>
-          </div>
-          <footer class="actions"><button class="primary">签发并发布免费门票</button></footer>
-        </form>
-        <p class="hint" id="issue-result" role="status"></p>
-        <label id="ticket-code-output" hidden>领取码（复制给玩家）<input id="ticket-code" readonly autocomplete="off"></label>
-      </details>
 
       <section class="card">
         <header class="card-head"><h2>同账号设备</h2></header>

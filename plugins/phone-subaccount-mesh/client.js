@@ -3,7 +3,9 @@ window.__ModuleLoader__.load({
   factory(require) {
     const {createElement: h, useEffect, useRef, useSyncExternalStore} = require('react')
     const namespace = 'phoneSubaccountMesh'
-    const panelId = 'account-mesh'
+    const primaryPanel = 'account-mesh'
+    const panelId = 'phone-subaccount-tickets'
+    const settingsId = 'phone-subaccount-mesh'
     const page = '/phone-subaccount-mesh/'
 
     return {
@@ -11,10 +13,10 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(namespace, 'zh', {
-          title: '子账号网络', primary: '打开主账号网络面板', site: '站点与证书'
+          title: '子账号网络', primary: '打开主账号网络面板', site: '站点与证书', manage:'设备管理', tickets:'子账号签票'
         }))
         ctx.effect(() => ctx.locale.register(namespace, 'en', {
-          title: 'Subaccount network', primary: 'Open primary account network', site: 'Site and certificates'
+          title: 'Subaccount network', primary: 'Open primary account network', site: 'Site and certificates', manage:'Device management', tickets:'Subaccount tickets'
         }))
         const t = ctx.locale.bind(namespace)
 
@@ -22,9 +24,22 @@ window.__ModuleLoader__.load({
         const subscribe = listener => ctx.slots.subscribe?.('main', listener) ?? (() => {})
         const layout = () => ctx.get?.('layout')
         const hasPrimaryPanel = () => typeof layout()?.selectPanel === 'function' &&
-          !!ctx.slots.entriesOfSlot?.('main').some(entry => entry.options.key === panelId)
+          !!ctx.slots.entriesOfSlot?.('main').some(entry => entry.options.key === primaryPanel)
 
-        function SitePage() {
+        let openDeviceSettings=false
+        let previousPanel=null
+        ctx.inject?.(['layout'],child=>child.effect(()=>{
+          const info=child.layout?.panelInfo
+          if(!info?.subscribe)return
+          let last=info.getSnapshot().activePanelId
+          return info.subscribe(()=>{
+            const active=info.getSnapshot().activePanelId
+            if(active===panelId && last!==panelId)previousPanel=last
+            last=active
+          })
+        }))
+        function SitePage({initialView='settings',close}={}) {
+          const ticketPanel=initialView==='tickets'
           const ref = useRef(null)
           useEffect(() => {
             const frame = ref.current
@@ -50,7 +65,11 @@ window.__ModuleLoader__.load({
               const main = doc?.querySelector('main')
               if (!main) return
               doc.documentElement.classList.add('embedded')
+              doc.documentElement.dataset.ticketPanelAvailable=String(!ticketPanel && typeof layout()?.selectPanel==='function' &&
+                !!ctx.slots.entriesOfSlot?.('main')?.some(entry=>entry.options.key===panelId))
+              doc.documentElement.classList.toggle('ticket-panel', ticketPanel)
               syncTheme()
+              if(ticketPanel)return
               const fit = () => { frame.style.height = Math.ceil(main.getBoundingClientRect().height)+'px' }
               sizeObserver = new ResizeObserver(fit)
               sizeObserver.observe(main)
@@ -59,36 +78,78 @@ window.__ModuleLoader__.load({
             const themeObserver = new MutationObserver(syncTheme)
             themeObserver.observe(document.body, {attributes:true})
             themeObserver.observe(document.documentElement, {attributes:true})
+            function navigate(event){
+              if(event.source!==frame.contentWindow || event.origin!==location.origin)return
+              if(event.data==='subaccount-open-device-settings' && ticketPanel){
+                const shell=ctx.slots.entriesOfSlot?.('sidebar.settings')?.[0]
+                const section=ctx.slots.entriesOfSlot?.('settings.section')?.some(entry=>entry.options.id===settingsId)
+                // Both rc.5 shells expose their mounted Settings instance through this slot.
+                const actions=section && shell?.store?.create?.()?.actions
+                if(typeof actions?.openSection==='function'){
+                  openDeviceSettings=true
+                  actions.openSection(settingsId)
+                }else{
+                  frame.contentWindow.location.assign(page+'?view=manage&from=tickets')
+                }
+                return
+              }
+              if(event.data==='subaccount-panel-back' && ticketPanel){
+                const available=ctx.slots.entriesOfSlot?.('main')||[]
+                layout()?.selectPanel(available.some(e=>e.options.key===previousPanel)?previousPanel:null)
+              }
+              if(event.data==='subaccount-panel-open' && !ticketPanel && layout()?.selectPanel && ctx.slots.entriesOfSlot?.('main')?.some(e=>e.options.key===panelId)){
+                const active=layout().panelInfo?.getSnapshot?.()?.activePanelId
+                if(active!==panelId){
+                  previousPanel=active??null
+                  layout().selectPanel(panelId)
+                }
+                close?.()
+              }
+            }
+            window.addEventListener('message',navigate)
             frame.addEventListener('load', fitPage)
             fitPage()
             return () => {
+              window.removeEventListener('message',navigate)
               frame.removeEventListener('load', fitPage)
               sizeObserver?.disconnect()
               themeObserver.disconnect()
             }
           }, [])
           return h('iframe', {
-            ref, src: page+'?view=settings', title: t('site'),
-            style: {display:'block', width:'100%', height:'340px', border:0}
+            ref, src: page+'?view='+initialView, title: t(initialView==='settings'?'site':initialView),
+            style: {display:'block', width:'100%', height:ticketPanel?'100%':'340px', border:0}
           })
         }
         function Settings({close}) {
+          const initialView=useRef(openDeviceSettings?'manage':'settings')
+          useEffect(()=>{openDeviceSettings=false},[])
           const primary = useSyncExternalStore(subscribe, hasPrimaryPanel, () => false)
-          return h('section', null, h(SitePage),
+          return h('section', null, h(SitePage,{close,initialView:initialView.current}),
             primary && h('button', {type: 'button', style: {
               font: 'inherit', fontSize: '12px', lineHeight: '20px', cursor: 'pointer',
               color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-layer-1)',
               border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '7px', padding: '3px 10px'
             }, onClick() {
               if (hasPrimaryPanel()) {
-                layout().selectPanel(panelId)
+                layout().selectPanel(primaryPanel)
                 close?.()
               }
             }}, t('primary')))
         }
 
+        ctx.slots.inject('sidebar.panellist',()=>ctx.slots.register({
+          name:'sidebar.panellist',id:panelId,order:31,locale:namespace,label:()=>t('tickets')
+        },({size=16})=>h('svg',{viewBox:'0 0 24 24',width:size,height:size,fill:'none',stroke:'currentColor',strokeWidth:1.6,'aria-hidden':true},
+          h('path',{d:'M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z M15 7v3m0 3v3'}))))
+        ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:panelId,locale:namespace,label:()=>t('tickets')},
+          ()=>h('div',{style:{display:'grid',height:'100%',gridTemplateRows:'auto minmax(0, 1fr)'}},
+            h('div',{'aria-hidden':true,'data-window-drag':'',style:{
+              height:document.documentElement.dataset.platform==='darwin'?'var(--dsh-frame-top-clearance, 48px)':0
+            }}),
+            h(SitePage,{initialView:'tickets'}))))
         ctx.slots.inject('settings.section', () => ctx.slots.register({
-          name: 'settings.section', id: 'phone-subaccount-mesh', order: 19,
+          name: 'settings.section', id: settingsId, order: 19,
           locale: namespace, label: () => t('title')
         }, Settings))
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
