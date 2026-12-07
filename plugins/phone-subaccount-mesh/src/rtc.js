@@ -1,6 +1,12 @@
 // ICE candidates and SDP travel inside authenticated encrypted signalling frames.
+// Share one node-datachannel instance process-wide: a second dlopen of the native
+// addon cancels its ThreadSafeFunctions and its PeerConnections stay silent
+// (account-mesh uses the same library).
+const SHARED_NDC = Symbol.for('dsh.node-datachannel')
 let native
-try { native = (await import('node-datachannel')).default } catch {}
+try {
+  native = globalThis[SHARED_NDC] ?? (globalThis[SHARED_NDC] = (await import('node-datachannel')).default)
+} catch {}
 export const rtcAvailable = Boolean(native?.PeerConnection)
 
 export class DirectLink {

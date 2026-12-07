@@ -569,7 +569,7 @@ index 4e338532721aae17610b3234468c6e7069fb665f..44df6586b7ae8fbe683981c5c3dccab6
      encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
    }).trim()
 diff --git a/apps/desktop/scripts/runtime-patch-policy.ts b/apps/desktop/scripts/runtime-patch-policy.ts
-index 7decab22250e120082b98cf01b6334b70bcb00b8..7eb85330932fc3f4a1a3ef5f3f28338a6bebb5cc 100644
+index 7decab22250e120082b98cf01b6334b70bcb00b8..7578308d39157c8e79f439142ab0efe595dcebdc 100644
 --- a/apps/desktop/scripts/runtime-patch-policy.ts
 +++ b/apps/desktop/scripts/runtime-patch-policy.ts
 @@ -8,6 +8,9 @@ export type DesktopRuntimePatch =
@@ -578,7 +578,7 @@ index 7decab22250e120082b98cf01b6334b70bcb00b8..7eb85330932fc3f4a1a3ef5f3f28338a
  export const DESKTOP_RUNTIME_PATCHES: Readonly<Record<string, DesktopRuntimePatch>> = {
 +  '@anthropic-ai/sdk@0.129.0': { scope: 'shared', reason: 'Preserve user cancellation without SDK deadlines.' },
 +  '@anthropic-ai/sdk@0.93.0': { scope: 'workspace-only', reason: 'This SDK version is only used by the optional Claude Code workspace plugin.' },
-+  'openai@7.19.0': { scope: 'shared', reason: 'Preserve user cancellation without SDK deadlines.' },
++  'openai@7.59.0': { scope: 'shared', reason: 'Preserve user cancellation without SDK deadlines.' },
    '@botiverse/oar@0.67.0': { scope: 'workspace-only', reason: 'Patched OAR adapters are embedded in the provider bundle.' },
    '@earendil-works/pi-ai@1.8.0': { scope: 'shared', reason: 'Runtime providers need Gemini tool-call signatures replayed over Chat Completions.' },
    '@electron/osx-sign@1.3.3': { scope: 'workspace-only', reason: 'Signing executes on the build host.' },

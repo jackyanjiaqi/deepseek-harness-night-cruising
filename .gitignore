@@ -31,7 +31,19 @@ tutorial/
 *.fifo
 # BEGIN sync-agents
 # source "../shared-agent-config"
-/.agents
+/.agents/interview
+/.agents/sdd-brainstorming
+/.agents/sdd-executing-plans
+/.agents/sdd-fixing-bugs
+/.agents/sdd-global-change
+/.agents/sdd-global-read
+/.agents/sdd-plan-human-verify
+/.agents/sdd-product-prd
+/.agents/sdd-skeleton
+/.agents/sdd-start-human-verify
+/.agents/sdd-test-cases
+/.agents/sdd-writing-plans
+/.agents/strict-file-targets
 # parts "AGENTS.md" 0
 /AGENTS.md
 /docs/AGENTS.md

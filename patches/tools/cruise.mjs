@@ -118,7 +118,9 @@ if (action === 'source') {
   const desktop = join(work, 'apps/desktop')
   pnpm(work, ['install', '--frozen-lockfile'], { CI: 'true', npm_config_manage_package_manager_versions: 'false' })
   if (action !== 'start' || !existsSync(join(desktop, 'lib/main.js')) || !existsSync(join(work, 'apps/web/dist/index.html'))) {
-    pnpm(work, ['run','build:artifacts', '--profile', 'local'])
+    const buildArgs = ['run', 'build:artifacts', '--profile', 'local']
+    if (action === 'release' && existsSync(join(work, 'scripts/stage-dsh-docs.ts'))) buildArgs.push('--stage-dsh-docs')
+    pnpm(work, buildArgs)
     pnpm(desktop, ['run','build'])
   }
   if (['dev','start'].includes(action)) {
@@ -126,6 +128,9 @@ if (action === 'source') {
     pnpm(desktop, ['run','start'], developmentEnvironment())
   }
   if (action === 'release') {
+    const desktopScripts = JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8')).scripts
+    if (['darwin', 'win32'].includes(process.platform) && desktopScripts['build:native'])
+      pnpm(desktop, ['run', 'build:native', '--arch', process.arch])
     if (git(work, 'ls-files', '--others', '--exclude-standard') || git(work, 'diff', '--name-only') || git(work, 'write-tree') !== readFileSync(join(work, '.git/night-tree'),'utf8'))
       throw Error('Release requires the reviewed source tree')
     await (await import('./release.mjs')).packageDesktop({ work, desktop, dist, releaseVersion, pnpm, formats: values.format })

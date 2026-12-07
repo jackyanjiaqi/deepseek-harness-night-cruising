@@ -326,15 +326,17 @@ export function apply(ctx,options={}) {
   const runtime = new Runtime({...options,readWorkspace:hostReader(ctx)})
   ctx.provide('subaccountWorkspaces',workspaceProvider(runtime))
   ctx.effect(()=>()=>runtime.dispose())
-  ctx.inject(['webServer','connection'],child=>{
-    child.effect(()=>child.webServer.register({kind:'prefix',path:prefix,handler:async(req,res)=>{
+  // 0.2.3-alpha.1 removed connection.requestRejection; webServer admission
+  // (auth:'required', the default) rejects anonymous requests and hands the
+  // admitted Peer to the handler, which re-checks the owner principal.
+  ctx.inject(['webServer'],child=>{
+    child.effect(()=>child.webServer.register({kind:'prefix',path:prefix,auth:'required',handler:async(req,res,peer)=>{
       res.setHeader('Cache-Control','no-store')
       res.setHeader('X-Content-Type-Options','nosniff')
       res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'")
       const json = (status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value))}
       try {
-        const rejection = child.connection.requestRejection(req)
-        if (rejection) throw problem(rejection,'owner-required')
+        if (peer?.principal?.kind !== 'owner') throw problem(403,'owner-required')
         const url = new URL(req.url,'http://localhost')
         if (url.pathname === prefix) {res.writeHead(302,{Location:prefix+'/'});res.end();return}
         const route = url.pathname.slice(prefix.length)

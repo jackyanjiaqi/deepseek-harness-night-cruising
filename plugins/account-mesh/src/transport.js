@@ -15,6 +15,16 @@ const RPC = 'mesh-rpc'
 const PING = 'mesh-ping'
 const BIN = 'mesh-bin'
 
+// One native instance per process: dlopen'ing a second copy of node-datachannel
+// cancels its ThreadSafeFunctions, leaving its PeerConnections silent (no local
+// description, no ICE candidates). phone-subaccount-mesh uses the same library,
+// so share whichever copy loads first.
+const SHARED_NDC = Symbol.for('dsh.node-datachannel')
+function loadNodeDatachannel() {
+  globalThis[SHARED_NDC] ??= import('node-datachannel').then(module => module.default ?? module)
+  return globalThis[SHARED_NDC]
+}
+
 export class PeerLink extends EventEmitter {
   constructor(options) {
     super()
@@ -31,8 +41,7 @@ export class PeerLink extends EventEmitter {
 
   async open() {
     if (this.pc || this.closed) return
-    const module = await import('node-datachannel')
-    const ndc = module.default ?? module
+    const ndc = await loadNodeDatachannel()
     this.ndc = ndc
     const range = this.options.icePortRange
     const pc = new ndc.PeerConnection(`mesh-${this.peer.deviceId.slice(0, 8)}`, {
