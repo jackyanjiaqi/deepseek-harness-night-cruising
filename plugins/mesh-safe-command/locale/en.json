@@ -1,0 +1,8 @@
+{
+  "title": "Local command library",
+  "enable": "Globally enabled (external)",
+  "openSet": "Remote open set (global selection)",
+  "drafts": "Global draft area",
+  "policy": "Security policy",
+  "audit": "Invocation audit"
+}

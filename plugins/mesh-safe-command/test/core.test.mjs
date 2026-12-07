@@ -1,0 +1,197 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
+
+import { Store } from '../src/store.js'
+import { StateStore, defaultState } from '../src/state.js'
+import { Library, SEED_COMMANDS } from '../src/library.js'
+import { Bindings } from '../src/bindings.js'
+import { Drafts } from '../src/drafts.js'
+import { MessageIdRegistry } from '../src/messageid.js'
+import { consumeInvoke, jail, checkOffCommandCap, THROTTLE_DEFAULTS } from '../src/throttle.js'
+import { recordAudit, maskAccount } from '../src/audit.js'
+import { runGates } from '../src/gates.js'
+import { ERR, KIND } from '../src/protocol.js'
+
+function tmpStore(extra = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msc-'))
+  return new Store({ dataDir: dir, log: { warn() {}, info() {} }, ...extra })
+}
+const fixedKey = () => ({ getKey: () => crypto.randomBytes(32) })
+
+test('store: roundtrip + atomic + perms', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  store.write('commands', { version: 1, records: [{ id: 'a' }] })
+  assert.deepEqual(store.read('commands', null), { version: 1, records: [{ id: 'a' }] })
+  const st = fs.statSync(store.file('commands'))
+  assert.equal(st.mode & 0o777, 0o600)
+})
+
+test('store: encryption at rest hides plaintext; key absent degrades to empty', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msc-enc-'))
+  const key = crypto.randomBytes(32)
+  const s1 = new Store({ dataDir: dir, keyProvider: { getKey: () => key }, encryptAtRest: true })
+  s1.write('drafts', { version: 1, records: [{ text: 'SECRET' }] })
+  const raw = fs.readFileSync(s1.file('drafts'), 'utf8')
+  assert.ok(!raw.includes('SECRET'), 'plaintext must not be on disk')
+  assert.deepEqual(s1.read('drafts', null).records[0].text, 'SECRET')
+  const s2 = new Store({ dataDir: dir, keyProvider: { getKey: () => null }, encryptAtRest: true })
+  assert.deepEqual(s2.read('drafts', { records: [] }), { records: [] })
+})
+
+test('store: audit append-only + read', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  recordAudit(store, { outcome: 'ok', op: 'x' })
+  recordAudit(store, { outcome: 'denied', code: ERR.NOT_ALLOWED, gate: 'global' })
+  const rows = store.readAudit()
+  assert.equal(rows.length, 2)
+  assert.equal(rows[1].code, ERR.NOT_ALLOWED)
+  assert.equal(rows[1].gate, 'global')
+})
+
+test('audit: masks account and messageid', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const row = recordAudit(store, { outcome: 'ok', peerAccount: 'acct-plain', messageid: 'msg_abcdefghijkl' })
+  assert.notEqual(row.peerAccount, 'acct-plain')
+  assert.equal(row.peerAccount.length, 16)
+  assert.equal(row.messageId, 'msg_abcd')
+  assert.equal(maskAccount(null), null)
+})
+
+test('state: defaults + deep merge', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const state = new StateStore(store)
+  assert.equal(state.get().enabled, false)
+  assert.deepEqual(state.get().remoteSelected, [])
+  state.mutate(s => { s.policy.perPeerDailyCap = 5 })
+  const reloaded = new StateStore(store)
+  assert.equal(reloaded.get().policy.perPeerDailyCap, 5)
+  assert.equal(reloaded.get().policy.perCommandPerPeerCap, 50)
+})
+
+test('library: seeds + locked off-command + soft delete', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const library = new Library(store)
+  library.ensureSeeds()
+  const list = library.list()
+  assert.equal(list.length, SEED_COMMANDS.length + 1)
+  const off = list.find(r => r.command === KIND.OFF_COMMAND)
+  assert.equal(off.locked, true)
+  assert.throws(() => library.save({ id: off.id, title: 'x' }), /locked/)
+  assert.throws(() => library.softDelete(off.id), /locked/)
+  const resp = list.find(r => r.command === KIND.RESPONSE)
+  library.softDelete(resp.id)
+  assert.equal(library.list().length, SEED_COMMANDS.length)
+  assert.equal(library.list({ includeDeleted: true }).length, SEED_COMMANDS.length + 1)
+})
+
+test('bindings: first bind follows global + copies selected; remote gate', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const bindings = new Bindings(store)
+  const b = bindings.ensureFirstBind('s1', { globalEnabled: true, globalSelected: ['c1'] })
+  assert.equal(b.sessionEnabled, true)
+  assert.deepEqual(b.sessionSelected, ['c1'])
+  assert.equal(bindings.remoteEnabled(b), true)
+  bindings.set('s1', { sessionEnabled: false })
+  assert.equal(bindings.remoteEnabled(bindings.get('s1')), false)
+  const removed = bindings.delete('s1')
+  assert.equal(removed.sessionId, 's1')
+  assert.equal(bindings.get('s1'), null)
+})
+
+test('drafts: orphan drops binding; bind; apply', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const drafts = new Drafts(store)
+  const d = drafts.save({ title: 't', text: 'body', boundSessionId: 's1' })
+  assert.equal(drafts.listForSession('s1').length, 1)
+  drafts.orphanFromSession('s1', ['live-reply'])
+  const after = drafts.get(d.id)
+  assert.equal(after.boundSessionId, null)
+  assert.ok(drafts.list().some(r => r.text === 'live-reply' && r.boundSessionId === null))
+  drafts.bind(d.id, 's2')
+  assert.equal(drafts.get(d.id).boundSessionId, 's2')
+  drafts.markApplied(d.id)
+  assert.equal(drafts.get(d.id).applied, true)
+})
+
+test('messageid: issue/validate/consume/expire/invalidate', () => {
+  const reg = new MessageIdRegistry({ ttlMs: 50 })
+  const { messageid } = reg.issue({ subject: 'c1', kind: KIND.RESPONSE })
+  assert.equal(reg.validate(messageid, KIND.RESPONSE).ok, true)
+  assert.equal(reg.validate(messageid, KIND.OFF_COMMAND).ok, false)
+  reg.consume(messageid)
+  assert.equal(reg.validate(messageid, KIND.RESPONSE).reason, 'used')
+  const second = reg.issue({ subject: 'c2', kind: KIND.RESPONSE, ttlMs: 1 })
+  const start = Date.now()
+  while (Date.now() - start < 5) { /* burn ttl */ }
+  assert.equal(reg.validate(second.messageid, KIND.RESPONSE).reason, 'expired')
+  const third = reg.issue({ subject: 'c3', kind: KIND.RESPONSE })
+  reg.invalidateSubject('c3')
+  assert.equal(reg.validate(third.messageid, KIND.RESPONSE).reason, 'missing')
+})
+
+test('throttle: bucket + escalating jail + off-command cap', () => {
+  const state = defaultState()
+  const now = 1_000_000
+  for (let i = 0; i < THROTTLE_DEFAULTS.bucketSize; i++) assert.equal(consumeInvoke(state, 'dev', now + i).ok, true)
+  const denied = consumeInvoke(state, 'dev', now + THROTTLE_DEFAULTS.bucketSize)
+  assert.equal(denied.ok, false)
+  assert.equal(denied.jailed, true)
+  const j1 = jail(state, 'dev', now)
+  const j2 = jail(state, 'dev', now + 1)
+  assert.ok(j2.jailUntil - (now + 1) > j1.jailUntil - now, 'jail escalates')
+  state.offCommandCapWindowMs = 1000
+  state.offCommandCapCount = 1
+  assert.equal(checkOffCommandCap(state, 'dev', now, [now - 100]).ok, false)
+  assert.equal(checkOffCommandCap(state, 'dev', now + 2000, [now - 100]).ok, true)
+})
+
+test('gates: bound vs unbound, functional exempt, deny beats open set', () => {
+  const state = defaultState()
+  state.enabled = true
+  state.remoteSelected = ['c1']
+  const response = { id: 'c1', command: KIND.RESPONSE, hasTextOutput: true }
+  const off = { id: 'c2', command: KIND.OFF_COMMAND, hasTextOutput: false }
+  const peer = { deviceId: 'd1', trusted: true }
+  // unbound: open set from global
+  assert.equal(runGates({ state, binding: null, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).ok, true)
+  assert.equal(runGates({ state, binding: null, command: { id: 'cz', command: KIND.RESPONSE }, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).code, ERR.NOT_ALLOWED)
+  // unbound + global off -> not allowed
+  state.enabled = false
+  assert.equal(runGates({ state, binding: null, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).gate, 'global')
+  state.enabled = true
+  // bound: global off must NOT block (rev13)
+  const binding = { sessionId: 's1', sessionEnabled: true, sessionSelected: ['c1'], disable: 'inherit' }
+  assert.equal(runGates({ state, binding, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).ok, true)
+  // bound + sessionEnabled false -> not allowed
+  assert.equal(runGates({ state, binding: { ...binding, sessionEnabled: false }, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).gate, 'session-enabled')
+  // functional exempt from open set
+  assert.equal(runGates({ state, binding: null, command: off, kind: KIND.OFF_COMMAND, peer, messageId: { ok: true }, now: 1 }).ok, true)
+  // deny beats open set
+  state.policy.denyCommands = ['c1']
+  assert.equal(runGates({ state, binding: null, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).gate, 'deny')
+})
+test('messageid: LRU cap evicts oldest beyond 256', () => {
+  const reg = new MessageIdRegistry({ ttlMs: 60000 })
+  const ids = []
+  for (let i = 0; i < 260; i++) ids.push(reg.issue({ subject: 'c' + i, kind: KIND.RESPONSE }).messageid)
+  assert.equal(reg.validate(ids[0], KIND.RESPONSE).reason, 'missing', 'oldest evicted')
+  assert.equal(reg.validate(ids[259], KIND.RESPONSE).ok, true, 'newest kept')
+})
+
+test('throttle: jail persists across state reload', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const state = new StateStore(store)
+  const now = 2_000_000
+  consumeInvoke(state.get(), 'dev', now)
+  for (let i = 0; i < THROTTLE_DEFAULTS.bucketSize; i++) consumeInvoke(state.get(), 'dev', now + i)
+  const denied = consumeInvoke(state.get(), 'dev', now + THROTTLE_DEFAULTS.bucketSize)
+  assert.equal(denied.ok, false)
+  state.save(state.get())
+  const reloaded = new StateStore(store)
+  const again = consumeInvoke(reloaded.get(), 'dev', now + THROTTLE_DEFAULTS.bucketSize + 1)
+  assert.equal(again.ok, false, 'jail must survive reload')
+})

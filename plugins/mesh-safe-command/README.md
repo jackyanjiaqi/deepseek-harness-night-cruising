@@ -1,0 +1,59 @@
+# dsh-mesh-safe-command
+
+Remote-invocable **local** command library over the mesh (account-mesh / phone-subaccount-mesh), with pre-embedded policy gates, one-time messageid codes, invocation audit, and a global draft area.
+
+Design: `docs/sdd/01…10`. Dev log: `docs/sdd/daily/20261208/dev-log.md`.
+
+## What it is
+
+- A **local** command library (quick replies + functional commands) that a **remote** peer may invoke over the mesh.
+- Security is **pre-embedded policy** (10 §2 P1–P12 + §3 gate pipeline), not runtime human confirmation.
+- The mesh stays read-only for everything else; this plugin's own ops/tools are the only gated local actions.
+- Confidential stores (commands/bindings/drafts/state) are 0700/0600, outside the workspace, optionally AES-256-GCM encrypted with a keychain-held key; audit is append-only and masked.
+
+## Layout
+
+- `index.js` — host apply: storage, domain models, gates, remote ops, agent tools, owner-plane service + routes.
+- `client.js` — browser half: settings section + slash discoverability.
+- `src/` — store / state / library / bindings / drafts / messageid / throttle / audit / gates / quick-reply / protocol / routes / transport.
+- `test/` — node:test suites (core, host, routes).
+
+## Run tests
+
+```
+node --test test/
+```
+
+## Known gaps (v1)
+
+- Session composer top-right quick-reply dropdown: needs the composer-header/dock slot + composer insert API pinned; tracked as follow-up (client.js notes it).
+- `submit` / `revokeTrust` seams are injectable; defaults log to an outbox instead of faking success. Wiring to the real DSH session-send and account-mesh trust-revoke seams is a follow-up.
+- Eight-language locale: zh/en/ja/es/fr/de/ru/pt present; copy is minimal.
+
+## Runbook
+
+### Enable
+
+1. Install the plugin (bundle row `mesh-safe-command` in `cordis.patch.yml`, or `plugin_manager.install_bundle` with `dsh-mesh-safe-command@next`).
+2. Settings → 本地指令库 → toggle 全局启用 (blocking confirm restates the safety hint).
+3. Check the commands you want remotely callable (全局开放集).
+
+### Config (cordis.patch.yml `config`, all optional)
+
+`dataDir`, `encryptAtRest` (default true for confidential stores), `offCommandMaxMs` (3d), `offCommandCapWindowMs` (30m), `offCommandCapCount` (1), `perPeerDailyCap` (200), `perCommandPerPeerCap` (50), `messageIdTtlMs` (300s), `defaultExposeNewSessions` (false), `requireTrustedOnly` (true), `allowUntrustFromSameDomain` (true).
+
+### Gate flow (10 §3)
+
+mesh verified+trusted → global enable (unbound only) → device whitelist → time window → kind whitelist → untrust same-domain → deny list → open set (bound: sessionSelected / unbound: remoteSelected; functional exempt) → session enable + lock → daily caps → messageid → off-command cap → generic throttle → execute + audit.
+
+### Test
+
+```
+node --test test/
+```
+
+### Follow-ups (need DSH runtime)
+
+- `submit` / `revokeTrust` real seams (currently injectable + outbox default).
+- Real-network joint debug (account-mesh dual-host, phone).
+- Styled Modal for the enable confirm (v1 uses blocking `confirm`).

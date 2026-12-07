@@ -34,6 +34,8 @@ export class Runtime {
   constructor(options={}) {
     this.readWorkspace=options.readWorkspace
     this.clients = new Map()
+    // C7 (rev10): remote-command registrations are isolated per site public key.
+    this.commandOpsByPub = new Map()
     this.pending = new Set()
     this.unverified=new Map()
     this.root = path.join(process.env.DSH_HOME || path.join(os.homedir(),'.dsh'),'phone-subaccount-mesh')
@@ -88,9 +90,21 @@ export class Runtime {
       throw err
     }finally{this.pending.delete(key)}
   }
+  registerCommand(type, handler, devicePub) {
+    const key = devicePub ?? '*'
+    let ops = this.commandOpsByPub.get(key)
+    if (!ops) { ops = new Map(); this.commandOpsByPub.set(key, ops) }
+    ops.set(type, handler)
+    for (const client of this.clients.values()) if (key === '*' || client.id.devicePub === key) client.registerCommand(type, handler)
+    return () => {
+      ops.delete(type)
+      for (const client of this.clients.values()) if (key === '*' || client.id.devicePub === key) client.unregisterCommand(type)
+    }
+  }
   track(client) {
     const id=client.id
     this.clients.set(id.subId,client)
+    for (const [key, ops] of this.commandOpsByPub) if (key === '*' || key === id.devicePub) for (const [type, handler] of ops) client.registerCommand(type, handler)
     clearTimeout(client.expiryTimer)
     const expire=()=>{
       if(this.clients.get(id.subId)!==client)return
@@ -325,6 +339,8 @@ export class Runtime {
 export function apply(ctx,options={}) {
   const runtime = new Runtime({...options,readWorkspace:hostReader(ctx)})
   ctx.provide('subaccountWorkspaces',workspaceProvider(runtime))
+  // Narrow extension point for sibling plugins to serve inbound command types.
+  ctx.provide('phoneMeshCommands', { register: (type, handler, devicePub) => runtime.registerCommand(type, handler, devicePub) })
   ctx.effect(()=>()=>runtime.dispose())
   // 0.2.3-alpha.1 removed connection.requestRejection; webServer admission
   // (auth:'required', the default) rejects anonymous requests and hands the

@@ -1,0 +1,22 @@
+# Bundle layer for dsh-mesh-safe-command: one row.
+#
+# No Config export on purpose: every field is optional and read with a
+# runtime default, so a partial override never breaks the row.
+#
+# - id: mesh-safe-command
+#   config:
+#     dataDir: ~/.dsh/mesh-safe-command
+#     encryptAtRest: true          # confidential stores encrypted (keychain key); default true
+#     offCommandMaxMs: 259200000   # 3 days
+#     offCommandCapWindowMs: 1800000
+#     offCommandCapCount: 1
+#     perPeerDailyCap: 200
+#     perCommandPerPeerCap: 50
+#     messageIdTtlMs: 300000
+#     defaultExposeNewSessions: false
+#     requireTrustedOnly: true
+#     allowUntrustFromSameDomain: true
+- insert:
+    - id: mesh-safe-command
+      name: dsh-mesh-safe-command
+      config: {}

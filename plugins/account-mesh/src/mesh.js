@@ -126,6 +126,10 @@ export class Mesh {
       },
     })
     this.data = new DataPlane(ctx, this.config, log)
+    // Narrow extension point: ops served by sibling plugins (e.g. dsh-mesh-safe-command).
+    // account-mesh's own whitelist below stays read-only; extra handlers are third-party
+    // code and the registering plugin owns their gating. Still behind verified+trusted.
+    this.extraOps = new Map()
     this.codec = codec
     this.hostedVault = this.config.vaultEnabled !== false && this.config.vaultMode !== 'session'
       ? new HostedVault({
@@ -829,11 +833,27 @@ export class Mesh {
       }
       else if (frame.op === 'vault/commit') result = await this.hostedVault.hostCommit({ ...(frame.params ?? {}), peerId: entry.peer.deviceId })
       else if (frame.op === 'vault/status') result = await this.hostedVault.hostState()
+      else if (this.extraOps.has(frame.op)) result = await this.extraOps.get(frame.op)(frame.params ?? {}, entry)
       else result = await this.runOp(frame.op, frame.params ?? {})
       respond({ ok: true, result })
     } catch (error) {
       respond({ ok: false, err: toWireError(error) })
     }
+  }
+
+  /**
+   * Register one extra operation for a trusted local sibling plugin to serve over
+   * this authenticated link. The op is dispatched only after the link is verified
+   * and the peer is trusted; account-mesh adds no privilege of its own.
+   * @param op - fully qualified op name, e.g. "safe-command/session/invoke".
+   * @param handler - async (params, entry) => result; throw a coded error to fail.
+   * @returns disposer that removes the registration.
+   */
+  registerOps(op, handler) {
+    if (typeof op !== 'string' || op === '') throw Error('registerOps: op must be a non-empty string')
+    if (typeof handler !== 'function') throw Error('registerOps: handler must be a function')
+    this.extraOps.set(op, handler)
+    return () => { this.extraOps.delete(op) }
   }
 
   /** Fixed read-only operation whitelist. No write, prompt or shell path exists. */

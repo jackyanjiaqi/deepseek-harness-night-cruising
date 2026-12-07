@@ -104,6 +104,9 @@ const ctx = {
     if (name === 'connection') return { requestRejection: () => undefined }
     return undefined
   },
+  provide(name, value) {
+    services.set(name, value)
+  },
 }
 
 let failures = 0

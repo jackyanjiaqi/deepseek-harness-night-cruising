@@ -15,10 +15,28 @@ export class NetworkClient {
     this.received = new Map()
     this.inbox = []
     this.workspaceReads = new WorkspaceReads(this)
+    // Narrow extension point: inbound command types served by sibling plugins.
+    this.commandOps = new Map()
     this.seq = 0
     this.pipeline = Promise.resolve()
   }
   api(route,body) { return request(this.config,route,body,this.id.token) }
+  /**
+   * Narrow extension point: let a sibling plugin (e.g. dsh-mesh-safe-command)
+   * serve one inbound command type over this authenticated link. The handler
+   * runs only after permitted()/challenge validation; the registering plugin
+   * owns its own gating and error semantics.
+   * @param type - inbound frame `value.type` to handle.
+   * @param handler - async (value, peer) => result; replied as `<type>/reply`.
+   * @returns disposer removing the registration.
+   */
+  registerCommand(type, handler) {
+    if (typeof type !== 'string' || type === '') throw Error('registerCommand: type must be non-empty')
+    if (typeof handler !== 'function') throw Error('registerCommand: handler must be a function')
+    this.commandOps.set(type, handler)
+    return () => { this.commandOps.delete(type) }
+  }
+  unregisterCommand(type) { this.commandOps.delete(type) }
   state() {
     return {subId:this.id.subId,displayName:this.id.displayName,domainId:this.id.domainId,peerId:this.id.peerId,online:!!this.presence,
       expiresAt:this.id.expiresAt,remembered:!!this.id.sealed,
@@ -252,6 +270,9 @@ export class NetworkClient {
       if (value.type === 'connect' && !link && this.id.peerId < peer.peerId) this.makeLink(peer).offer()
       if (value.type === 'description' && value.kind === 'offer' && this.id.peerId > peer.peerId && !link) link = this.makeLink(peer)
       link?.apply(value)
+    } else if (this.commandOps.has(value.type)) {
+      const result = await this.commandOps.get(value.type)(value, peer)
+      this.relay(peer, { id: value.id, type: `${value.type}/reply`, ok: true, result })
     }
   }
 }

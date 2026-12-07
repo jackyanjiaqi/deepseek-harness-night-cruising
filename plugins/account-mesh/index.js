@@ -50,6 +50,16 @@ export function apply(ctx, config = {}) {
     return () => mesh.stop()
   }, 'account-mesh: runtime')
 
+  // Narrow extension point for sibling plugins (dsh-mesh-safe-command and friends):
+  // register their own ops on this authenticated link and make outbound calls.
+  // Only these four members are exposed; Mesh internals stay private.
+  ctx.provide('accountMesh', {
+    registerOps: (op, handler) => mesh.registerOps(op, handler),
+    call: (peer, op, params, signal) => mesh.call(peer, op, params, signal),
+    peers: () => mesh.peerViews(),
+    isTrusted: deviceId => mesh.trust.isTrusted(deviceId),
+  })
+
   // These services are mounted after this row in a real Host composition, so
   // register through injection instead of a one-shot ctx.get() at apply time.
   ctx.inject(['tools'], child => {
