@@ -170,3 +170,8 @@
 - 核对 DSH 真实 slot 契约：settings.section 用 {name,id,order,label}+组件作第二参（参考 remote-connection / ui-settings-account）；conversation.composer.dock 为 list+session scope，组件作第二参。
 - 修正 client.js 两处注册（原误用 title/render 字段）。
 - 全量 39/39 过；client 语法过。
+
+## 09:15–09:30 HANDOFF（round 16）
+
+- 新增 HANDOFF.md：已落地清单、卡住项（submit seam 原因+三种收尾方式、联调、styled Modal、会话级独立面板）、本地跑法、不要做清单。
+- 全量验证：语法 ok、39/39、git 干净。
