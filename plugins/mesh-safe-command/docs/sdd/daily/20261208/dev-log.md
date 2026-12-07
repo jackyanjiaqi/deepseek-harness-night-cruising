@@ -180,3 +180,8 @@
 
 - client.js 案底区由 JSON pre 改为可读表格（时间/结果/码/gate/op）+ outcome 过滤（all/ok/denied/error）。
 - 全量 39/39 过；client 语法过。
+
+## 09:45–10:00 打包验证（round 18）
+
+- `npm pack --dry-run`：26 文件、22.7kB，含 index.js/client.js/src/locale/cordis.patch.yml；exports 与 files 契约正确。
+- 插件可打包（runnable-code 证据之一）。未实际打包/发布（AGENTS.md 要求打包前 bump 版本，留待真正发布时）。
