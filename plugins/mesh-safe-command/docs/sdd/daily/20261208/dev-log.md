@@ -190,3 +190,8 @@
 
 - gates 边界：开放集为空时（bound 与 unbound）均 gate 'expose' 不暴露任何条目。
 - 全量 **40/40 过**。
+
+## 10:15–10:30 locale 一致性（round 20）
+
+- 8 语言 locale 键一致性校验：全部 6 键（title/enable/openSet/drafts/policy/audit）齐平，无缺漏。
+- 全量 40/40 过（本轮无代码改动）。
