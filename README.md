@@ -53,6 +53,7 @@ DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里
 | [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.md) | 子账号独立登录、设备发现、WebRTC 与加密中继。入口在设置的「子账号网络」。 | 本地源码验收 |
 | [dsh-doc-server](plugins/doc-server/README.md) | 每个会话一个文档服务，任意工作目录变文档站，Markdown / Mermaid / 知识图谱 | `dsh-doc-server@next` |
 | [dsh-phone-approval](plugins/phone-approval/README.md) | 把阻塞式审批转发到手机，手机点「同意 / 拒绝」走同一条结算路径 | `dsh-phone-approval@next` |
+| [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.md) | 侧栏目录树的文件系统桥：含文件的目录列举、建子目录、删子目录。仅回环，删除带一次性确认令牌 | 本地源码验收 |
 
 已发布的插件可在 DSH 的 **Plugins → Add plugin** 中填写包名安装。子账号网络插件按其目录内的本地安装步骤启动。
 

@@ -1,0 +1,24 @@
+# Bundle layer for dsh-nc-workspace-fs: one Host row owns the loopback-only
+# /nc-ws-fs/api/* routes the sidebar directory tree calls for directory
+# listing, subdirectory creation, and subdirectory removal.
+#
+# Optional profile overrides:
+#
+# - id: nc-workspace-fs
+#   config:
+#     bindHost: 127.0.0.1
+#     maxRemoveDepth: 8
+#
+# The row has no Config export: every field is optional and read with a
+# default at activation, so a partial override never fails validation.
+#
+# bindHost stays on loopback. These routes can remove directories, and the
+# service has no authentication of its own beyond the browser admission check
+# and the one-time confirmation token. Binding it to a non-loopback host
+# exposes directory removal to the network; do that only behind a reverse
+# proxy that authenticates.
+- insert:
+    - id: nc-workspace-fs
+      name: dsh-nc-workspace-fs
+      config:
+        bindHost: 127.0.0.1

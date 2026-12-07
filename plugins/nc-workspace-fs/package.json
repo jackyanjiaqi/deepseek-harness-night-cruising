@@ -1,0 +1,41 @@
+{
+  "name": "dsh-nc-workspace-fs",
+  "version": "0.1.0",
+  "publishConfig": {
+    "tag": "next"
+  },
+  "description": "Night Cruising workspace filesystem bridge: loopback-only list / mkdir / remove routes for the sidebar directory tree, filling the directory-listing and directory-removal verbs DSH does not expose to the browser.",
+  "license": "MIT",
+  "author": "deepseek-harness-night-cruising",
+  "type": "module",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "night-cruising",
+    "workspace",
+    "directory"
+  ],
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "src",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.3-alpha.4"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.js && for f in src/*.js; do node --check \"$f\" || exit 1; done"
+  }
+}

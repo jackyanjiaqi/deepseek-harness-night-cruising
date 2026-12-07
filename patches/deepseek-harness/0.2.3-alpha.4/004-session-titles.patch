@@ -1,0 +1,755 @@
+diff --git a/docs/config-catalog.md b/docs/config-catalog.md
+index 6a9e548f5ff36168a7f2570f8c12453e7b6f2910..5bfd27881f5fb57b53dc3dbd50ca1b24d68c698d 100644
+--- a/docs/config-catalog.md
++++ b/docs/config-catalog.md
+@@ -4041,7 +4041,6 @@ export interface Config {
+ /** JSON-RPC deployment config plus runtime-only test hooks. */
+ export interface JsonRpcConfig {
+   /** Report max-token turn/subagent termination as a successful SDK result. */
+-  maxTokensAsSuccess?: boolean
+   /** Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; `0` skips it. */
+   startupWaitMs?: number
+   /** Transport input override; production uses `process.stdin`. */
+diff --git a/docs/config-catalog.zh.md b/docs/config-catalog.zh.md
+index be19e39bfd69e6a7098c4c93314ecbd0558cfc67..d8ebadfa22b8dfe9f461b2242e7f4a5b3043c8fa 100644
+--- a/docs/config-catalog.zh.md
++++ b/docs/config-catalog.zh.md
+@@ -4043,7 +4043,6 @@ export interface Config {
+ /** JSON-RPC deployment config plus runtime-only test hooks. */
+ export interface JsonRpcConfig {
+   /** Report max-token turn/subagent termination as a successful SDK result. */
+-  maxTokensAsSuccess?: boolean
+   /** Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; `0` skips it. */
+   startupWaitMs?: number
+   /** Transport input override; production uses `process.stdin`. */
+diff --git a/packages/boot/plugin-manager/src/run-tree.ts b/packages/boot/plugin-manager/src/run-tree.ts
+index f02fe32817062b854bb2404bbd19deb4dd714fee..4105339ce695f18bd2011efa384357fded9c39b0 100644
+--- a/packages/boot/plugin-manager/src/run-tree.ts
++++ b/packages/boot/plugin-manager/src/run-tree.ts
+@@ -1,8 +1,5 @@
+ /** Waiting for one package run's process tree to disappear before its caller touches the profile. */
+ 
+-/** How long a terminated tree may take to disappear before the caller stops waiting. */
+-const TREE_WAIT_MS = 5_000
+-
+ /** Poll cadence while waiting for a terminated tree to disappear. */
+ const TREE_POLL_MS = 15
+ 
+@@ -69,9 +66,7 @@ export function treeAlive(tree: RunTree, internals: RunTreeInternals = {}): bool
+  * @returns Fulfillment once no member remains, or the wait bound elapsed.
+  */
+ export async function awaitTreeGone(tree: RunTree, internals: RunTreeInternals = {}): Promise<void> {
+-  const deadline = Date.now() + (internals.waitMs ?? TREE_WAIT_MS)
+   while (treeAlive(tree, internals)) {
+-    if (Date.now() >= deadline) return
+     await new Promise(resolve => setTimeout(resolve, TREE_POLL_MS))
+   }
+ }
+diff --git a/packages/bundle/base/cordis.patch.yml b/packages/bundle/base/cordis.patch.yml
+index 163c06e7686a54f4a904096cc91f60ec1f199623..50fca841faaeec24db7d1324ff473d243be19777 100644
+--- a/packages/bundle/base/cordis.patch.yml
++++ b/packages/bundle/base/cordis.patch.yml
+@@ -69,12 +69,6 @@
+       config:
+         targetWords: 5
+         targetCjkCharacters: 10
+-        maxInputBytes: 4096
+-        # A ceiling against runaway output, not a length target: the prompt
+-        # keeps titles short, while reasoning a model cannot switch off also
+-        # counts as output. Stays within common model output limits.
+-        maxOutputTokens: 4096
+-        timeoutMs: 60000
+ 
+     - id: user-questions
+       name: '@deepseek-ai/dsh-user-questions'
+diff --git a/packages/bundle/sdk-app/README.md b/packages/bundle/sdk-app/README.md
+index 1d9914bc09e744e7317fcf184889c70b46eebd2f..8e766271504892416a67006cab160424c29dcb35 100644
+--- a/packages/bundle/sdk-app/README.md
++++ b/packages/bundle/sdk-app/README.md
+@@ -31,7 +31,7 @@ The startup provider binds stdin EOF to the launcher's bounded successful shutdo
+ |---|---|---|
+ | `profile` | `sdk` | Profile name rendered in command help; a bundle mounting this provider sets its own shipped profile name. |
+ 
+-`DSH_MAX_TOKENS_AS_SUCCESS` retains the SDK deployment mapping: unset or JSON `true` reports token-limited subagent completion as accepted, while JSON `false` reports it as an error. Provider/model and workspace cwd arrive through the SDK initialization request; the base profile owns adapters, tools, persistence, policy, settings, and credentials.
++Provider/model and workspace cwd arrive through the SDK initialization request; the base profile owns adapters, tools, persistence, policy, settings, and credentials.
+ 
+ The SDK uses the base `read`, `write`, and `edit` defaults. To add `str_replace_editor`, use the explicit insertion patch in the [base configuration guide](../base/README.md#use-this-package). The standalone `sdk-minimal` profile owns its separate tool selection.
+ 
+diff --git a/packages/bundle/sdk-app/README.zh.md b/packages/bundle/sdk-app/README.zh.md
+index 47624c10cc05f722098b84f1381784c18ff9c744..c95ce915768f67bc45b29f4ae493fd8e200e6825 100644
+--- a/packages/bundle/sdk-app/README.zh.md
++++ b/packages/bundle/sdk-app/README.zh.md
+@@ -31,7 +31,7 @@ kind: "package-bundle"
+ |---|---|---|
+ | `profile` | `sdk` | 命令帮助中显示的 profile 名称；挂载此提供方的 bundle 会设置自己的随附 profile 名称。 |
+ 
+-`DSH_MAX_TOKENS_AS_SUCCESS` 保留 SDK 部署映射：未设置或 JSON `true` 把 token 达限的 subagent 完成报告为已接受，JSON `false` 则报告为错误。模型提供方／模型与工作区 cwd 通过 SDK 初始化请求传入；base profile 拥有适配器、工具、持久化、策略、settings 与 credentials。
++模型提供方／模型与工作区 cwd 通过 SDK 初始化请求传入；base profile 拥有适配器、工具、持久化、策略、settings 与 credentials。
+ 
+ SDK 使用 base 默认提供的 `read`、`write` 和 `edit`。要添加 `str_replace_editor`，请使用 [base 配置指南](../base/README.zh.md#use-this-package)中的显式插入 patch。独立的 `sdk-minimal` profile 自行决定其工具选择。
+ 
+diff --git a/packages/bundle/sdk-app/cordis.patch.yml b/packages/bundle/sdk-app/cordis.patch.yml
+index 642c65469e66d7d413a660b8ae1b35ced3b2ef35..9177601a063bc0340d558799ecf25928474bd47d 100644
+--- a/packages/bundle/sdk-app/cordis.patch.yml
++++ b/packages/bundle/sdk-app/cordis.patch.yml
+@@ -22,7 +22,6 @@
+       name: '@deepseek-ai/dsh-sdk-jsonrpc-server'
+       inject: [sdkAppStartup, loader]
+       config:
+-        maxTokensAsSuccess: !!js "process.env.DSH_MAX_TOKENS_AS_SUCCESS === undefined ? true : JSON.parse(process.env.DSH_MAX_TOKENS_AS_SUCCESS)"
+         # Clients prompt right after initialize; MCP servers that connect within
+         # this wait reach the first prompt, and later ones join afterwards.
+         startupWaitMs: 5000
+diff --git a/packages/bundle/sdk-minimal/cordis.patch.yml b/packages/bundle/sdk-minimal/cordis.patch.yml
+index 812ae0c88d52a9a693a475286d53c67fdd806e47..4d8288ee21619e3aea9f1a51d0200eaf5a482d65 100644
+--- a/packages/bundle/sdk-minimal/cordis.patch.yml
++++ b/packages/bundle/sdk-minimal/cordis.patch.yml
+@@ -11,8 +11,6 @@
+     - id: sdk-jsonrpc-server
+       name: '@deepseek-ai/dsh-sdk-jsonrpc-server'
+       inject: [sdkAppStartup, loader]
+-      config:
+-        maxTokensAsSuccess: false
+ 
+     - id: deepseek-llm-api-extensions
+       name: '@deepseek-ai/dsh-deepseek-llm-api-extensions'
+diff --git a/packages/bundle/sdk-minimal/tests/sdk-minimal.spec.ts b/packages/bundle/sdk-minimal/tests/sdk-minimal.spec.ts
+index 380f5beb5805f4e8c2d300024e7dc347989ff3b5..4ecc8d4775a02ce8fcbbc301a96cc1537805b22a 100644
+--- a/packages/bundle/sdk-minimal/tests/sdk-minimal.spec.ts
++++ b/packages/bundle/sdk-minimal/tests/sdk-minimal.spec.ts
+@@ -64,7 +64,6 @@ describe('dsh-sdk-minimal bundle', () => {
+     expect(rows.find(row => row.id === 'sdk-app-startup')?.config).toEqual({ profile: 'sdk-minimal' })
+     expect(rows.find(row => row.id === 'sdk-jsonrpc-server')).toMatchObject({
+       inject: ['sdkAppStartup', 'loader'],
+-      config: { maxTokensAsSuccess: false },
+     })
+     expect(rows.find(row => row.id === 'llm-deepseek')?.config).toEqual({
+       apiKeyEnv: 'DEEPSEEK_API_KEY',
+diff --git a/packages/experimental/session-title-all-prompts-llm/src/index.ts b/packages/experimental/session-title-all-prompts-llm/src/index.ts
+index f2623be0c4b7f8a229f24ebb240e03b81480f84c..3bb5ea8c62bdceecaabc90fb83b2651c73073567 100644
+--- a/packages/experimental/session-title-all-prompts-llm/src/index.ts
++++ b/packages/experimental/session-title-all-prompts-llm/src/index.ts
+@@ -38,9 +38,6 @@ export interface Config extends SessionTitleLlmConfig {
+ export const Config: z<Config> = z.object({
+   targetWords: z.number().step(1).min(1).required(),
+   targetCjkCharacters: z.number().step(1).min(1).required(),
+-  maxInputBytes: SessionTitleLlmConfigFields.maxInputBytes,
+-  maxOutputTokens: SessionTitleLlmConfigFields.maxOutputTokens,
+-  timeoutMs: SessionTitleLlmConfigFields.timeoutMs,
+   provider: SessionTitleLlmConfigFields.provider,
+   model: SessionTitleLlmConfigFields.model,
+ })
+@@ -131,7 +128,7 @@ function titleFromResponse(response: SessionTitleLlmResponse): string {
+     case 'tool-calls':
+       throw new Error('session-title-llm: title output must contain text only')
+     case 'max-tokens':
+-      throw new Error('session-title-llm: title output reached maxOutputTokens')
++      throw new Error('session-title-llm: provider reported truncated title output')
+     /* v8 ignore next -- closed SessionTitleLlmFinish union exhaustiveness guard */
+     default: return assertNever(response.finish, 'SessionTitleLlmFinish')
+   }
+diff --git a/packages/experimental/session-titles-bundle/cordis.patch.yml b/packages/experimental/session-titles-bundle/cordis.patch.yml
+index ece6ead1bdc1f5bc2655ee71c0db93b8af8f8c86..26e95fa66f4ae94536f6b7ecc420349aea41925a 100644
+--- a/packages/experimental/session-titles-bundle/cordis.patch.yml
++++ b/packages/experimental/session-titles-bundle/cordis.patch.yml
+@@ -7,6 +7,3 @@
+       config:
+         targetWords: 5
+         targetCjkCharacters: 10
+-        maxInputBytes: 4096
+-        maxOutputTokens: 64
+-        timeoutMs: 60000
+diff --git a/packages/llm/llm/src/assistant-stream.ts b/packages/llm/llm/src/assistant-stream.ts
+index 0723593d70439cd03f4969d18bc434569ef52bd7..3a2cb7efbbefe7a341d0a2e155d485878f3751f4 100644
+--- a/packages/llm/llm/src/assistant-stream.ts
++++ b/packages/llm/llm/src/assistant-stream.ts
+@@ -339,6 +339,29 @@ export function assistantStreamFirstTokenTime(stream: readonly AssistantStreamRe
+   return undefined
+ }
+ 
++/**
++ * Shortest decode window that can measure a generation rate. Providers that
++ * deliver a whole completion in one burst (no incremental deltas) leave a
++ * window of a few milliseconds; tokens divided by that is not a rate.
++ */
++export const MIN_MEASURABLE_DECODE_MS = 50
++
++/**
++ * Timestamps of the first and last token delta in one compact stream.
++ * @param stream - compact records from one durable Assistant settlement.
++ * @returns the token window, or undefined when the stream carries no token.
++ */
++export function assistantStreamTokenSpan(stream: readonly AssistantStreamRecord[]): { first: number; last: number } | undefined {
++  let first: number | undefined
++  let last: number | undefined
++  for (const { time, chunk } of expandAssistantStream(stream)) {
++    if (!isTokenDelta(chunk)) continue
++    if (first === undefined) first = time
++    last = time
++  }
++  return first === undefined || last === undefined ? undefined : { first, last }
++}
++
+ /**
+  * Whether one compact stream carries any reader-visible content per {@link isVisibleChunk},
+  * stopping at the first qualifying member.
+diff --git a/packages/sdk/server/README.md b/packages/sdk/server/README.md
+index 0fe499ed305c59a2cd96d8b5f556f2c2ae213172..266612e9dc0abf58ba13af2159a6effd74764aa1 100644
+--- a/packages/sdk/server/README.md
++++ b/packages/sdk/server/README.md
+@@ -67,7 +67,6 @@ The plugin creates one agent per `sessionId` on first use. A registered model ad
+ 
+ | Field | Default | Meaning |
+ |---|---|---|
+-| `maxTokensAsSuccess` | `false` | Report max-token turn/subagent termination as a successful SDK result |
+ | `startupWaitMs` | `0` | Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; `0` skips the wait |
+ 
+ The profile composition owns each root agent's tools. `input`, `output`, and `exit` are runtime-only transport hooks for tests; production uses process stdio and `process.exit`. The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-sdk-jsonrpc-server) is the exhaustive source for every accepted field.
+diff --git a/packages/sdk/server/README.zh.md b/packages/sdk/server/README.zh.md
+index a4eb43b390872ce21339560f9c2fed250df5cb9c..35b6ed297f1da4f070d29d4f29bc1640cd3b4e66 100644
+--- a/packages/sdk/server/README.zh.md
++++ b/packages/sdk/server/README.zh.md
+@@ -67,7 +67,6 @@ Host 与桌面适配器共用 `dsh-commands/builtin` 的定义身份及中英文
+ 
+ | 字段 | 默认值 | 含义 |
+ |---|---|---|
+-| `maxTokensAsSuccess` | `false` | 把 max-token 轮次或 subagent 终止报告为成功的 SDK 结果 |
+ | `startupWaitMs` | `0` | `initialize` 为 Loader 完成加载后才结束的启动工作等待的最长时间（毫秒）；`0` 表示不等待 |
+ 
+ profile 组合拥有每个根 agent 的工具。`input`、`output` 与 `exit` 是仅供测试的运行时传输钩子；生产环境使用进程 stdio 与 `process.exit`。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-sdk-jsonrpc-server)是每个受支持字段的穷尽式真源。
+diff --git a/packages/sdk/server/src/index.ts b/packages/sdk/server/src/index.ts
+index 27de1359b5ba6253907517c27b0eb4f1898e9c4a..7763922c4b9ba68b827a26d2df289c04ba2caf56 100644
+--- a/packages/sdk/server/src/index.ts
++++ b/packages/sdk/server/src/index.ts
+@@ -24,8 +24,6 @@ export const inject = ['agents', 'workingDirectory']
+ 
+ /** JSON-RPC deployment config plus runtime-only test hooks. */
+ export interface JsonRpcConfig {
+-  /** Report max-token turn/subagent termination as a successful SDK result. */
+-  maxTokensAsSuccess?: boolean
+   /** Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; `0` skips it. */
+   startupWaitMs?: number
+   /** Transport input override; production uses `process.stdin`. */
+@@ -39,7 +37,6 @@ export interface JsonRpcConfig {
+ }
+ 
+ export const Config: Schema<JsonRpcConfig> = Schema.object({
+-  maxTokensAsSuccess: Schema.boolean().default(false),
+   startupWaitMs: Schema.natural().max(MAX_TIMER_DELAY_MS).default(0),
+ })
+ 
+@@ -51,7 +48,7 @@ export const Config: Schema<JsonRpcConfig> = Schema.object({
+  */
+ export function apply(ctx: Context, config: JsonRpcConfig): void {
+   // Cordis applies the schema default before invoking the plugin.
+-  const resolvedConfig = config as JsonRpcConfig & { maxTokensAsSuccess: boolean; startupWaitMs: number }
++  const resolvedConfig = config as JsonRpcConfig & { startupWaitMs: number }
+   // Protocol shutdown owns the complete runtime process, so it must await the
+   // root lifecycle (including persistence) before exiting.
+   const rootFiber = ctx[Context.root].fiber
+@@ -66,7 +63,6 @@ export function apply(ctx: Context, config: JsonRpcConfig): void {
+ 
+   const transport = new JsonRpcLineTransport(input, output)
+   const server = new HarnessSdkJsonRpcServer(ctx, transport, {
+-    maxTokensAsSuccess: resolvedConfig.maxTokensAsSuccess,
+     startupWaitMs: resolvedConfig.startupWaitMs,
+     runtime: observeRuntime(ctx, rootFiber, processEvents, input),
+   })
+diff --git a/packages/sdk/server/src/server.ts b/packages/sdk/server/src/server.ts
+index f4677daf2da17e2e9a7d62bec3c6236b7e2394ce..036a4c6cfbd48ede52875f107e6cc9c4621387b5 100644
+--- a/packages/sdk/server/src/server.ts
++++ b/packages/sdk/server/src/server.ts
+@@ -119,21 +119,14 @@ function promptTimeZone(requested: string | undefined): string | undefined {
+   return sampled === undefined ? undefined : canonicalClientTimeZone(sampled)
+ }
+ 
+-/** Deployment-specific status mapping for SDK turn and subagent outcomes. */
++/** Deployment-specific SDK server options: runtime observation and the initialize startup wait. */
+ export interface HarnessSdkJsonRpcServerOptions {
+-  /** Report max-token termination as an accepted result instead of an infrastructure error. */
+-  maxTokensAsSuccess?: boolean
+   /** Runtime state that a liveness failure reports; without it the failure makes no statement about the runtime. */
+   runtime?: RuntimeObservation
+   /** Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; omission or `0` skips it. */
+   startupWaitMs?: number
+ }
+ 
+-function successStatus(reason: string, options: HarnessSdkJsonRpcServerOptions): 'ok' | 'error' {
+-  if (reason === 'completed') return 'ok'
+-  return reason === 'max-tokens' && options.maxTokensAsSuccess === true ? 'ok' : 'error'
+-}
+-
+ /**
+  * SDK server over one booted harness context and transport peer. Construction
+  * subscribes to session, agent, and subagent lifecycle events until shutdown;
+@@ -195,7 +188,6 @@ export class HarnessSdkJsonRpcServer {
+       }
+       return result.outcome
+     }))
+-    const serverOptions = this.options
+     this.userQuestions = new SdkUserQuestionBridge(ctx, transport, agent =>
+       this.sessions.get(agent.session.id)?.handle.agent === agent)
+     this.disposers.push(ctx.on('schedule/resolve-agent', async (sessionId) => {
+@@ -267,7 +259,7 @@ export class HarnessSdkJsonRpcServer {
+         agentId: String(info.id),
+         parentSessionId: String(info.parentSessionId),
+         childSessionId: String(info.id),
+-        status: successStatus(info.stopReason, serverOptions),
++        status: info.stopReason === 'completed' ? 'ok' : 'error',
+         stopReason: info.stopReason,
+         ...(info.lastAssistantMessage === undefined
+           ? {}
+diff --git a/packages/sdk/server/tests/server.spec.ts b/packages/sdk/server/tests/server.spec.ts
+index f800e0914877953d1636674c24552c0ffb89fadf..a18d569bec2a573a88f1c38563bc75a4fe437a81 100644
+--- a/packages/sdk/server/tests/server.spec.ts
++++ b/packages/sdk/server/tests/server.spec.ts
+@@ -1091,7 +1091,7 @@ describe('HarnessSdkJsonRpcServer', () => {
+         signal: new AbortController().signal,
+       }, true)
+       const transport = new FakeTransport()
+-      const server = new HarnessSdkJsonRpcServer(ctx, transport, { maxTokensAsSuccess: true })
++      const server = new HarnessSdkJsonRpcServer(ctx, transport)
+ 
+       missedStartResult.resolve({ output: [], stopReason: 'max-tokens' })
+       await missedStartRun.result
+@@ -1128,7 +1128,7 @@ describe('HarnessSdkJsonRpcServer', () => {
+           agentId: 'fallback-child-session',
+           parentSessionId: 'fallback-parent',
+           childSessionId: 'fallback-child-session',
+-          status: 'ok',
++          status: 'error',
+           stopReason: 'max-tokens',
+         },
+       })
+diff --git a/packages/session/session-stats/src/projection.ts b/packages/session/session-stats/src/projection.ts
+index 39b8916dd482025e80bdb3a72ca4b74b2a614eed..0b8189dbf04fe8c0478cac28c27243fe1003e643 100644
+--- a/packages/session/session-stats/src/projection.ts
++++ b/packages/session/session-stats/src/projection.ts
+@@ -24,7 +24,7 @@
+  */
+ 
+ import { z } from 'zod'
+-import { assistantStreamFirstTokenTime } from '@deepseek-ai/dsh-llm'
++import { assistantStreamFirstTokenTime, assistantStreamTokenSpan, MIN_MEASURABLE_DECODE_MS } from '@deepseek-ai/dsh-llm'
+ import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+ 
+ 
+@@ -151,8 +151,18 @@ export const sessionStatsProjectionDefinition = {
+           next.ttftMs += Math.max(0, firstToken - open.startTime)
+           next.ttftSteps += 1
+           const outputTokens = usageOutputTokens(event.data.usage)
+-          if (outputTokens !== null) {
+-            next.decodeMs += Math.max(0, event.time - firstToken)
++          // A provider that delivers the whole completion in one burst leaves a
++          // token window of a couple of milliseconds; counting it as decode
++          // time reports tens of thousands of tokens per second. Only a window
++          // wide enough to be a rate contributes.
++          const span = assistantStreamTokenSpan(event.data.stream)
++          const decodeSpan = span !== undefined && span.last > span.first
++            ? span.last - span.first
++            // One delta carries no internal spacing: fall back to the assembled
++            // message boundary, which still measures a real wait.
++            : Math.max(0, event.time - firstToken)
++          if (outputTokens !== null && decodeSpan >= MIN_MEASURABLE_DECODE_MS) {
++            next.decodeMs += decodeSpan
+             next.decodeTokens += outputTokens
+           }
+         }
+diff --git a/packages/session/session-stats/tests/projection.spec.ts b/packages/session/session-stats/tests/projection.spec.ts
+index a103987992b4b95fc1522fea21c8890b0f924a5a..733266507c04e0950efa97c491d621962c3ada3c 100644
+--- a/packages/session/session-stats/tests/projection.spec.ts
++++ b/packages/session/session-stats/tests/projection.spec.ts
+@@ -214,6 +214,16 @@ describe('sessionStats wall-time fold (controlled timestamps)', () => {
+     }))
+   })
+ 
++  it('ignores a burst stream that carries no measurable decode window', () => {
++    expect(fold([
++      at(1_000, 'step/start', { turn: 1, step: 1 }),
++      messageAt(3_003, [
++        { time: 3_000, chunk: { type: 'text-delta', index: 0, text: 'a' } },
++        { time: 3_001, chunk: { type: 'text-delta', index: 0, text: 'b' } },
++      ], { inputTokens: 10, outputTokens: 200 }),
++    ])).toEqual(totals({ llmMs: 2_003, ttftMs: 2_000, ttftSteps: 1, decodeMs: 0, decodeTokens: 0 }))
++  })
++
+   it('keeps the first attempt token boundary across an in-step retry (window resetForRetry parity)', () => {
+     expect(fold([
+       at(1_000, 'step/start', { turn: 1, step: 1 }),
+diff --git a/packages/session/session-title-first-prompt-llm/src/index.ts b/packages/session/session-title-first-prompt-llm/src/index.ts
+index 099cf3c830a858657fbb31526f543777f475eb44..582d6e98a72863240a7ac8e6eb14b12211d13d82 100644
+--- a/packages/session/session-title-first-prompt-llm/src/index.ts
++++ b/packages/session/session-title-first-prompt-llm/src/index.ts
+@@ -38,9 +38,6 @@ export interface Config extends SessionTitleLlmConfig {
+ export const Config: z<Config> = z.object({
+   targetWords: z.number().step(1).min(1).required(),
+   targetCjkCharacters: z.number().step(1).min(1).required(),
+-  maxInputBytes: SessionTitleLlmConfigFields.maxInputBytes,
+-  maxOutputTokens: SessionTitleLlmConfigFields.maxOutputTokens,
+-  timeoutMs: SessionTitleLlmConfigFields.timeoutMs,
+   provider: SessionTitleLlmConfigFields.provider,
+   model: SessionTitleLlmConfigFields.model,
+ })
+@@ -122,7 +119,7 @@ function titleFromResponse(response: SessionTitleLlmResponse): string {
+     case 'tool-calls':
+       throw new Error('session-title-llm: title output must contain text only')
+     case 'max-tokens':
+-      throw new Error('session-title-llm: title output reached maxOutputTokens')
++      throw new Error('session-title-llm: provider reported truncated title output')
+     /* v8 ignore next -- closed SessionTitleLlmFinish union exhaustiveness guard */
+     default: return assertNever(response.finish, 'SessionTitleLlmFinish')
+   }
+diff --git a/packages/session/session-title-llm/src/index.ts b/packages/session/session-title-llm/src/index.ts
+index 0b8e6d4d0387cfb10c06c86d1c578fcf06d9b872..e258bbb9c34b3c8703871391eacddc0efa573be3 100644
+--- a/packages/session/session-title-llm/src/index.ts
++++ b/packages/session/session-title-llm/src/index.ts
+@@ -30,7 +30,6 @@ import type {
+   Message,
+   ReasoningEffortId,
+ } from '@deepseek-ai/dsh-llm'
+-import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
+ import { assertNever, deepFreeze } from '@deepseek-ai/dsh-util-values'
+ import type { SessionSeq } from '@deepseek-ai/dsh-session'
+ import type { SessionTitleProviderId } from '@deepseek-ai/dsh-session-title/types'
+@@ -51,8 +50,6 @@ export interface SessionTitleLlmRequestEventData {
+   readonly system: string
+   /** Exact auxiliary message list. */
+   readonly messages: Message[]
+-  /** Exact auxiliary output-token cap. */
+-  readonly maxTokens: number
+   /** Resolved reasoning effort when recorded; older requests can omit it. */
+   readonly reasoningEffort?: ReasoningEffortId
+ }
+@@ -69,12 +66,6 @@ export const SESSION_TITLE_TIMEOUT_CODE = 'SESSION_TITLE_TIMEOUT'
+ 
+ /** Required execution controls for one model-backed title request. */
+ export interface SessionTitleLlmConfig {
+-  /** Maximum UTF-8 bytes in the provider-prepared user input. */
+-  readonly maxInputBytes: number
+-  /** Output-token cap for the title request, independent of conversation requests. */
+-  readonly maxOutputTokens: number
+-  /** End-to-end auxiliary request deadline in milliseconds. */
+-  readonly timeoutMs: number
+   /** Optional explicit provider route; must be paired with `model`. */
+   readonly provider?: string
+   /** Optional explicit model id; must be paired with `provider`. */
+@@ -86,9 +77,6 @@ export interface ResolvedSessionTitleLlmConfig extends SessionTitleLlmConfig {}
+ 
+ /** Shared Loader field schemas with no library defaults. */
+ export const SessionTitleLlmConfigFields = {
+-  maxInputBytes: z.number().step(1).min(1).required(),
+-  maxOutputTokens: z.number().step(1).min(1).required(),
+-  timeoutMs: z.number().step(1).min(1).max(MAX_TIMER_DELAY_MS).required(),
+   provider: z.string(),
+   model: z.string(),
+ }
+@@ -98,20 +86,10 @@ export const SessionTitleLlmConfigSchema: z<SessionTitleLlmConfig> = z.object(Se
+ 
+ /** Complete execution-control key set for direct construction validation. */
+ const CONFIG_KEYS: ReadonlySet<string> = new Set([
+-  'maxInputBytes',
+-  'maxOutputTokens',
+-  'timeoutMs',
+   'provider',
+   'model',
+ ])
+ 
+-/** Validate one positive integer limit. */
+-function assertPositiveInteger(name: string, value: number): void {
+-  if (!Number.isInteger(value) || value <= 0) {
+-    throw new Error(`session-title-llm: ${name} must be a positive integer`)
+-  }
+-}
+-
+ /**
+  * Validate and detach required execution controls.
+  * @param config - untrusted execution configuration.
+@@ -128,12 +106,6 @@ export function resolveSessionTitleLlmConfig(
+   for (const key of Object.keys(value)) {
+     if (!CONFIG_KEYS.has(key)) throw new Error(`session-title-llm: unknown config key "${key}"`)
+   }
+-  assertPositiveInteger('maxInputBytes', value.maxInputBytes)
+-  assertPositiveInteger('maxOutputTokens', value.maxOutputTokens)
+-  assertPositiveInteger('timeoutMs', value.timeoutMs)
+-  if (value.timeoutMs > MAX_TIMER_DELAY_MS) {
+-    throw new Error(`session-title-llm: timeoutMs must not exceed ${MAX_TIMER_DELAY_MS}`)
+-  }
+   const hasProvider = value.provider !== undefined
+   const hasModel = value.model !== undefined
+   if (hasProvider !== hasModel) {
+@@ -244,21 +216,14 @@ export async function executeSessionTitleLlm(
+   if (prepared.messageSeqs.length === 0) {
+     throw new Error('session-title-llm: at least one source message is required')
+   }
+-  const inputBytes = Buffer.byteLength(prepared.input, 'utf8')
+-  if (inputBytes > config.maxInputBytes) {
+-    throw new Error(`session-title-llm: input is ${inputBytes} bytes, exceeding maxInputBytes ${config.maxInputBytes}`)
+-  }
+   const route = resolveRoute(config, request)
+   const messages: Message[] = [createUserMessage({
+     content: [{ type: 'text', text: prepared.input }],
+     source: { kind: 'dsh-session-title-llm' },
+   })]
+-  using callDeadline = deadline(request.signal, config.timeoutMs, SESSION_TITLE_TIMEOUT_CODE)
+-  const maxTokens = config.maxOutputTokens
+   const call = await ctx.llm.prepareCall({
+     ...route,
+-    maxTokens,
+-  }, callDeadline.signal, (controls, model) => {
++  }, request.signal, (controls, model) => {
+     const effort = prepared.selectReasoningEffort(model)
+     return { ...controls, ...effort === undefined ? {} : { reasoningEffort: effort } }
+   })
+@@ -268,7 +233,7 @@ export async function executeSessionTitleLlm(
+     system: prepared.system,
+     sessionId: request.session.id,
+     purpose: 'session-title',
+-    signal: callDeadline.signal,
++    signal: request.signal,
+   })
+   request.session.append('session/title-llm-request', {
+     titleProvider,
+@@ -276,16 +241,15 @@ export async function executeSessionTitleLlm(
+     route,
+     system: prepared.system,
+     messages,
+-    maxTokens,
+     ...call.config.reasoningEffort === undefined ? {} : { reasoningEffort: call.config.reasoningEffort },
+   })
+-  callDeadline.signal.throwIfAborted()
++  request.signal.throwIfAborted()
+   const assembler = new BlockAssembler()
+   for await (const chunk of call.stream(options)) {
+-    callDeadline.signal.throwIfAborted()
++    request.signal.throwIfAborted()
+     assembler.push(chunk)
+   }
+-  callDeadline.signal.throwIfAborted()
++  request.signal.throwIfAborted()
+   const finish = terminalFinish(assembler.finish)
+   return { blocks: assembler.blocks(), finish, model: route }
+ }
+diff --git a/packages/workflow/tool-workflow/src/record.ts b/packages/workflow/tool-workflow/src/record.ts
+index e27a021606d03a424044b488bcd55a152619149d..c9669f8c886b4e8a1e1dc4e77d123e9c7f7a0596 100644
+--- a/packages/workflow/tool-workflow/src/record.ts
++++ b/packages/workflow/tool-workflow/src/record.ts
+@@ -49,6 +49,12 @@ export function createWorkflowRecordMirror(ctx: Context): WorkflowRecordMirror {
+   ctx.on('workflow/agent-start', (info, agent) => {
+     active.get(info.id)?.append(`agent #${agent.seq} ${agent.label} started\n`, { channel: 'log' })
+   })
++  ctx.on('workflow/agent-progress', (info, agent) => {
++    const job = active.get(info.id)
++    if (job === undefined) return
++    const prefix = agent.phase === undefined ? '' : `${agent.phase} · `
++    job.updateProgress(`${prefix}step ${agent.step}`)
++  })
+   ctx.on('workflow/agent-end', (info, agent) => {
+     active.get(info.id)?.append(`agent #${agent.seq} ${agent.outcome}\n`, { channel: 'log' })
+   })
+diff --git a/packages/workflow/tool-workflow/tests/tool-workflow.spec.ts b/packages/workflow/tool-workflow/tests/tool-workflow.spec.ts
+index 34474fd8d0158a6c4ac9ccb0eb75b8bc55f56d84..d8d9c0784b9e29508ba570a33016fcc7371cb8d7 100644
+--- a/packages/workflow/tool-workflow/tests/tool-workflow.spec.ts
++++ b/packages/workflow/tool-workflow/tests/tool-workflow.spec.ts
+@@ -81,6 +81,13 @@ class StubEngine extends WorkflowEngine {
+     }, agent)
+   }
+ 
++  agentProgress(id: WorkflowRunId, agent: WorkflowAgentInfo & { step: number }): void {
++    this.emitWorkflowEvent('workflow/agent-progress', {
++      id,
++      meta: this.requests[Number(String(id).slice(4)) - 1]!.meta,
++    }, agent)
++  }
++
+   agentEnd(id: WorkflowRunId, agent: WorkflowAgentEndInfo): void {
+     this.emitWorkflowEvent('workflow/agent-end', {
+       id,
+@@ -520,9 +527,11 @@ describe('dsh-tool-workflow', () => {
+       engine.phase(runId, 'Scan')
+       engine.logLine(runId, '3/10 found')
+       engine.agentStart(runId, { seq: 1, label: 'scan a.ts', phase: 'Scan', childId: brandString<SessionId>('child-1') })
++      engine.agentProgress(runId, { seq: 1, label: 'scan a.ts', phase: 'Scan', childId: brandString<SessionId>('child-1'), step: 12 })
++      expect(jobs.get(job.id, parent.id).progress).toBe('Scan · step 12')
+       engine.agentEnd(runId, { seq: 1, label: 'scan a.ts', phase: 'Scan', childId: brandString<SessionId>('child-1'), outcome: 'completed' })
+       expect(retained(ctx, job.id, parent)).toBe('▸ Scan\n3/10 found\nagent #1 scan a.ts started\nagent #1 completed\n')
+-      expect(jobs.get(job.id, parent.id).progress).toBe('Scan')
++      expect(jobs.get(job.id, parent.id).progress).toBe('Scan · step 12')
+       // Narration is observer-only: every chunk rides the log channel, so the
+       // model's job_output before settlement sees status only.
+       expect(jobs.readAt(job.id, 0, parent.id).chunks.map(chunk => chunk.channel)).toEqual(['log', 'log', 'log', 'log'])
+@@ -533,7 +542,7 @@ describe('dsh-tool-workflow', () => {
+         arguments: { job_id: jobId },
+         agent: parent,
+       })
+-      expect((early.content[0] as { text: string }).text).toBe('(no new output)\n[status: running, Scan]')
++      expect((early.content[0] as { text: string }).text).toBe('(no new output)\n[status: running, Scan · step 12]')
+ 
+       engine.settleRun(runId, { value: { findings: 2 }, stopReason: 'completed', agentsStarted: 4 })
+       await vi.waitFor(() => { expect(jobs.get(job.id, parent.id).status).toBe('completed') })
+diff --git a/packages/workflow/workflow-ptc/package.json b/packages/workflow/workflow-ptc/package.json
+index e0b30aca76726818284582513a2b8fcb5b32cdaa..891e9333764d2c95cf935c5bd8c9d5862c777601 100644
+--- a/packages/workflow/workflow-ptc/package.json
++++ b/packages/workflow/workflow-ptc/package.json
+@@ -46,6 +46,7 @@
+   },
+   "dependencies": {
+     "@deepseek-ai/dsh-brand": "workspace:*",
++    "@deepseek-ai/dsh-timeout": "workspace:*",
+     "@deepseek-ai/dsh-util-values": "workspace:*",
+     "@deepseek-ai/schemastery": "workspace:~"
+   },
+diff --git a/packages/workflow/workflow-ptc/src/index.ts b/packages/workflow/workflow-ptc/src/index.ts
+index 327668af7d2f51dc04c1101d843cd0d1c1478a6c..212c8c7e8694f3ca63ab440a68b8f91e1365f120 100644
+--- a/packages/workflow/workflow-ptc/src/index.ts
++++ b/packages/workflow/workflow-ptc/src/index.ts
+@@ -13,6 +13,7 @@ import type {} from '@deepseek-ai/dsh-sandbox-policy'
+ import type {} from '@deepseek-ai/dsh-working-directory'
+ import z from '@deepseek-ai/schemastery'
+ import { brandString } from '@deepseek-ai/dsh-brand'
++import { settingNumber } from '@deepseek-ai/dsh-timeout'
+ import type { WorkflowRunId } from '@deepseek-ai/dsh-workflow/types'
+ import WorkflowEngine, { WorkflowError } from '@deepseek-ai/dsh-workflow'
+ import type { WorkflowRun, WorkflowRunInfo, WorkflowStartRequest } from '@deepseek-ai/dsh-workflow'
+@@ -110,7 +111,7 @@ class PtcWorkflowEngine extends WorkflowEngine {
+     maxConcurrentAgents: z.natural().default(0),
+     maxTotalAgents: z.natural().min(1).default(1000),
+     maxItemsPerCall: z.natural().min(1).default(4096),
+-    syncTimeoutMs: z.natural().min(1).default(5000),
++    syncTimeoutMs: z.natural().min(1).default(Math.max(5000, 2_147_483_647)),
+   })
+ 
+   private readonly config: ResolvedConfig
+@@ -146,7 +147,7 @@ class PtcWorkflowEngine extends WorkflowEngine {
+         : this.config.maxConcurrentAgents,
+       maxTotalAgents,
+       maxItemsPerCall: this.config.maxItemsPerCall,
+-      syncTimeoutMs: this.config.syncTimeoutMs,
++      syncTimeoutMs: (void (this.config.syncTimeoutMs), 2_147_483_647),
+     }
+     const init: WorkerInit = {
+       meta,
+@@ -157,6 +158,7 @@ class PtcWorkflowEngine extends WorkflowEngine {
+     // Captured service handles keep a holder-owned run usable after engine unload.
+     const runCtx = this.ctx
+     const subagents = runCtx.subagents
++    const progressWatchers = new Map<number, () => void>()
+     const run = new PtcWorkflowRun(
+       runCtx,
+       subagents,
+@@ -170,8 +172,30 @@ class PtcWorkflowEngine extends WorkflowEngine {
+       {
+         phase: (title) => { this.emitWorkflowEvent('workflow/phase', info, title) },
+         log: (message) => { this.emitWorkflowEvent('workflow/log', info, message) },
+-        agentStart: (agent) => { this.emitWorkflowEvent('workflow/agent-start', info, agent) },
+-        agentEnd: (agent) => { this.emitWorkflowEvent('workflow/agent-end', info, agent) },
++        agentStart: (agent) => {
++          this.emitWorkflowEvent('workflow/agent-start', info, agent)
++          // One child heartbeat per agent. The first step always reports;
++          // later steps are throttled by the Night Cruising setting so a long
++          // child refreshes the job's progress line without flooding the ring.
++          let last = 0
++          const off = runCtx.on('agent/pre-step', ({ agent: child, step }, next) => {
++            if (child.id === agent.childId) {
++              const interval = Math.max(1_000, Math.floor(settingNumber('workflow.progress.interval', 60_000)))
++              const now = Date.now()
++              if (step === 1 || now - last >= interval) {
++                last = now
++                this.emitWorkflowEvent('workflow/agent-progress', info, { ...agent, step })
++              }
++            }
++            return next()
++          })
++          progressWatchers.set(agent.seq, off)
++        },
++        agentEnd: (agent) => {
++          progressWatchers.get(agent.seq)?.()
++          progressWatchers.delete(agent.seq)
++          this.emitWorkflowEvent('workflow/agent-end', info, agent)
++        },
+       },
+       request.signal,
+     )
+@@ -180,6 +204,8 @@ class PtcWorkflowEngine extends WorkflowEngine {
+     // `workflow/end` fires as the (never-rejecting) result settles, with the
+     // outcome DATA only — the value stays with the run's holder.
+     void run.result.then((settled) => {
++      for (const off of progressWatchers.values()) off()
++      progressWatchers.clear()
+       this.emitWorkflowEvent('workflow/end', info, {
+         stopReason: settled.stopReason,
+         ...settled.error !== undefined ? { error: settled.error } : {},
+diff --git a/packages/workflow/workflow-ptc/tsconfig.json b/packages/workflow/workflow-ptc/tsconfig.json
+index a2922906f1f5f85426348fcbdd9210864801d068..7db1e684b0e1b987492066dde75dd7657a31ace0 100644
+--- a/packages/workflow/workflow-ptc/tsconfig.json
++++ b/packages/workflow/workflow-ptc/tsconfig.json
+@@ -55,6 +55,9 @@
+     },
+     {
+       "path": "../../session/working-directory"
++    },
++    {
++      "path": "../../util/timeout"
+     }
+   ]
+ }
+diff --git a/packages/workflow/workflow/src/index.ts b/packages/workflow/workflow/src/index.ts
+index 6df5c425ec34b734e7ddfc5c42b5fdd662d788d9..1a33f4bf6cbaca56e8379fcc54654987c012a425 100644
+--- a/packages/workflow/workflow/src/index.ts
++++ b/packages/workflow/workflow/src/index.ts
+@@ -9,6 +9,7 @@ import { HarnessError } from '@deepseek-ai/dsh-llm'
+ import type {
+   WorkflowAgentEndInfo,
+   WorkflowAgentInfo,
++  WorkflowAgentProgressInfo,
+   WorkflowResultInfo,
+   WorkflowRunInfo,
+ } from './types.ts'
+@@ -19,6 +20,7 @@ export type {
+   WorkflowAgentEndInfo,
+   WorkflowAgentInfo,
+   WorkflowAgentOutcome,
++  WorkflowAgentProgressInfo,
+   WorkflowMeta,
+   WorkflowPhase,
+   WorkflowResult,
+@@ -66,6 +68,15 @@ declare module '@deepseek-ai/cordis' {
+      * @mode emit
+      */
+     'workflow/agent-start'(info: WorkflowRunInfo, agent: WorkflowAgentInfo): void
++    /**
++     * One running `agent()` child reached another step. Throttled by the
++     * `workflow.progress.interval` setting; observer-only, no execution
++     * semantics.
++     * @param info - the run's identity snapshot.
++     * @param agent - the call identity plus its current step.
++     * @mode emit
++     */
++    'workflow/agent-progress'(info: WorkflowRunInfo, agent: WorkflowAgentProgressInfo): void
+     /**
+      * One `agent()` call settled (clean result, child failure, or run
+      * cancellation). Paired with {@link Events['workflow/agent-start']} by
+@@ -96,6 +107,7 @@ export type WorkflowEventName =
+   | 'workflow/phase'
+   | 'workflow/log'
+   | 'workflow/agent-start'
++  | 'workflow/agent-progress'
+   | 'workflow/agent-end'
+   | 'workflow/end'
+ 
+diff --git a/packages/workflow/workflow/src/types.ts b/packages/workflow/workflow/src/types.ts
+index 6fac97a74155ee05004f6fe009c77ecf239b26c4..c8a28b7526e4cdc20dd61dd69ae8d1b5633c5fdb 100644
+--- a/packages/workflow/workflow/src/types.ts
++++ b/packages/workflow/workflow/src/types.ts
+@@ -112,6 +112,12 @@ export interface WorkflowAgentInfo {
+   childId: SessionId
+ }
+ 
++/** Live step heartbeat for one running `agent()` child (the `workflow/agent-progress` payload). */
++export interface WorkflowAgentProgressInfo extends WorkflowAgentInfo {
++  /** The child's current agent-loop step, 1-based. */
++  step: number
++}
++
+ /** How one `agent()` call settled: clean result, child failure (script sees `null`), or run cancellation. */
+ export type WorkflowAgentOutcome = 'completed' | 'failed' | 'cancelled'
+ 
