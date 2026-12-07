@@ -201,3 +201,9 @@
 - 新增 test/conformance.test.mjs：断言设计概念（op/错误码/audit 轮转/草稿孤儿/ client slot/SessionEditor/gates 策略/rev13 bound 忽略全局/rev19 functional 豁免）仍 wired 进代码；删除任一概念即测试失败。
 - 核对 DSH 仍无 host→client 推送 API（submit seam 维持 blocked）。
 - 全量 **41/41 过**。
+
+## 10:45–11:00 npm scripts（round 22）
+
+- package.json 增加 scripts：`npm test`（node --test test/）、`npm run check`（全文件 node --check）。
+- 核对 NC 其它插件亦无程序化会话发送（submit seam 维持 blocked，DSH 未暴露）。
+- npm test 41/41；npm run check syntax-ok。
