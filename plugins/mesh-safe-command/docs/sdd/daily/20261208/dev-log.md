@@ -164,3 +164,9 @@
 - store.js 增加 rotateAudit：audit.jsonl 超 auditMaxLines（默认 5000）时 gzip 到 audit.jsonl.1.gz、旧 gz 顺移、上限 auditRotations（默认 4）份；appendAudit 触发。
 - 新增测试：超上限轮转、gz 内容可解压保留、active 截断。
 - 全量 **39/39 过**。
+
+## 09:00–09:15 slot 契约对齐（round 15）
+
+- 核对 DSH 真实 slot 契约：settings.section 用 {name,id,order,label}+组件作第二参（参考 remote-connection / ui-settings-account）；conversation.composer.dock 为 list+session scope，组件作第二参。
+- 修正 client.js 两处注册（原误用 title/render 字段）。
+- 全量 39/39 过；client 语法过。

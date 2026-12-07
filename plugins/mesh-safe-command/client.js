@@ -260,16 +260,16 @@ window.__ModuleLoader__.load({
         CTX = ctx
         ctx.inject(['slots'], scope => {
           scope.effect(() => scope.slots.inject('settings.section', () => scope.slots.register({
+            name: 'settings.section',
             id: 'mesh-safe-command',
-            title: () => TEXT.zh.title,
-            render: () => h(Panel),
-          })), 'mesh-safe-command: settings section')
+            order: 30,
+            label: () => TEXT.zh.title,
+          }, Panel)), 'mesh-safe-command: settings section')
           scope.effect(() => scope.slots.inject('conversation.composer.dock', () => scope.slots.register({
             name: 'conversation.composer.dock',
             id: 'mesh-safe-command-quick-replies',
             order: 50,
-            render: props => h(QuickRepliesDock, props),
-          })), 'mesh-safe-command: composer quick replies')
+          }, QuickRepliesDock)), 'mesh-safe-command: composer quick replies')
         })
         // Slash discoverability for functional commands (A3/rev19): the row
         // surfaces intent; actual param-bearing execution goes through the
