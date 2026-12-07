@@ -195,3 +195,9 @@
 
 - 8 语言 locale 键一致性校验：全部 6 键（title/enable/openSet/drafts/policy/audit）齐平，无缺漏。
 - 全量 40/40 过（本轮无代码改动）。
+
+## 10:30–10:45 一致性回归守卫（round 21）
+
+- 新增 test/conformance.test.mjs：断言设计概念（op/错误码/audit 轮转/草稿孤儿/ client slot/SessionEditor/gates 策略/rev13 bound 忽略全局/rev19 functional 豁免）仍 wired 进代码；删除任一概念即测试失败。
+- 核对 DSH 仍无 host→client 推送 API（submit seam 维持 blocked）。
+- 全量 **41/41 过**。
