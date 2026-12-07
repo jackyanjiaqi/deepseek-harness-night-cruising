@@ -175,3 +175,8 @@
 
 - 新增 HANDOFF.md：已落地清单、卡住项（submit seam 原因+三种收尾方式、联调、styled Modal、会话级独立面板）、本地跑法、不要做清单。
 - 全量验证：语法 ok、39/39、git 干净。
+
+## 09:30–09:45 案底表格 + 过滤（round 17）
+
+- client.js 案底区由 JSON pre 改为可读表格（时间/结果/码/gate/op）+ outcome 过滤（all/ok/denied/error）。
+- 全量 39/39 过；client 语法过。

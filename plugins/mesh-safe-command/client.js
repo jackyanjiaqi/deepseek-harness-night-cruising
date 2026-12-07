@@ -115,6 +115,7 @@ window.__ModuleLoader__.load({
     function Panel() {
       const [snap, setSnap] = React.useState({ state: null, library: [], drafts: [], audit: [], bindings: [] })
       const [openEditor, setOpenEditor] = React.useState(null)
+      const [auditFilter, setAuditFilter] = React.useState('all')
       const refresh = React.useCallback(async () => {
         const [state, library, drafts, audit, bindings] = await Promise.all([
           api('/state'), api('/library'), api('/drafts'), api('/audit'), api('/bindings'),
@@ -207,8 +208,20 @@ window.__ModuleLoader__.load({
                 },
               })))),
         h('section', null, h('h3', null, t.audit),
-          h('pre', { style: { fontSize: 11, maxHeight: 200, overflow: 'auto' } },
-            JSON.stringify((snap.audit ?? []).slice(-20), null, 1))),
+          h('div', { style: { display: 'flex', gap: 6, marginBottom: 6, fontSize: 12 } },
+            ...['all', 'ok', 'denied', 'error'].map(f =>
+              h('button', { key: f, onClick: () => setAuditFilter(f), style: { fontWeight: auditFilter === f ? 700 : 400 } }, f))),
+          h('table', { style: { fontSize: 11, borderCollapse: 'collapse', width: '100%' } },
+            h('thead', null, h('tr', null, ...['时间', '结果', '码', 'gate', 'op'].map(x =>
+              h('th', { key: x, style: { textAlign: 'left', borderBottom: '1px solid #444' } }, x)))),
+            h('tbody', null, (snap.audit ?? []).slice(-20)
+              .filter(r => auditFilter === 'all' || r.outcome === auditFilter)
+              .map((r, i) => h('tr', { key: i },
+                h('td', null, String(r.at ?? '').slice(11, 19)),
+                h('td', null, r.outcome ?? ''),
+                h('td', null, r.code ?? ''),
+                h('td', null, r.gate ?? ''),
+                h('td', null, r.op ?? '')))))),
       )
     }
 
