@@ -67,3 +67,12 @@ test('gates: untrust same-domain (P12)', () => {
   const same = runGates({ state, binding: null, command: untrust, kind: KIND.UNTRUST, peer: { deviceId: 'd1', trusted: true, accountDomain: 'domA' }, messageId: { ok: true }, now: 1, accountid: 'domA' })
   assert.equal(same.ok, true)
 })
+test('gates: empty open set exposes nothing (bound and unbound)', () => {
+  const state = base()
+  state.remoteSelected = []
+  const v1 = runGates({ state, binding: null, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 })
+  assert.equal(v1.gate, 'expose')
+  const binding = { sessionId: 's1', sessionEnabled: true, sessionSelected: [], disable: 'inherit' }
+  const v2 = runGates({ state, binding, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 })
+  assert.equal(v2.gate, 'expose')
+})

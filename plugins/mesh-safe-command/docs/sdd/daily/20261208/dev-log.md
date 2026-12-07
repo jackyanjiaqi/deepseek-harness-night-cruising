@@ -185,3 +185,8 @@
 
 - `npm pack --dry-run`：26 文件、22.7kB，含 index.js/client.js/src/locale/cordis.patch.yml；exports 与 files 契约正确。
 - 插件可打包（runnable-code 证据之一）。未实际打包/发布（AGENTS.md 要求打包前 bump 版本，留待真正发布时）。
+
+## 10:00–10:15 边界测试（round 19）
+
+- gates 边界：开放集为空时（bound 与 unbound）均 gate 'expose' 不暴露任何条目。
+- 全量 **40/40 过**。
