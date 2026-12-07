@@ -139,3 +139,9 @@
 - 全量测试 **37/37 过**。
 - smoke apply（cordis-like ctx）：apply 成功、service 可用、setEnabled/开放集生效、2 个 agent tools 注册。
 - 核对 phone-subaccount-mesh `.local-dev/profile.yml` 仅为本地 dev 配置行；mesh-safe-command 的 bundle 行已在自身 cordis.patch.yml，无需额外 local-dev。
+
+## 07:55–08:10 提交（round 11）
+
+- 提交 NC：`334e6ba` feat(mesh-safe-command): remote local-command library over mesh with pre-embedded policy gates。
+- 含：新插件全量 + account-mesh registerOps/ctx.provide 扩展点 + phone-subaccount-mesh registerCommand 按 site 公钥隔离 + spike 测试 provide 补齐。
+- 提交后 git status 干净。
