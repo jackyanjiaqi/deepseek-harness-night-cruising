@@ -54,7 +54,11 @@ export function apply(ctx, config = {}) {
   const executor = new QuickReplyExecutor({
     submit: seams.submit ?? ((sessionId, text) => { outbox.push({ sessionId, text, at: Date.now() }); log.info?.(`mesh-safe-command: submit(outbox) ${sessionId}`) }),
     setLock: (sessionId, lock) => state.mutate(s => { s.locks[sessionId] = lock }),
-    revokeTrust: seams.revokeTrust ?? ((accountid, deviceid) => { log.warn?.(`mesh-safe-command: revokeTrust stub (needs account-mesh trust seam) ${accountid}/${deviceid}`) }),
+    revokeTrust: seams.revokeTrust ?? ((accountid, deviceid) => {
+      const accountMesh = ctx.get?.('accountMesh')
+      if (accountMesh?.revokeTrust) return accountMesh.revokeTrust(deviceid)
+      log.warn?.(`mesh-safe-command: revokeTrust unavailable (no accountMesh seam) ${accountid}/${deviceid}`)
+    }),
   })
 
   library.ensureSeeds()

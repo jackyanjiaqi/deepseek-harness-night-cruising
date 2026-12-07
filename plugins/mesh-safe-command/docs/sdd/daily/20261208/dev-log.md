@@ -145,3 +145,16 @@
 - 提交 NC：`334e6ba` feat(mesh-safe-command): remote local-command library over mesh with pre-embedded policy gates。
 - 含：新插件全量 + account-mesh registerOps/ctx.provide 扩展点 + phone-subaccount-mesh registerCommand 按 site 公钥隔离 + spike 测试 provide 补齐。
 - 提交后 git status 干净。
+
+## 08:10–08:20 一致性审计（round 12）
+
+- 逐概念 grep 核对设计→代码：SEED_COMMANDS / ensureFirstBind / orphanFromSession / messageIds.issue / runGates / consumeInvoke / recordAudit / registerOps / NullAdapter / hasTextOutput / off-command-for-a-while / mesh-grant-no-credit / remoteSelected / sessionSelected / force-off / encryptAtRest / maskAccount 全部命中代码。
+- 结论：设计 01–10 的核心语义均有对应实现；无悬空设计点。
+
+## 08:20–08:40 revokeTrust seam 关闭（round 13）
+
+- account-mesh facade 增加窄 seam `revokeTrust(deviceId)` → `mesh.forget` → `trust.revoke`（持久撤销）。
+- mesh-safe-command executor 的 revokeTrust 默认改接 `ctx.get('accountMesh').revokeTrust`；无 seam 时 log 警告（不伪造）。
+- 新增测试：untrust invoke 调用 accountMesh.revokeTrust（38/38 过）。
+- account-mesh 自身测试 ALL PASS（facade 改动无回归）。
+- 剩余 seam：submit（DSH 会话发送）仍 outbox 默认。

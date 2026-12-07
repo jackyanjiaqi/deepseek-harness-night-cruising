@@ -250,3 +250,18 @@ test('host: encryptAtRest hides confidential stores but keeps audit greppable', 
   // service still reads through the key
   assert.equal(service.state().enabled, true)
 })
+
+test('host: untrust invoke calls accountMesh.revokeTrust seam', () => {
+  const revoked = []
+  const accountMesh = fakeAccountMesh()
+  accountMesh.revokeTrust = id => { revoked.push(id); return true }
+  const ctx = fakeCtx({ accountMesh })
+  const dir = tmpdir()
+  apply(ctx, { dataDir: dir, encryptAtRest: false })
+  const service = ctx.get('meshSafeCommand')
+  service.setEnabled(true)
+  service.savePolicy({ allowKinds: [KIND.UNTRUST], allowUntrustFromSameDomain: false })
+  const r = accountMesh.ops[OP.SESSION_INVOKE]({ command: KIND.UNTRUST, accountid: 'a1', deviceid: 'dX' }, { peer: { deviceId: 'd1' } })
+  assert.equal(r.ok, true)
+  assert.deepEqual(revoked, ['dX'])
+})

@@ -58,6 +58,9 @@ export function apply(ctx, config = {}) {
     call: (peer, op, params, signal) => mesh.call(peer, op, params, signal),
     peers: () => mesh.peerViews(),
     isTrusted: deviceId => mesh.trust.isTrusted(deviceId),
+    // Narrow trust-revoke seam for sibling plugins (mesh-grant-no-credit).
+    // Durable revocation via the existing trust store; callers own gating.
+    revokeTrust: deviceId => mesh.forget(deviceId),
   })
 
   // These services are mounted after this row in a real Host composition, so
