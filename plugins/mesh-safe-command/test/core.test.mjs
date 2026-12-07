@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import zlib from 'node:zlib'
 
 import { Store } from '../src/store.js'
 import { StateStore, defaultState } from '../src/state.js'
@@ -194,4 +195,15 @@ test('throttle: jail persists across state reload', () => {
   const reloaded = new StateStore(store)
   const again = consumeInvoke(reloaded.get(), 'dev', now + THROTTLE_DEFAULTS.bucketSize + 1)
   assert.equal(again.ok, false, 'jail must survive reload')
+})
+
+test('store: audit rotates and compresses past the line cap', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msc-rot-'))
+  const store = new Store({ dataDir: dir, log: { warn() {} }, encryptAtRest: false, auditMaxLines: 5, auditRotations: 2 })
+  for (let i = 0; i < 7; i++) store.appendAudit({ outcome: 'ok', n: i })
+  assert.ok(fs.existsSync(store.auditFile() + '.1.gz'), 'rotated gz exists')
+  const remaining = fs.readFileSync(store.auditFile(), 'utf8').split('\n').filter(Boolean)
+  assert.ok(remaining.length <= 5, 'active audit truncated after rotation')
+  const decompressed = zlib.gunzipSync(fs.readFileSync(store.auditFile() + '.1.gz')).toString('utf8')
+  assert.ok(decompressed.includes('"n":0'), 'rotated content preserved')
 })

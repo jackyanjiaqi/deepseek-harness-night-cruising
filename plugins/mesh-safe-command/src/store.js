@@ -15,6 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
+import zlib from 'node:zlib'
 
 export const CONFIDENTIAL = new Set(['commands', 'bindings', 'drafts', 'state'])
 
@@ -51,11 +52,13 @@ export function makeKeychainKeyProvider(service = 'dsh-mesh-safe-command') {
 }
 
 export class Store {
-  constructor({ dataDir, log, keyProvider = null, encryptAtRest = true }) {
+  constructor({ dataDir, log, keyProvider = null, encryptAtRest = true, auditMaxLines = 5000, auditRotations = 4 }) {
     this.dataDir = dataDir || defaultDataDir()
     this.log = log
     this.keyProvider = keyProvider
     this.encryptAtRest = encryptAtRest !== false
+    this.auditMaxLines = auditMaxLines
+    this.auditRotations = auditRotations
     fs.mkdirSync(this.dataDir, { recursive: true, mode: 0o700 })
     try { fs.chmodSync(this.dataDir, 0o700) } catch { /* best effort */ }
   }
@@ -115,6 +118,26 @@ export class Store {
   appendAudit(entry) {
     const line = JSON.stringify(entry)
     fs.appendFileSync(this.auditFile(), line + '\n', { mode: 0o600 })
+    // 03 §6: rotate + compress when the audit exceeds the line cap.
+    try {
+      const count = fs.readFileSync(this.auditFile(), 'utf8').split('\n').filter(Boolean).length
+      if (count > this.auditMaxLines) this.rotateAudit()
+    } catch { /* rotation is best-effort */ }
+  }
+
+  /** Compress audit.jsonl into audit.jsonl.1.gz, shifting older gz, cap at auditRotations. */
+  rotateAudit() {
+    const file = this.auditFile()
+    if (!fs.existsSync(file)) return
+    const oldest = `${file}.${this.auditRotations}.gz`
+    if (fs.existsSync(oldest)) fs.unlinkSync(oldest)
+    for (let i = this.auditRotations - 1; i >= 1; i--) {
+      const from = `${file}.${i}.gz`
+      if (fs.existsSync(from)) fs.renameSync(from, `${file}.${i + 1}.gz`)
+    }
+    const raw = fs.readFileSync(file)
+    fs.writeFileSync(`${file}.1.gz`, zlib.gzipSync(raw), { mode: 0o600 })
+    fs.writeFileSync(file, '', { mode: 0o600 })
   }
 
   readAudit({ limit = 200 } = {}) {

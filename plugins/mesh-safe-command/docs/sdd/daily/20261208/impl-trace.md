@@ -36,6 +36,7 @@
 | 草稿区 + 孤儿迁移 | ✅ | src/drafts.js |
 | messageid 生命周期 | ✅ | src/messageid.js |
 | 频控/小黑屋 | ✅ | src/throttle.js |
+| audit 轮转压缩（03 §6） | ✅ | src/store.js rotateAudit |
 
 ## 04 设置界面
 

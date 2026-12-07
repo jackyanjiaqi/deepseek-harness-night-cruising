@@ -158,3 +158,9 @@
 - 新增测试：untrust invoke 调用 accountMesh.revokeTrust（38/38 过）。
 - account-mesh 自身测试 ALL PASS（facade 改动无回归）。
 - 剩余 seam：submit（DSH 会话发送）仍 outbox 默认。
+
+## 08:40–09:00 audit 轮转（03 §6 补齐，round 14）
+
+- store.js 增加 rotateAudit：audit.jsonl 超 auditMaxLines（默认 5000）时 gzip 到 audit.jsonl.1.gz、旧 gz 顺移、上限 auditRotations（默认 4）份；appendAudit 触发。
+- 新增测试：超上限轮转、gz 内容可解压保留、active 截断。
+- 全量 **39/39 过**。
