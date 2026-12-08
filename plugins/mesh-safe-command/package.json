@@ -1,6 +1,6 @@
 {
   "name": "dsh-mesh-safe-command",
-  "version": "0.1.0",
+  "version": "0.1.0-20261208.7",
   "description": "Remote-invocable local command library over the mesh: pre-embedded policy gates, messageid one-time codes, invocation audit, draft area. Read-only mesh stays read-only; this plugin adds explicitly-gated local actions.",
   "license": "MIT",
   "author": "jackyanjiaqi",
@@ -34,6 +34,30 @@
   "peerDependencies": {},
   "scripts": {
     "test": "node --test test/",
-    "check": "node --check index.js && node --check client.js && for f in src/*.js src/transport/*.js test/*.mjs; do node --check \"$f\" || exit 1; done && echo syntax-ok"
+    "check": "node --check index.js && node --check client.js && for f in src/*.js src/transport/*.js test/*.mjs; do node --check \"$f\" || exit 1; done && echo syntax-ok",
+    "test:client": "node test/client.selftest.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

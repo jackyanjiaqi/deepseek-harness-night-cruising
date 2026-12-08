@@ -165,7 +165,7 @@ test('gates: bound vs unbound, functional exempt, deny beats open set', () => {
   assert.equal(runGates({ state, binding: null, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).gate, 'global')
   state.enabled = true
   // bound: global off must NOT block (rev13)
-  const binding = { sessionId: 's1', sessionEnabled: true, sessionSelected: ['c1'], disable: 'inherit' }
+  const binding = { sessionId: 's1', sessionEnabled: true, sessionEnabledFollowsGlobal: false, sessionSelected: ['c1'], disable: 'inherit' }
   assert.equal(runGates({ state, binding, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).ok, true)
   // bound + sessionEnabled false -> not allowed
   assert.equal(runGates({ state, binding: { ...binding, sessionEnabled: false }, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 }).gate, 'session-enabled')

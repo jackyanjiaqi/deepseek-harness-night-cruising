@@ -70,7 +70,10 @@ export function runGates(ctx) {
 
   // 7 session enable + lock.
   if (bound) {
-    if (binding.sessionEnabled !== true) return { ok: false, code: ERR.NOT_ALLOWED, gate: 'session-enabled' }
+    const sessOn = binding.sessionEnabledFollowsGlobal === false
+      ? binding.sessionEnabled === true
+      : state.enabled === true
+    if (!sessOn) return { ok: false, code: ERR.NOT_ALLOWED, gate: 'session-enabled' }
     if (binding.disable === 'force-off') return { ok: false, code: ERR.NOT_ALLOWED, gate: 'lock' }
   }
   const lock = state.locks?.[ctx.sessionId]

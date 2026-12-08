@@ -64,27 +64,97 @@ export function apply(ctx, config = {}) {
   library.ensureSeeds()
 
   // ---- owner-plane service (client UI); never exposes raw text to agent tools ----
+  const allTextIds = () => library.list().filter(r => r.hasTextOutput && !r.deleted).map(r => r.id)
+  // Session universe for the enable <-> selection closed loop (04 §3.3.1):
+  // global text commands PLUS that session's quick replies, so newly added
+  // quick replies join both the select-all and clear-all follow.
+  const sessionIds = sessionId => {
+    const qr = (bindings.get(sessionId)?.quickReplies ?? []).map(qrNorm).map(q => q.id)
+    return [...new Set([...allTextIds(), ...qr])]
+  }
+  const qrNorm = q => (q && typeof q === 'object' ? { id: q.id ?? 'qr_' + String(q.title ?? '').slice(0, 6), title: q.title ?? '', content: q.content ?? '' } : { id: 'qr_' + String(q).slice(0, 6), title: String(q).slice(0, 20), content: String(q) })
+  const effSessionEnabled = (binding, st) => (binding?.sessionEnabledFollowsGlobal === false
+    ? binding.sessionEnabled === true
+    : st.enabled === true)
+  const qrTextOf = (sessionId, id) => {
+    const b = bindings.get(sessionId)
+    const q = (b?.quickReplies ?? []).map(qrNorm).find(q => q.id === id)
+    return q?.content ?? null
+  }
   const service = {
     version: readVersion(),
     state: () => state.get(),
     setEnabled(enabled) {
-      const next = state.mutate(s => { s.enabled = enabled === true; s.enabledAt = enabled ? new Date().toISOString() : s.enabledAt })
+      const next = state.mutate(s => {
+        s.enabled = enabled === true
+        s.enabledAt = enabled ? new Date().toISOString() : s.enabledAt
+        // Atomic forward follow (04 §2.1.1): ON+empty selects all; OFF+full clears.
+        const ids = allTextIds()
+        if (s.enabled && (s.remoteSelected ?? []).length === 0) s.remoteSelected = [...ids]
+        else if (!s.enabled && ids.length > 0 && (s.remoteSelected ?? []).length === ids.length) s.remoteSelected = []
+      })
       recordAudit(store, { outcome: 'ok', op: 'local/enable', gate: null })
       return next
     },
-    setRemoteSelected(ids) { return state.mutate(s => { s.remoteSelected = [...new Set(ids)] }) },
+    setRemoteSelected(ids) {
+      return state.mutate(s => {
+        s.remoteSelected = [...new Set(ids)]
+        // Atomic reverse follow: empty open set disables; full open set enables.
+        const total = allTextIds().length
+        if (s.remoteSelected.length === 0) s.enabled = false
+        else if (total > 0 && s.remoteSelected.length === total) s.enabled = true
+      })
+    },
     policy: () => state.get().policy,
     savePolicy(patch) { return state.mutate(s => { s.policy = { ...s.policy, ...patch } }) },
     library: (opts) => library.list(opts),
-    saveCommand: (input) => library.save(input),
+    saveCommand(input) {
+      const record = library.save(input)
+      // Follow system: a newly added command default-selects when global is enabled.
+      if (!input.id && state.get().enabled === true) {
+        state.mutate(st => { st.remoteSelected = [...new Set([...(st.remoteSelected ?? []), record.id])] })
+      }
+      return record
+    },
     deleteCommand: (id) => library.softDelete(id),
     bindings: () => bindings.all(),
-    binding: (sessionId) => bindings.get(sessionId),
+    binding: (sessionId) => { const b = bindings.get(sessionId); return b ? { ...b, sessionEnabledEffective: effSessionEnabled(b, state.get()) } : null },
     ensureFirstBind: (sessionId) => bindings.ensureFirstBind(sessionId, { globalEnabled: state.get().enabled, globalSelected: state.get().remoteSelected }),
-    saveBinding: (sessionId, patch) => bindings.set(sessionId, patch),
+    saveBinding(sessionId, patch) {
+      const next = { ...patch }
+      const cur = bindings.get(sessionId) ?? {}
+      // Universe evaluated AFTER the patch so a quick reply added in the same
+      // call counts toward the session's total.
+      const universe = sessionIds(sessionId)
+      const total = universe.length
+      if (next.sessionSelected !== undefined) {
+        if (next.sessionSelected.length === 0) next.sessionEnabled = false
+        else if (total > 0 && next.sessionSelected.length === total) next.sessionEnabled = true
+      } else if (next.sessionEnabled !== undefined) {
+        const curSel = cur.sessionSelected ?? []
+        if (next.sessionEnabled === true && curSel.length === 0) next.sessionSelected = universe
+        else if (next.sessionEnabled === false && total > 0 && curSel.length === total) next.sessionSelected = []
+      }
+      // Follow system: newly added quick replies default-select when the
+      // session is enabled.
+      if (next.quickReplies !== undefined) {
+        const oldIds = new Set((cur.quickReplies ?? []).map(qrNorm).map(q => q.id))
+        const newIds = next.quickReplies.map(qrNorm).map(q => q.id).filter(id => !oldIds.has(id))
+        const enabled = effSessionEnabled({ ...cur, ...next, sessionEnabledFollowsGlobal: next.sessionEnabledFollowsGlobal ?? cur.sessionEnabledFollowsGlobal }, state.get())
+        if (newIds.length && enabled === true) {
+          const merged = [...new Set([...(next.sessionSelected ?? cur.sessionSelected ?? []), ...newIds])]
+          next.sessionSelected = merged
+          // Closed loop: the merged selection may now cover the whole session
+          // universe (commands + quick replies) -> enable follows ON.
+          const universe = [...new Set([...allTextIds(), ...next.quickReplies.map(qrNorm).map(q => q.id)])]
+          if (universe.length > 0 && merged.length === universe.length) next.sessionEnabled = true
+        }
+      }
+      return bindings.set(sessionId, next)
+    },
     deleteBinding: (sessionId) => {
       const binding = bindings.delete(sessionId)
-      if (binding) drafts.orphanFromSession(sessionId, binding.quickReplies)
+      if (binding) drafts.orphanFromSession(sessionId, (binding.quickReplies ?? []).map(q => qrNorm(q).content))
       return binding
     },
     drafts: (opts) => drafts.list(opts),
@@ -96,17 +166,18 @@ export function apply(ctx, config = {}) {
       const draft = drafts.get(draftId)
       if (!draft) return null
       const binding = bindings.ensureFirstBind(draft.boundSessionId, { globalEnabled: state.get().enabled, globalSelected: state.get().remoteSelected })
-      bindings.set(draft.boundSessionId, { quickReplies: [...(binding.quickReplies ?? []), draft.text] })
+      bindings.set(draft.boundSessionId, { quickReplies: [...(binding.quickReplies ?? []).map(qrNorm), { title: draft.title, content: draft.text }] })
       drafts.markApplied(draftId)
       return draft
     },
     audit: (opts) => readAudit(store, opts),
     sessionMenu(sessionId) {
       const binding = bindings.get(sessionId)
-      const enabled = binding ? bindings.remoteEnabled(binding) : state.get().enabled === true
+      const st0 = state.get()
+      const enabled = binding ? effSessionEnabled(binding, st0) : st0.enabled === true
       const openSet = binding ? bindings.openSet(binding) : state.get().remoteSelected
       const items = library.list().filter(r => r.hasTextOutput && !r.deleted && openSet.includes(r.id))
-      return { enabled, items: items.map(r => ({ id: r.id, title: r.title })), quickReplies: binding?.quickReplies ?? [] }
+      return { enabled, items: items.map(r => ({ id: r.id, title: r.title })), quickReplies: (binding?.quickReplies ?? []).map(qrNorm) }
     },
   }
   ctx.provide?.('meshSafeCommand', service)
@@ -123,9 +194,13 @@ export function apply(ctx, config = {}) {
     if (!verdict.ok) { recordAudit(store, { outcome: 'denied', code: verdict.code, gate: verdict.gate, op: OP.SESSION_LIST, peerDeviceId: peer.deviceId, sessionId: params.sessionId }); return { ok: false, err: { code: verdict.code, message: verdict.gate } } }
     const openSet = binding ? bindings.openSet(binding) : st.remoteSelected
     const items = library.list().filter(r => r.hasTextOutput && !r.deleted && openSet.includes(r.id))
-    const issued = items.map(r => ({ ...messageIds.issue({ subject: r.id, kind: KIND.RESPONSE, ttlMs: st.policy.messageIdTtlMs }), command: KIND.RESPONSE, title: r.title }))
+    const qrItems = (binding?.quickReplies ?? []).map(qrNorm).filter(q => openSet.includes(q.id))
+    const issued = [
+      ...items.map(r => ({ ...messageIds.issue({ subject: r.id, kind: KIND.RESPONSE, ttlMs: st.policy.messageIdTtlMs }), command: KIND.RESPONSE, title: r.title })),
+      ...qrItems.map(q => ({ ...messageIds.issue({ subject: q.id, kind: KIND.RESPONSE, ttlMs: st.policy.messageIdTtlMs }), command: KIND.RESPONSE, title: q.title })),
+    ]
     recordAudit(store, { outcome: 'ok', op: OP.SESSION_LIST, peerDeviceId: peer.deviceId, sessionId: params.sessionId })
-    return { ok: true, result: { issuedAt: new Date().toISOString(), items: issued, quickReplies: binding?.quickReplies ?? [] } }
+    return { ok: true, result: { issuedAt: new Date().toISOString(), items: issued, quickReplies: (binding?.quickReplies ?? []).map(qrNorm) } }
   }
 
   function handleSessionInvoke(params, entry) {
@@ -152,7 +227,9 @@ export function apply(ctx, config = {}) {
     if (!throttle.ok) { state.save(st); recordAudit(store, { outcome: 'denied', code: ERR.FREQUENT, gate: 'throttle', op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId }); return { ok: false, err: { code: ERR.FREQUENT, message: 'throttled' } } }
     try {
       if (params.command === KIND.RESPONSE) {
-        void executor.sendResponse({ sessionId: params.sessionId, text: command.text })
+        const text = command?.text ?? qrTextOf(params.sessionId, check.entry?.subject)
+        if (text == null) return { ok: false, err: { code: ERR.NOT_ALLOWED, message: 'subject not found' } }
+        void executor.sendResponse({ sessionId: params.sessionId, text })
       } else if (params.command === KIND.OFF_COMMAND) {
         const cap = checkOffCommandCap(st, peer.deviceId, Date.now(), st.offHistory?.[peer.deviceId] ?? [])
         if (!cap.ok) { recordAudit(store, { outcome: 'denied', code: ERR.SAFE_STRATEGY, gate: 'offcap', op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId }); return { ok: false, err: { code: ERR.SAFE_STRATEGY, message: 'off-command cap' } } }

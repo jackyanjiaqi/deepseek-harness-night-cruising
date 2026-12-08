@@ -88,10 +88,26 @@ test('routes: binding ensure/save/delete and draft apply roundtrip', async () =>
   const applied = await callRoute(route, { url: '/mesh-safe-command/api/draft/apply', method: 'POST', body: { draftId: draft.body.id } })
   assert.equal(applied.status, 200)
   const after = await callRoute(route, { url: '/mesh-safe-command/api/binding', method: 'POST', body: { sessionId: 's1' } })
-  assert.ok(after.body.quickReplies.includes('draft-text'))
+  assert.ok(after.body.quickReplies.some(q => (q.content ?? q) === 'draft-text'))
 
   await callRoute(route, { url: '/mesh-safe-command/api/binding/delete', method: 'POST', body: { sessionId: 's1' } })
   assert.equal((await callRoute(route, { url: '/mesh-safe-command/api/binding', method: 'POST', body: { sessionId: 's1' } })).body, null)
   const drafts = (await callRoute(route, { url: '/mesh-safe-command/api/drafts' })).body
   assert.ok(drafts.some(d => d.text === 'draft-text' && d.boundSessionId === null))
+})
+
+test('routes: new command / quick reply default-follow via HTTP when switch on', async () => {
+  const ctx = fakeCtx()
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msc-follow-'))
+  apply(ctx, { dataDir: dir, encryptAtRest: false })
+  const route = ctx.__routes[0]
+  await callRoute(route, { url: '/mesh-safe-command/api/enable', method: 'POST', body: { enabled: true } })
+  const rec = (await callRoute(route, { url: '/mesh-safe-command/api/library/save', method: 'POST', body: { title: 'n', text: 't', command: 'response', hasTextOutput: true } })).body
+  const state = (await callRoute(route, { url: '/mesh-safe-command/api/state' })).body.state
+  assert.ok(state.remoteSelected.includes(rec.id), 'new command selected when global enabled')
+  await callRoute(route, { url: '/mesh-safe-command/api/binding/ensure', method: 'POST', body: { sessionId: 's1' } })
+  await callRoute(route, { url: '/mesh-safe-command/api/binding/save', method: 'POST', body: { sessionId: 's1', sessionEnabled: true } })
+  await callRoute(route, { url: '/mesh-safe-command/api/binding/save', method: 'POST', body: { sessionId: 's1', quickReplies: [{ id: 'qrN', title: 'q', content: 'c' }] } })
+  const b = (await callRoute(route, { url: '/mesh-safe-command/api/binding', method: 'POST', body: { sessionId: 's1' } })).body
+  assert.ok(b.sessionSelected.includes('qrN'), 'new quick reply selected when session enabled')
 })

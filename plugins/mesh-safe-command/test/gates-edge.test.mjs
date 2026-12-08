@@ -72,7 +72,7 @@ test('gates: empty open set exposes nothing (bound and unbound)', () => {
   state.remoteSelected = []
   const v1 = runGates({ state, binding: null, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 })
   assert.equal(v1.gate, 'expose')
-  const binding = { sessionId: 's1', sessionEnabled: true, sessionSelected: [], disable: 'inherit' }
+  const binding = { sessionId: 's1', sessionEnabled: true, sessionEnabledFollowsGlobal: false, sessionSelected: [], disable: 'inherit' }
   const v2 = runGates({ state, binding, command: response, kind: KIND.RESPONSE, peer, messageId: { ok: true }, now: 1 })
   assert.equal(v2.gate, 'expose')
 })

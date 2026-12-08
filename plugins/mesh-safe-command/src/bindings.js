@@ -12,6 +12,7 @@ function newBinding(sessionId, { globalEnabled = false, globalSelected = [] } = 
   return {
     sessionId,
     sessionEnabled: globalEnabled,   // first bind follows global (rev12)
+    sessionEnabledFollowsGlobal: true,  // until manually set, tracks global
     sessionSelected: [...globalSelected], // copy global selected (rev16)
     quickReplies: [],
     disable: 'inherit',              // 'inherit' | 'force-off' (remote-only)
@@ -45,6 +46,7 @@ export class Bindings {
     const data = this.#load()
     const existing = data.bySession[sessionId] ?? newBinding(sessionId)
     const next = { ...existing, ...patch, sessionId, customized: patch.customized ?? true, updatedAt: new Date().toISOString() }
+    if (patch.sessionEnabled !== undefined) next.sessionEnabledFollowsGlobal = false
     data.bySession[sessionId] = next
     this.#save(data)
     return next

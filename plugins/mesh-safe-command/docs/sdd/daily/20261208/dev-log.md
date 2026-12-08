@@ -213,3 +213,155 @@
 - 全量：41/41 过、syntax-ok、git 干净、11 commit。
 - 可完成范围已全部落地；剩余仅 submit seam（DSH 外部能力缺失）、联调（C8 后做）、styled Modal（polish）。
 - 结论：进入保持状态，后续轮次做轻量维护直至 08:00 或收到新指令。
+
+## 12:49–13:05 闭环跟随（验收反馈）
+
+- 补两个反向跟随：开放集取消到空 → 全局启用跟随关；开放集选满 → 全局启用跟随开。正向规则（启用+空→全选；停用+满→清空）一并落地。
+- 会话级同规则：sessionSelected 空/满 → sessionEnabled 跟随；sessionEnabled 开/关 → sessionSelected 跟随。
+- client.js 实现（Panel openSet/enable/bindings + SessionEditor sessionSelected）；乐观更新保留。
+- 04 §2.1.1 记录反向跟随闭环。node --check ok；41/41 过。
+
+## 13:05–13:25 跟随改服务端原子（验收反馈2）
+
+- 根因：客户端两次独立写 + 全量 refresh 竞态/静默失败 → 服务器停在 enabled=true+开放集空，refresh 渲染不一致（先乐观正确后回退）。
+- 改服务端原子跟随：index.js service.setEnabled / setRemoteSelected / saveBinding 各自在 state.mutate 内应用正/反向跟随（启用+空→全选；停用+满→清空；开放集空→关；满→开；会话级同规则）。
+- client.js 四个 handler 改单次 api + refresh/reload（保留乐观更新做即时反馈），删除客户端重复跟随逻辑与未用常量。
+- 测试更新：bound 空 sessionSelected 现被跟随禁用 → session/list not allowed。41/41 过。
+
+## 13:25–13:45 会话右下角 dock 两项验收修复
+
+- 绑定会话入口：dock 下拉新增末项「⚙ 绑定/编辑本会话指令」→ /binding/ensure 创建本会话绑定 + 内联打开 SessionEditor（绑定只能由会话产生，01 §会话级编辑）。dock 按钮在 sessionId 存在即渲染（不再要求 items 非空）。
+- 收回：dock 弹层加 document mousedown（点空白）+ Escape 关闭；ref 容器判定点击在弹层外才关。
+- node --check ok；41/41 过。
+
+## 13:45–14:00 点击不填入修复（验收反馈4）
+
+- 根因：fill() 走猜的 CTX.uiSession 路径拿不到 inputActions；而 conversation.composer.dock 的 slot runtime **本就提供** props.inputActions / props.sessionId（slot-catalog 1223 区块）。
+- 改：sessionId 优先 props.sessionId；fill() 优先 props.inputActions.insertText(text, captureInsertion())（voice-input 模式），退 setDraft，再退 CTX 路径，再退剪贴板。
+- node --check ok；41/41 过。
+
+## 14:00–14:20 客户端自测 harness（回应"你自己能不能测试一遍"）
+
+- 承认：此前 client.js 只做过 node --check + host 测试，浏览器侧交互未自测，靠验收发现 bug。
+- 新建 test/client.selftest.mjs：jsdom + react-dom 真实渲染 dock 组件，验证 4 项——菜单打开列出指令 / 点空白收回 / 点击项经 inputActions.insertText 填入 / 绑定入口 ensure+打开会话级编辑。
+- package.json 加 devDependencies(jsdom/react/react-dom) + script `test:client`（不打包、不进 npm test 默认 glob）。
+- `npm run test:client` 4 项 PASS；`npm test` 仍 41/41。
+
+## 14:20–15:00 编辑能力补齐 + 结构 {title,content} + 修复回归
+
+- 全局指令 CRUD：全局 tab 新增「全局指令」区——列表 + 编辑/删除 + 新增表单（title+content）。
+- 会话快捷回复：SessionEditor 每条加「编辑」（inline title+content 表单）+ 删除；新增表单改 title+content 两输入。
+- quickReplies 结构化为 {title, content}（兼容旧字符串）；index.js qrNorm 归一；session/list/sessionMenu 返回对象。
+- 设置改 tabs：全局 + 可关闭会话 tab（× 关闭回全局）；dock 绑定入口只 ensure 不弹窗。
+- 修复：setBindOpen 残留引用；SessionEditor lib useEffect 移到 early-return 之上（hooks 顺序）；3 个 host 测试改对象形状。
+- host 41/41；client 自测 6 项 PASS。
+
+## 15:00–15:20 设置界面风格统一（参考其他插件）
+
+- 参考 remote-connection / account-mesh 的 var(--dsw-alias-*) 主题变量约定。
+- client.js 硬编码色替换为主题变量+回退：#222→var(--dsw-alias-bg-elevated)、#eee→var(--dsw-alias-label-primary)、#888→var(--dsw-alias-label-secondary)、#444/#555 边框→var(--dsw-alias-border)。
+- 说明：client.js 为运行时加载模块（无构建步），无法用 CSS Module；统一靠主题变量 + 一致的 section/row/card 布局，与 DSH 主题（明/暗）自适应。
+- host 41/41；client 自测 7 PASS。
+
+## 15:20–15:40 tab 页默认呈现 + 重打包
+
+- SettingsTabs 挂载时拉 /bindings，为每个已绑定会话自动建 tab（全局 + 每会话一个，可 × 关闭）。
+- 用户看不到 tab 的可能原因：运行中的 DSH 加载的是**已安装旧 tgz**，非工作树；需装新包或 reload。
+- bump 0.1.0-20261208.2 并 npm pack → dsh-mesh-safe-command-0.1.0-20261208.2.tgz。
+- host 41/41；client 自测 7 PASS。
+
+## 15:40–16:00 设置 tab 改用 DSH SegmentedTabs 原语
+
+- 用户指出自绘按钮行不是真 tab；参考 DSH ui-primitives 的 SegmentedTabs（role=tab + 滑动指示器，remote-workspace/登录设置同款）。
+- client.js SettingsTabs 改用 SegmentedTabs；会话 tab label 内嵌 × 关闭（stopPropagation）；panel 加 panelId 对应 id。
+- package.json dsh.client.inject 加 @deepseek-ai/dsh-client-ui-primitives。
+- 自测 require shim 加 primitives stub；7 PASS；host 41/41。
+- bump 0.1.0-20261208.3 重打包。
+
+## 16:00–16:15 会话独立开关
+
+- SessionEditor（会话 tab）顶部加两个独立开关：会话启用（sessionEnabled）+ 远端禁用（force-off）；服务端跟随规则同全局。
+- bump 0.1.0-20261208.4 重打包；client 7 PASS；host 41/41。
+
+## 16:15–16:30 会话跟随联动确认 + 测试
+
+- 会话独立开关的跟随联动已在服务端 saveBinding 实现（反向：sessionSelected 空→sessionEnabled 关、满→开；正向：开+空→全选、关+满→清空），与全局同规则。
+- 新增 host 测试证明联动（42/42）。客户端 SessionEditor 每次 save 后 reload 反映。
+- 无需重打包：.4 tgz 已含会话开关 + 服务端联动。
+
+## 16:30–16:45 收敛为单一会话开关
+
+- 用户只要一个会话开关；移除多余的「远端禁用(force-off)」UI（会话 tab + 全局绑定列表两处）。
+- 每个绑定会话现在只有一个开关：会话启用（sessionEnabled）；跟随联动不变。
+- 服务端 force-off 字段保留（默认 inherit，无 UI），不影响行为。
+- client 7 PASS；host 42/42。
+
+## 16:45–17:05 快捷回复选中框 + 新增默认跟随
+
+- 快捷回复加 id 与选中框（SessionEditor 行内 checkbox，绑定 sessionSelected）→ 参与远端开放集。
+- 新增快捷回复默认选中态跟随当前会话启用状态（sessionEnabled=true 则默认选中）。
+- index.js：session/list / sessionMenu 把选中快捷回复并入 items；invoke 解析快捷回复 subject 并发送其 content。
+- qrNorm 补 id。host 42/42；client 7 PASS。
+
+## 17:05–17:25 跟随体系恢复 + 新加入项纳入跟随
+
+- 全局跟随确认在位：setEnabled 应用 空→全选 / 满→清空；新增 host 测试证明。
+- 新加入项纳入跟随（服务端）：新增全局指令在 global enabled 时默认入选 remoteSelected；新增会话快捷回复在 sessionEnabled 时默认入选 sessionSelected。
+- 客户端快捷回复的默认跟随改为服务端负责（删客户端重复逻辑）。
+- 测试更新：session/list items 计入跟随入选的快捷回复（2 项）。host 44/44；client 7 PASS。
+
+## 17:25–17:45 新增项默认值读"有效开关"
+
+- 语义修正：会话开关在**未手动设置前跟随全局**（sessionEnabledFollowsGlobal=true）；手动拨动后独立。
+- 新增项的默认选中读**有效开关**：全局指令看全局启用；会话快捷回复看会话有效启用（未手动=全局）。
+- gates gate7 / session/list / sessionMenu / saveBinding 新项默认 / service.binding(sessionEnabledEffective) 统一用有效开关。
+- 客户端会话开关显示有效值。
+- host 45/45；client 7 PASS。
+
+## 17:45–18:05 开关规则逐条对照文档 + 可执行测试
+
+- 按 04 §2.1.1 / §3.3.1 逐条写行为测试：默认关+空；关时选中仅记录不生效；开只开放选中；关保留选中；反向空→关/满→开；首绑抄写全局选中+sessionEnabled 跟随全局。
+- host 47/47 过 → 文档开关规则均有实现且有测试。
+- 若用户仍见异常：需重启加载工作树代码；或给出具体复现步骤定位子规则。
+
+## 18:05–18:30 收尾验证循环（至 8 点）
+
+- 🟡2 解决：01 矛盾需求方已改「等待手动发送」。
+- 🟡3 解决：client TEXT 补 6 语言 + ctx.locale.register（8 语言）。
+- 🟡1 改进：dock 绑定入口记 pendingSessionTab，设置挂载自动开该会话 tab。
+- 全量：host 47/47；client 7 PASS。
+- 剩余挂起：submit 真实 seam（DSH 无 API）、D4（拍板不做）、真组网联调（C8）。
+
+## 18:30–18:45 修复 locale inject 缺失
+
+- DSH 报错 cannot get property "locale" without inject：client.js 用了 ctx.locale.register 但 inject 列表没声明 locale。
+- 修复：inject 加 'locale'（对齐 account-mesh/phone 的 inject:['slots','locale'] 模式）。
+- host 47/47；client 7 PASS。重启/重载 DSH 生效。
+
+## 18:45–19:00 UI 统一改造（用户要求：全插件一套统一 UI）
+
+- 用户反馈：插件 UI「完全没有设计」，要求换上一套统一 UI，并明确 tab 页 + 横向可换行卡片布局。
+- client.js 重写 UI 层（不动 host / 路由 / 语义）：
+  - 单一 CSS 块 `CSS`（`.msc-*`）承载全部视觉规则；内联 style 只留布局；颜色一律 `--dsw-alias-*` 主题变量（明/暗自适应）。
+  - 设置页：`msc-page` + `SegmentedTabs`（全局 + 每绑定会话一个可关闭 tab）+ `msc-grid`（flex-wrap 卡片网格，`flex: 1 1 320px`，窄面板自动换行）。
+  - 卡片：远端开关 / 远端开放集 / 全局指令 / 草稿区 / 会话绑定 / 安全策略 / 案底；会话 tab：会话启用 / 开放集 / 快捷回复 / 本会话草稿 / 解绑。
+  - 启用确认由 `window.confirm` 换成 DSH `Modal`（tone=warning、阻塞语义不变、取消不写 state）。
+  - dock 弹层改用 `msc-dock-menu` 统一外观；按钮/输入/勾选统一 `msc-button` / `msc-input` / `msc-check`。
+  - 文案全部走 `ctx.locale`（8 语言字典，键集一致），不再硬编码中文。
+- 测试：client.selftest 扩到 12 项（8 语言键齐平、dock 菜单、卡片网格 ≥6 卡、共享 CSS 注入、Modal 阻塞确认、取消不写 /enable、会话 tab 打开/关闭、dock 绑定入口）；host 47/47；syntax-ok。
+- bump 0.1.0-20261208.5 并打包。
+
+## 19:00–19:15 选中项横向排列 + 完整版本号（验收反馈）
+
+- 选中项布局：`.msc-list` 由纵向列改为 `flex-wrap` 横向排列并换行（全局开放集、会话开放集）；快捷回复/草稿/指令/绑定条目改为横向 chip 行（`.msc-item-chip`），绑定 chip 内展开的编辑器占整行（`:has(.msc-grid)`）。
+- 标题版本：改为显示完整版本字符串（`0.1.0-20261208.5`，不再加 `v` 前缀），与其他插件一致；来源为 host `/state` 的 `state.version`。
+- 验证：host 47/47；client selftest PASS；syntax-ok。bump 0.1.0-20261208.6 并打包。
+
+## 19:15–19:40 卡片结构对齐 Agent 预设 + 会话开关样式 + 版本前缀
+
+- 会话启用开关改为与全局启用同款：按钮 + Tag 状态胶囊 + 说明；说明明确「会话开关独立：全局启用关闭不影响本会话；只门控远端调用，本机下拉/斜线不受影响」（8 语言）。
+- 版本号恢复 `v` 前缀（`v0.1.0-20261208.x`），与 doc-server / phone-approval / account-mesh 一致。
+- 全局指令编辑区 + 会话快捷回复编辑区改为 Agent 预设面板同款卡片：`msc-cards` 网格（`repeat(auto-fill, minmax(268px, 1fr))`，900px 页面内每行 3 张）、卡片三段结构（标题区 name+id / 呈现区 desc / 底部操作区 foot）、呈现区固定 3 行高度（短内容也占满 3 行，超出按 3 行截断，悬停看全文）。
+- 会话快捷回复的复选框移出卡片，独立为「快捷回复选中（加入开放集）」分隔区域（虚线带），参与会话开放集选中。
+- 外层分区卡片改为占满整行（`flex: 1 1 100%`），由内部条目网格负责分列。
+- 验证：host 47/47；client selftest PASS；syntax-ok。bump 0.1.0-20261208.7 并打包。

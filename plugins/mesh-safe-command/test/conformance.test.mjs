@@ -43,3 +43,20 @@ test('conformance: design concepts remain wired into code', () => {
   assert.ok(gates.includes('isFunctional'))
   assert.ok(host.includes('isFunctional'))
 })
+test('conformance: doc rules stay wired (single switch, qr shape, tabs, follow)', () => {
+  const client = read('client.js')
+  const idx = read('index.js')
+  const gates = read('src/gates.js')
+  // 单一会话开关：UI 不再有 force-off 开关（仅服务端遗留字段）
+  const forceOffUi = /force-off/.test(client.split('SessionEditor')[1] ?? '')
+  if (forceOffUi) throw new Error('force-off UI leaked back into SessionEditor')
+  // 快捷回复结构 {id,title,content}
+  if (!client.includes('content: newQrContent.trim()')) throw new Error('quick reply add must send {title,content}')
+  // 设置 tabs 用 DSH SegmentedTabs 原语
+  if (!client.includes('SegmentedTabs')) throw new Error('settings must use SegmentedTabs')
+  // 跟随：有效开关（会话未手动=跟随全局）
+  if (!idx.includes('effSessionEnabled')) throw new Error('index must use effective session enable')
+  if (!gates.includes('sessionEnabledFollowsGlobal')) throw new Error('gates must respect follow-global flag')
+  // 新增项默认跟随有效开关
+  if (!idx.includes('remoteSelected = [...new Set([...(st.remoteSelected ?? []), record.id])')) throw new Error('new command default-follow missing')
+})
