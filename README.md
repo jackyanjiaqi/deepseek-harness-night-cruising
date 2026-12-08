@@ -16,7 +16,7 @@ DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里
 
 1. **关掉会中断在途工作的自动超时**——只保留你主动取消、真实错误和传输状态变化。模型请求相关的限制被整体移除，而不是调大。
 2. **给出一套可调的操作期限**——工具调用、命令、终端、网页抓取、LSP 收尾这些「操作边界」仍可设期限，集中放在工作区底部栏「夜间巡航」里，随时改、立即生效。
-3. **补上跨设备能力**——同账号互联、手机审批、文档服务、JLC 压缩，都是配套插件。
+3. **补上跨设备能力**——主账号互联、手机审批、文档服务、JLC 压缩，都是配套插件。
 
 登录页与工作区使用夜间巡航主题：深色配色，底部是摩托车穿过跨江大桥驶向夜间都市的全景。点「播放音乐」可循环播放随包提供的合成器音轨。
 
@@ -28,7 +28,7 @@ DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里
 | 底部栏统一设置 | 工作区底部一条「夜间巡航」栏，折叠时只显示音乐与超时摘要，展开可分组筛选、恢复默认、保存（写入 `$DSH_HOME/night-cruising/timeouts.json`，无需重启） |
 | 多平台产物 | macOS（dmg）、Windows（exe 安装器）、Linux（tar.gz / deb / AppImage）、Android（Tauri / Flutter APK）；桌面产物均带终端入口 `resources/runtime/cli/bin/dsh` |
 | 夜间主题 | 深色工作区 + 跨江大桥夜景底图 + 首页音轨，外观偏好已有值时优先沿用你的选择 |
-| 配套插件 | 同账号互联、文档服务、手机审批三个可独立安装的插件，见下 |
+| 配套插件 | 主账号互联、文档服务、手机审批三个可独立安装的插件，见下 |
 
 ## 下载
 
@@ -45,17 +45,17 @@ DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里
 
 ## 配套插件
 
-以下插件各自独立安装。子账号网络插件可从源码在本机验收。
+以下插件各自独立安装。子账号互联插件可从源码在本机验收。
 
 | 插件 | 做什么 | 安装 |
 | --- | --- | --- |
 | [dsh-account-mesh](plugins/account-mesh/README.md) | 同账号多台 DSH 只读互联：看远端会话、工作区、文件，WebRTC 直连 + Ed25519 认证 | `dsh-account-mesh@next` |
-| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.md) | 子账号独立登录、设备发现、WebRTC 与加密中继。入口在设置的「子账号网络」。 | 本地源码验收 |
+| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.md) | 子账号独立登录、设备发现、WebRTC 与加密中继。入口在设置的「子账号互联」。 | 本地源码验收 |
 | [dsh-doc-server](plugins/doc-server/README.md) | 每个会话一个文档服务，任意工作目录变文档站，Markdown / Mermaid / 知识图谱 | `dsh-doc-server@next` |
 | [dsh-phone-approval](plugins/phone-approval/README.md) | 把阻塞式审批转发到手机，手机点「同意 / 拒绝」走同一条结算路径 | `dsh-phone-approval@next` |
 | [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.md) | 侧栏目录树的文件系统桥：含文件的目录列举、建子目录、删子目录。仅回环，删除带一次性确认令牌 | 本地源码验收 |
 
-已发布的插件可在 DSH 的 **Plugins → Add plugin** 中填写包名安装。子账号网络插件按其目录内的本地安装步骤启动。
+已发布的插件可在 DSH 的 **Plugins → Add plugin** 中填写包名安装。子账号互联插件按其目录内的本地安装步骤启动。
 
 ## 科普视频
 

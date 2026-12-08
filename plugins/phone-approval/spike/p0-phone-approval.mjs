@@ -269,7 +269,7 @@ if (settingsSection !== undefined) {
   const text = JSON.stringify(tree)
   check('pairing panel shows approval code / dial addresses / peer sections', text.includes('审批配对码（phone-approval）') && text.includes('审批通道地址（phone.listen）') && text.includes('已配对设备'))
   check('pairing panel explains the Tauri notification-approvals page flow', text.includes('通知审批'))
-  check('pairing panel opens with the loud 3-credential warning', text.includes('此码不是「同账号互联」的设备配对码'))
+  check('pairing panel opens with the loud 3-credential warning', text.includes('此码不是「主账号互联」的设备配对码'))
   const clientSourceText = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'client.js'), 'utf8')
   check('pairing panel labels separate copy buttons for code and dial address', clientSourceText.includes("copyCode: '复制审批码'") && clientSourceText.includes("copyDial: '复制地址'") && clientSourceText.includes('copyLabel'))
 }

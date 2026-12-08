@@ -24,7 +24,7 @@ S01–S15、M6 及 H-M1/H-M2 的完整签收尚待平台账号/结算、房主�
 - 实际 PostgreSQL 从 010 升级到 011 后，已有账号并发登记第 2、3 台设备均成功。撤销原设备后，该设备断线，另外两台仍可访问账号，同机其他账号也可继续使用。中断信令后插件自动换用新的链路密钥恢复通信。[设备与重连用例](../../../../../../deepseek-harness-nc-subaccount-backend/scripts/check-pretest.mjs)
 - Android 36 上子账号 C 实际接受 B 的零元预验邀请，确认订单、签署房主挑战并绑定本机设备，退票后 UI 和数据库分别看到一笔购买与一笔退回。领取失败与错误口令均未当作游戏入场。本地截图位于[票面绑定](../../../../../../night-cruising-apps/docs/daily/20261204/evidence/android-emulator/tauri-pretest-bound.png)和[退回记录](../../../../../../night-cruising-apps/docs/daily/20261204/evidence/android-emulator/tauri-pretest-refund.png)。
 
-- 在本机安装的 DSH 0.2.2-rc.5 的全新配置中，Chrome 通过设置面板打开「子账号网络」，进入自己的管理页并读取配置的平台地址。[设置入口浏览器用例](../../../../../plugins/phone-subaccount-mesh/test/settings-page.mjs)
+- 在本机安装的 DSH 0.2.2-rc.5 的全新配置中，Chrome 通过设置面板打开「子账号互联」，进入自己的管理页并读取配置的平台地址。[设置入口浏览器用例](../../../../../plugins/phone-subaccount-mesh/test/settings-page.mjs)
 
 ## 原生 DSH 与社区版的四种安装组合
 

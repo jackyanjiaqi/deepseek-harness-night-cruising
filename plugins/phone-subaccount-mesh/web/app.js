@@ -5,7 +5,7 @@ const settingsView=mode==='settings' || mode==='manage'?'settings':'all'
 let viewMode
 function showPage(view){
   viewMode=view
-  const title=view==='manage'?'设备管理':'子账号网络'
+  const title=view==='manage'?'设备管理':'子账号互联'
   document.title=title
   el('page-title').firstChild.textContent=title
   el('site-section').hidden=view==='manage'

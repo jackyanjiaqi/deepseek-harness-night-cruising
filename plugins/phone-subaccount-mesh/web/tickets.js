@@ -91,9 +91,9 @@ async function refresh(){
   const flow=el('ticket-workflow')
   flow.hidden=!a?.online
   const notice=el('issuer-notice')
-  notice.textContent=!state.configured?'请先在「设置 → 子账号网络」配置站点。':
-    !a?'请先在「设置 → 子账号网络 → 设备管理」登录签发用的子账号。':
-    !a.online?'签发身份已离线，请前往「设置 → 子账号网络 → 设备管理」重连。':a.roomUpdate||''
+  notice.textContent=!state.configured?'请先在「设置 → 子账号互联」配置站点。':
+    !a?'请先在「设置 → 子账号互联 → 设备管理」登录签发用的子账号。':
+    !a.online?'签发身份已离线，请前往「设置 → 子账号互联 → 设备管理」重连。':a.roomUpdate||''
   const issueTicket=el('issue-ticket')
   issueTicket.hidden=!a?.online
   currentRoom=a?.room

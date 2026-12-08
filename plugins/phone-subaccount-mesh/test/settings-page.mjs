@@ -34,7 +34,7 @@ for(let i=0;i<8;i++){
 }
 await run('Input.dispatchKeyEvent',{type:'keyDown',key:',',code:'Comma',modifiers:5,windowsVirtualKeyCode:188})
 await run('Input.dispatchKeyEvent',{type:'keyUp',key:',',code:'Comma',modifiers:5,windowsVirtualKeyCode:188})
-try{await until(()=>click(['子账号网络','Subaccount network']))}catch(e){console.log('visible control labels',await js("Array.from(document.querySelectorAll('button,[role=menuitem],[role=tab]')).filter(b=>b.offsetWidth).map(b=>b.getAttribute('aria-label')||b.innerText).slice(0,45)"));throw e}
+try{await until(()=>click(['子账号互联','Subaccount network']))}catch(e){console.log('visible control labels',await js("Array.from(document.querySelectorAll('button,[role=menuitem],[role=tab]')).filter(b=>b.offsetWidth).map(b=>b.getAttribute('aria-label')||b.innerText).slice(0,45)"));throw e}
 const inFrame=expression=>js(`(()=>{const d=document.querySelector('iframe[src*="phone-subaccount-mesh"]')?.contentDocument;if(d)return ${expression}})()`)
 await until(()=>inFrame("d.getElementById('site-fields')?.disabled===false"))
 async function checkPanelStyle() {
@@ -106,7 +106,7 @@ await inFrame("d.getElementById('open-management').click()")
 await run('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
 await run('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
 await until(()=>inFrame("!d.getElementById('site-section').hidden && d.activeElement.id==='open-management'"))
-const primaryLabels=['打开主账号网络面板','Open primary account network']
+const primaryLabels=['打开主账号互联面板','Open primary account mesh']
 if(combination==='both'){
   await until(()=>click(primaryLabels))
   await until(()=>js("[...document.querySelectorAll('span')].some(el=>['远端工作区','Remote workspaces'].includes(el.textContent.trim()) && el.offsetWidth) && !document.querySelector('iframe[src*=phone-subaccount-mesh]')"))

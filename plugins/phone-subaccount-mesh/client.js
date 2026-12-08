@@ -13,10 +13,10 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(namespace, 'zh', {
-          title: '子账号网络', primary: '打开主账号网络面板', site: '站点与证书', manage:'设备管理', tickets:'子账号签票'
+          title: '子账号互联', primary: '打开主账号互联面板', site: '站点与证书', manage:'设备管理', tickets:'子账号签票'
         }))
         ctx.effect(() => ctx.locale.register(namespace, 'en', {
-          title: 'Subaccount network', primary: 'Open primary account network', site: 'Site and certificates', manage:'Device management', tickets:'Subaccount tickets'
+          title: 'Subaccount mesh', primary: 'Open primary account mesh', site: 'Site and certificates', manage:'Device management', tickets:'Subaccount tickets'
         }))
         const t = ctx.locale.bind(namespace)
 

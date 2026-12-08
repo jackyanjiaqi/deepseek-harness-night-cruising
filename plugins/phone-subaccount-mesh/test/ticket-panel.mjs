@@ -74,7 +74,7 @@ try{
   await frame.locator('#ticket-settings').click()
   const settings=page.locator('[role="dialog"][data-shortcut-modal="settings"]')
   await settings.waitFor({timeout:5000})
-  await settings.locator('nav button[aria-current=true]').filter({hasText:/子账号网络|Subaccount network/}).waitFor()
+  await settings.locator('nav button[aria-current=true]').filter({hasText:/子账号互联|Subaccount network/}).waitFor()
   await page.getByRole('button',{name:/^(子账号签票|Subaccount tickets)$/,includeHidden:true})
     .and(page.locator('[aria-current="page"]')).waitFor({state:'attached'})
   const manage=settings.frameLocator('iframe[src*="view=manage"]')

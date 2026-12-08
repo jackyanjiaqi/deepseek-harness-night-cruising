@@ -115,7 +115,7 @@ def exercise():
    print('PASS',edition,'settings survive restarting a host with empty launch configuration',flush=True)
    base='/phone-subaccount-mesh'
    assert call(base+'/api/state',authenticated=False)[0] in (401,403)
-   assert '子账号网络'.encode() in call(base+'/')[1]
+   assert '子账号互联'.encode() in call(base+'/')[1]
    def api(route, data=None, status=200,call=call):
     result,body=call(base+'/api/'+route,'GET' if data is None else 'POST',data)
     assert result==status,(route,result,body[:180])

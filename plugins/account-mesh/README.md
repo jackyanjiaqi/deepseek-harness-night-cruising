@@ -1,4 +1,4 @@
-# dsh-account-mesh · 同账号互联
+# dsh-account-mesh · 主账号互联
 
 **让登录同一个 DeepSeek 账号的多台 DSH 互相看见：会话、工作区、文件，只读互通。**
 
@@ -54,7 +54,7 @@ dsh-account-mesh@next
 ## 用起来
 
 1. 两台（或多台）设备都装好插件，**登录同一个 DeepSeek 账号**，必要时重启 DSH。
-2. 打开 **设置 → 同账号互联**，确认「发现地址」里能看到局域网 / Tailscale 地址。
+2. 打开 **设置 → 主账号互联**，确认「发现地址」里能看到局域网 / Tailscale 地址。
 3. 对端出现在设备列表后，点「信任」完成配对；或在 agent 里调 `mesh_peer_pair`。
 4. 让 agent 干活：
 

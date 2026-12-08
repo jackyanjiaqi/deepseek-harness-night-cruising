@@ -6,7 +6,7 @@
   },
   "description": {
     "en": "Plugins maintained by Night Cruising for DeepSeek Harness: same-account remote mesh, in-session docs, and phone approvals. Independent, standard-DSH compatible, available on npm.",
-    "zh": "夜间巡航为 DeepSeek Harness 维护的插件：同账号互联、会话内文档服务、手机远程审批。均可独立使用、兼容标准 DSH，已发布到 npm。"
+    "zh": "夜间巡航为 DeepSeek Harness 维护的插件：主账号互联、会话内文档服务、手机远程审批。均可独立使用、兼容标准 DSH，已发布到 npm。"
   },
   "metadata": {
     "categories": {
@@ -34,7 +34,7 @@
       "name": "dsh-account-mesh",
       "title": {
         "en": "Account Mesh · Same-account remote",
-        "zh": "同账号互联 · Account Mesh"
+        "zh": "主账号互联 · Account Mesh"
       },
       "description": {
         "en": "Read-only remote access between DSH devices signed in to the same DeepSeek account: LAN and Tailscale discovery, Ed25519-authenticated WebRTC data channels, remote sessions/workspaces/files. Optional JLC cruise acceleration; no write, prompt, or arbitrary-command channel.",

@@ -101,7 +101,7 @@ cd plugins/phone-approval && npm run test:acceptance   # 纯 Node 单测 33 项 
 
 ## 真实桌面安装（rc.5）与面板
 
-- **面板**：设置页「手机审批通道（审批配对码）」section（client bundle 注册 `settings.section`）：顶部**醒目告警条**「6 位码填到手机 App → 通知审批页配对；地址用 phone.listen / tailnet。此码不是『同账号互联』的设备配对码。」；**审批配对码（phone-approval）** 与 **审批通道地址（phone.listen）** 分开显示、各自复制按钮（复制审批码 / 复制地址）；显示已配对设备（可撤销）。手机端在 Tauri「通知审批」页填 `http://<地址>:47920` + 6 位审批配对码即可配对。
+- **面板**：设置页「手机审批通道（审批配对码）」section（client bundle 注册 `settings.section`）：顶部**醒目告警条**「6 位码填到手机 App → 通知审批页配对；地址用 phone.listen / tailnet。此码不是『主账号互联』的设备配对码。」；**审批配对码（phone-approval）** 与 **审批通道地址（phone.listen）** 分开显示、各自复制按钮（复制审批码 / 复制地址）；显示已配对设备（可撤销）。手机端在 Tauri「通知审批」页填 `http://<地址>:47920` + 6 位审批配对码即可配对。
 - **真实桌面 profile 安装**（`link:` 依赖，可直接跟随本仓更新）：
   ```sh
   bash night-cruising-apps/scripts/v2/dsh-acceptance/desktop-phone-approval.sh status

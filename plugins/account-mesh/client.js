@@ -55,10 +55,10 @@ window.__ModuleLoader__.load({
         tagInvalid: '标签配置格式无效',
         tagDuplicate: '已有同名自定义标签，请使用其他名称',
         tagCollapse: '收起标签',
-        tagSub: '子账号网络',
+        tagSub: '子账号互联',
         tagManage: '管理标签',
 
-        title: '同账号互联',
+        title: '主账号互联',
         description: '同一账号的多个 DSH 实例在局域网（含 Tailscale）通过加密数据通道互读会话与工作区，只读。',
         panelTitle: '远端工作区',
         panelHint: '对方的会话按工作区分组显示，只读。',
@@ -383,7 +383,7 @@ window.__ModuleLoader__.load({
         tagSub: 'Subaccount network',
         tagManage: 'Manage tags',
 
-        title: 'Account mesh',
+        title: 'Primary account mesh',
         description: 'Multiple DSH instances on the same account read each other\'s sessions and workspace over an encrypted data channel on the LAN, Tailscale included. Read-only.',
         panelTitle: 'Remote workspaces',
         panelHint: 'The peer\'s sessions grouped by workspace, read-only.',

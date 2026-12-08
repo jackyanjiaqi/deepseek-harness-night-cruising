@@ -54,7 +54,7 @@ window.__ModuleLoader__.load({
         revoked: '已撤销',
         refresh: '刷新',
         error: '错误',
-        alert: '6 位码填到手机 App → 通知审批页配对；地址用 phone.listen / tailnet。此码不是「同账号互联」的设备配对码。',
+        alert: '6 位码填到手机 App → 通知审批页配对；地址用 phone.listen / tailnet。此码不是「主账号互联」的设备配对码。',
         panelHint: '配对成功后：手机收到审批通知 → 点同意/拒绝 → 与桌面点击同一结算路径（PendingApproval.answer）。',
       },
       en: {
