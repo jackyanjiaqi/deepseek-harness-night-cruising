@@ -817,7 +817,8 @@ export class Mesh {
     }
     try {
       let result
-      if (frame.op === 'sessions/export/prepare') result = await this.transfer.prepare(frame.params ?? {}, entry)
+      if (frame.op === 'sessions/export/stat') result = await this.transfer.fingerprint(frame.params?.sessionId)
+      else if (frame.op === 'sessions/export/prepare') result = await this.transfer.prepare(frame.params ?? {}, entry)
       else if (frame.op === 'sessions/export/block') result = await this.transfer.block(frame.params ?? {}, entry)
       else if (frame.op === 'sessions/export/cancel') result = await this.transfer.cancel(frame.params ?? {})
       else if (frame.op === 'vault/open') {

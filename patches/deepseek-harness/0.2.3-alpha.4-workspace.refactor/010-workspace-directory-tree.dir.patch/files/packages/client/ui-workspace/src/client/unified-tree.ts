@@ -1,0 +1,293 @@
+/**
+ * Night Cruising unified workspace tree — DATA LAYER.
+ *
+ * Produces the "maximally detailed tree" (最大化细节树): real nodes (Workspaces
+ * and registered working directories) plus the virtual filesystem nodes beneath
+ * every directory-attribute node. Pure and complete; the rendering layer adds
+ * lazy filesystem loading, filtering presets, and display (design doc 07 §2-3).
+ *
+ * One node merges workspace and directory characteristics on a single path:
+ * - `isWorkspace`: a Workspace lives at this path.
+ * - `isDirectory`: the path is explicitly registered as a working directory.
+ * - `rendersFS`: the EFFECTIVE directory attribute — explicit `isDirectory` OR
+ *   inherited from a `rendersFS` ancestor. An inner Workspace under an outer
+ *   working directory overlaps the virtual directory nodes of the level-by-level
+ *   rendering, so it inherits `rendersFS` and expands its own filesystem even
+ *   though it is not itself a registered working directory.
+ *
+ * Inclusion and attachment rules (design doc 07 §3):
+ * - A node enters the tree iff `isReal` (workspace ∪ working directory) OR
+ *   `rendersFS`.
+ * - Each included node attaches to its nearest INCLUDED ancestor. Virtual
+ *   intermediate levels under a workspace-only node are therefore not included,
+ *   and a real directory below one attaches directly to it — the same collapse
+ *   stock DSH uses for "workspace contains workspace".
+ * - `rendersFS` nodes expose their filesystem children (from `entriesByPath`,
+ *   loaded lazily by the rendering layer); a Workspace's Sessions sit at the
+ *   same level as its first-level subdirectories and files.
+ */
+import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import {
+  findWorkingDirectory, normalizedDirectoryPath, workingDirectoryPaths,
+  type WorkingDirectoryRegistry,
+} from './working-directories.ts'
+
+/** One filesystem entry as reported by the `dsh-nc-workspace-fs` bridge. */
+export interface UnifiedFileEntry {
+  readonly name: string
+  /** Absolute path in Host spelling. */
+  readonly path: string
+  readonly type: 'file' | 'directory' | 'other'
+}
+
+/**
+ * What a node IS, for rendering dispatch and menus. A path can be a Workspace,
+ * a working directory, both, a pure path level, or a file.
+ */
+export type UnifiedNodeKind =
+  | 'workspace'            // Workspace only (stock group row)
+  | 'working-directory'    // registered working directory only
+  | 'both'                 // Workspace AND working directory
+  | 'virtual-directory'    // pure path level (ancestor or filesystem directory)
+  | 'file'                 // file leaf
+
+/** One derived tree node. Pure data; product copy stays in the locale dictionaries. */
+export interface UnifiedTreeNode {
+  /** Normalized absolute path (Host spelling, no trailing separator). */
+  readonly path: string
+  /** Basename; the chain label for a collapsed single-line node (rendering concern). */
+  readonly name: string
+  readonly kind: UnifiedNodeKind
+  readonly isWorkspace: boolean
+  readonly workspaceId: WorkspaceId | undefined
+  /** Explicitly registered as a working directory (NOT "has children"). */
+  readonly isDirectory: boolean
+  /** Effective directory attribute: explicit OR inherited. Decides filesystem expansion. */
+  readonly rendersFS: boolean
+  readonly isFile: boolean
+  /** Real node: a Workspace or a registered working directory. */
+  readonly isReal: boolean
+  /** Visible Sessions accounted to this Workspace (rendering attaches the rows). */
+  readonly sessionCount: number
+  readonly expanded: boolean
+  /** The selected Session lives at or below this node. */
+  readonly containsCurrent: boolean
+  /** Distance from the tree root; indentation only. */
+  readonly depth: number
+  readonly children: readonly UnifiedTreeNode[]
+}
+
+/** Everything the derivation needs. Filesystem entries arrive lazily from the rendering layer. */
+export interface UnifiedTreeInput {
+  readonly workspaces: readonly WorkspaceView[]
+  readonly registry: WorkingDirectoryRegistry
+  /**
+   * Children for expanded `rendersFS` nodes, keyed by normalized parent path.
+   * The rendering layer fills this from `/nc-ws-fs/api/list` as nodes expand;
+   * an absent key means "not loaded yet" (the node stays collapsed).
+   */
+  readonly entriesByPath: ReadonlyMap<string, readonly UnifiedFileEntry[]>
+  readonly sessionCountByWorkspace: ReadonlyMap<WorkspaceId, number>
+  readonly currentSessionId: SessionId | undefined
+  readonly currentWorkspaceId: WorkspaceId | undefined
+}
+
+const baseName = (path: string): string => path.split(/[/\\]/).filter(Boolean).at(-1) ?? path
+
+/** Direct path parent of a normalized path, or undefined at a root. */
+function parentPath(path: string): string | undefined {
+  const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  if (cut <= 0) return undefined
+  const head = path.slice(0, cut)
+  return /^[A-Za-z]:$/.test(head) ? undefined : (head === '' ? undefined : head)
+}
+
+/** Split a normalized path into its ancestor directory prefixes, shortest first. */
+function ancestorPrefixes(path: string): string[] {
+  const prefixes: string[] = []
+  let cursor = normalizedDirectoryPath(path)
+  for (;;) {
+    const parent = parentPath(cursor)
+    if (parent === undefined) break
+    prefixes.push(parent)
+    cursor = parent
+  }
+  return prefixes.reverse()
+}
+
+interface RawNode {
+  readonly path: string
+  isWorkspace: boolean
+  workspaceId: WorkspaceId | undefined
+  isDirectory: boolean
+  isFile: boolean
+  sessionCount: number
+  /** Direct path parent within the raw map (set during linking). */
+  parent: string | undefined
+}
+
+function ensure(raw: Map<string, RawNode>, path: string): RawNode {
+  const normalized = normalizedDirectoryPath(path)
+  if (normalized === '') throw new Error('unified tree: empty path')
+  const existing = raw.get(normalized)
+  if (existing !== undefined) return existing
+  const created: RawNode = {
+    path: normalized, isWorkspace: false, workspaceId: undefined,
+    isDirectory: false, isFile: false, sessionCount: 0, parent: undefined,
+  }
+  raw.set(normalized, created)
+  return created
+}
+
+/**
+ * Derive the unified tree.
+ * @param input - workspaces, registry, lazily loaded filesystem entries, selection.
+ * @returns included root nodes in path order, each with its attached subtree.
+ */
+export function deriveUnifiedTree(input: UnifiedTreeInput): UnifiedTreeNode[] {
+  const raw = new Map<string, RawNode>()
+
+  // 1. Real nodes: Workspaces and registered working directories.
+  for (const workspace of input.workspaces) {
+    const node = ensure(raw, workspace.path)
+    node.isWorkspace = true
+    node.workspaceId = workspace.workspaceId
+    node.sessionCount = input.sessionCountByWorkspace.get(workspace.workspaceId) ?? 0
+  }
+  for (const path of workingDirectoryPaths(input.registry)) {
+    ensure(raw, path).isDirectory = true
+  }
+
+  // 2. Filesystem entries the rendering layer has loaded for expanded nodes.
+  //    The parent level is ensured so entries attach even when it is a pure path
+  //    level; rendersFS inheritance flows from ancestors, nothing real is marked.
+  for (const [parentPathKey, entries] of input.entriesByPath) {
+    ensure(raw, parentPathKey)
+    for (const entry of entries) {
+      const node = ensure(raw, entry.path)
+      node.isFile = entry.type === 'file'
+    }
+  }
+
+  // 3. Ancestors: every included path needs its directory chain to connect it.
+  for (const path of [...raw.keys()]) {
+    for (const ancestor of ancestorPrefixes(path)) ensure(raw, ancestor)
+  }
+
+  // 4. Link direct path parents (nearest existing raw ancestor by path prefix).
+  const sorted = [...raw.values()].sort((a, b) => (a.path < b.path ? -1 : 1))
+  for (const node of sorted) node.parent = nearestRawAncestor(node.path, raw)
+
+  // 5. rendersFS: explicit working directory OR inherited from the path parent.
+  //    Files are leaves and never expand a filesystem, so they are never rendersFS.
+  const rendersFS = new Map<string, boolean>()
+  for (const node of sorted) {
+    const inherited = node.parent !== undefined && rendersFS.get(node.parent) === true
+    rendersFS.set(node.path, !node.isFile && (node.isDirectory || inherited))
+  }
+
+  // 6. Inclusion: real OR rendersFS OR a file (filesystem content is always shown
+  //    beneath its loaded parent). Attachment: nearest included ancestor.
+  const included = (node: RawNode): boolean =>
+    node.isWorkspace || node.isDirectory || node.isFile || rendersFS.get(node.path) === true
+  const includedAncestor = (path: string): string | undefined => {
+    let cursor = parentPath(path)
+    while (cursor !== undefined) {
+      const node = raw.get(cursor)
+      if (node !== undefined && included(node)) return cursor
+      cursor = parentPath(cursor)
+    }
+    return undefined
+  }
+
+  const childrenOf = new Map<string, RawNode[]>()
+  const roots: RawNode[] = []
+  for (const node of sorted) {
+    if (!included(node)) continue
+    const parent = includedAncestor(node.path)
+    if (parent === undefined) roots.push(node)
+    else {
+      const list = childrenOf.get(parent)
+      if (list === undefined) childrenOf.set(parent, [node])
+      else list.push(node)
+    }
+  }
+
+  // 7. Build output nodes bottom-up (depth, containsCurrent, children).
+  const containsCurrent = (node: RawNode): boolean => {
+    if (input.currentWorkspaceId === undefined) return false
+    if (node.workspaceId === input.currentWorkspaceId) return true
+    const prefix = node.path + '/'
+    return input.workspaces.some(workspace => workspace.workspaceId === input.currentWorkspaceId
+      && normalizedDirectoryPath(workspace.path).startsWith(prefix))
+  }
+  const build = (node: RawNode, depth: number): UnifiedTreeNode => {
+    const kids = (childrenOf.get(node.path) ?? [])
+      .map(child => build(child, depth + 1))
+      .sort((a, b) => (a.path < b.path ? -1 : 1))
+    return {
+      path: node.path,
+      name: baseName(node.path),
+      kind: kindOf(node),
+      isWorkspace: node.isWorkspace,
+      workspaceId: node.workspaceId,
+      isDirectory: node.isDirectory,
+      rendersFS: rendersFS.get(node.path) === true,
+      isFile: node.isFile,
+      isReal: node.isWorkspace || node.isDirectory,
+      sessionCount: node.sessionCount,
+      expanded: input.registry.expansion[node.path] === true,
+      containsCurrent: containsCurrent(node),
+      depth,
+      children: kids,
+    }
+  }
+  return roots.map(node => build(node, 0)).sort((a, b) => (a.path < b.path ? -1 : 1))
+}
+
+function kindOf(node: RawNode): UnifiedNodeKind {
+  if (node.isFile) return 'file'
+  if (node.isWorkspace && node.isDirectory) return 'both'
+  if (node.isWorkspace) return 'workspace'
+  if (node.isDirectory) return 'working-directory'
+  return 'virtual-directory'
+}
+
+/** Nearest existing raw ancestor of a path by directory prefix, or undefined. */
+function nearestRawAncestor(path: string, raw: ReadonlyMap<string, RawNode>): string | undefined {
+  let cursor = parentPath(path)
+  while (cursor !== undefined) {
+    if (raw.has(cursor)) return cursor
+    cursor = parentPath(cursor)
+  }
+  return undefined
+}
+
+/**
+ * The nearest registered working directory at or above a path, stopping at the
+ * first one so a child working directory blocks higher ones (design doc 07 §2.4).
+ */
+export function nearestWorkingDirectoryRoot(path: string, roots: readonly string[]): string | undefined {
+  const wanted = normalizedDirectoryPath(path)
+  let best: string | undefined
+  for (const root of roots) {
+    const normalized = normalizedDirectoryPath(root)
+    if (normalized === '' || wanted === normalized) continue
+    if (wanted.startsWith(normalized + '/') && (best === undefined || normalized.length > best.length)) best = normalized
+  }
+  return best
+}
+
+/**
+ * The root a relative address is measured from. Piercing walks to the topmost
+ * working directory; otherwise the nearest one wins (design doc 07 §2.4).
+ */
+export function relativeAddressRoot(path: string, registry: WorkingDirectoryRegistry): string | undefined {
+  const roots = workingDirectoryPaths(registry)
+  const nearest = nearestWorkingDirectoryRoot(path, roots)
+  if (nearest === undefined) return undefined
+  const record = findWorkingDirectory(registry, nearest)
+  if (record?.pierceRelative !== true) return nearest
+  return roots.reduce((top, current) => (current.length < top.length ? current : top), nearest)
+}

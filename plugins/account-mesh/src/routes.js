@@ -17,6 +17,12 @@ const MAX_BODY = 64 * 1024
 const INDEX_CACHE_MAX = 64
 /** Transcript pages kept in the cache, across all sessions. */
 const TRANSCRIPT_CACHE_MAX = 512
+/**
+ * How long a cached remote page stays usable. The peer's session keeps growing
+ * while the reader is away, so a cached page must expire; `force=1` bypasses it
+ * at once and the panel revalidates whenever a session is reopened.
+ */
+const CACHE_TTL_MS = 15000
 
 export function registerRoutes(ctx, mesh, log, codec = null) {
   const webServer = ctx.get('webServer')
@@ -510,23 +516,30 @@ class TransferCache {
     this.pages = new Map()
   }
 
+  /** One cached entry, or null when it has expired. */
+  #fresh(entry) {
+    if (!entry) return null
+    if (Date.now() - entry.at > CACHE_TTL_MS) return null
+    return entry
+  }
+
   getIndex(key) {
-    return this.indexes.get(key) ?? null
+    return this.#fresh(this.indexes.get(key))
   }
 
   putIndex(key, value, bytes) {
     this.indexes.delete(key)
-    this.indexes.set(key, { value, bytes })
+    this.indexes.set(key, { value, bytes, at: Date.now() })
     while (this.indexes.size > INDEX_CACHE_MAX) this.indexes.delete(this.indexes.keys().next().value)
   }
 
   getPage(key) {
-    return this.pages.get(key) ?? null
+    return this.#fresh(this.pages.get(key))
   }
 
   putPage(key, value, bytes) {
     this.pages.delete(key)
-    this.pages.set(key, { value, bytes })
+    this.pages.set(key, { value, bytes, at: Date.now() })
     while (this.pages.size > TRANSCRIPT_CACHE_MAX) this.pages.delete(this.pages.keys().next().value)
   }
 

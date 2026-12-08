@@ -1,0 +1,42 @@
+{
+  "type": "dir-patch",
+  "added": [
+    "packages/client/ui-context-menu/src/client/View.tsx",
+    "packages/client/ui-context-menu/src/client/types.ts",
+    "packages/client/ui-workspace/README.md",
+    "packages/client/ui-workspace/src/client/contract/slots.ts",
+    "packages/client/ui-workspace/src/client/directory-tree.ts",
+    "packages/client/ui-workspace/src/client/index.ts",
+    "packages/client/ui-workspace/src/client/locales.ts",
+    "packages/client/ui-workspace/src/client/rows/DirectoryTree.tsx",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+    "packages/client/ui-workspace/src/client/working-directory-menus.ts",
+    "packages/client/ui-workspace/tests/working-directory-menus.client.spec.ts",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx"
+  ],
+  "deleted": [
+    "packages/client/ui-context-menu/src/client/View.tsx",
+    "packages/client/ui-context-menu/src/client/types.ts",
+    "packages/client/ui-workspace/README.md",
+    "packages/client/ui-workspace/src/client/contract/slots.ts",
+    "packages/client/ui-workspace/src/client/directory-tree.ts",
+    "packages/client/ui-workspace/src/client/index.ts",
+    "packages/client/ui-workspace/src/client/locales.ts",
+    "packages/client/ui-workspace/src/client/rows/DirectoryTree.tsx",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx"
+  ],
+  "modes": {},
+  "before": {
+    "packages/client/ui-context-menu/src/client/View.tsx": "100644 619c67f25928f71f62f3a4ddb5b0c3a8c41ca21d",
+    "packages/client/ui-context-menu/src/client/types.ts": "100644 dd93f25db10f0b122eb3a687959f91cc3e2c4c38",
+    "packages/client/ui-workspace/README.md": "100644 120e5833ebc348cd5bcdedf05302ca7e74ba18e6",
+    "packages/client/ui-workspace/src/client/contract/slots.ts": "100644 0cd9cc581c55ec83027f419d4fbc69c6ac014094",
+    "packages/client/ui-workspace/src/client/directory-tree.ts": "100644 348292ba2ce19ce01771c1c1640ec15ada9221af",
+    "packages/client/ui-workspace/src/client/index.ts": "100644 7dec336299b42703092a6af6c3d48671fd1abc94",
+    "packages/client/ui-workspace/src/client/locales.ts": "100644 f204bbf7eb120b67a90de0c00c1ce6593b804bba",
+    "packages/client/ui-workspace/src/client/rows/DirectoryTree.tsx": "100644 bff4f18be5289c3b2c7c3ca5767abce812b152c9",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx": "100644 213f13d604833fa3c7fea1a2f270ed95f473f8c5",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx": "100644 3af53ca717112d4d63c7158025f1db8b3bf627d2"
+  }
+}

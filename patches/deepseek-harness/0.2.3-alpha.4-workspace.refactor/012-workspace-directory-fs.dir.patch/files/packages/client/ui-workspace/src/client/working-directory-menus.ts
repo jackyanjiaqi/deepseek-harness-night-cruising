@@ -1,0 +1,190 @@
+/**
+ * Night Cruising working-directory context menu.
+ *
+ * One global quick-action memory records the last action the user ran for a
+ * directory row; the menu marks that row and offers it again at the tail. The
+ * memory is deliberately not per-directory: the requirement asks for one
+ * remembered action everywhere.
+ */
+import type { Context } from '@deepseek-ai/cordis'
+import type { MenuContribution } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { relativePathUnder } from '@deepseek-ai/dsh-util-workspace-path'
+import type { DirectoryNode } from './directory-tree.ts'
+import { normalizedDirectoryPath, type WorkingDirectoryRegistry } from './working-directories.ts'
+import type { WorkspaceFsBridge } from './workspace-fs.ts'
+
+/** Browser-local persistence key for the single quick-action memory. */
+export const QUICK_ACTION_STORE_KEY = 'dsh.nc.workspace-quick-action.v1'
+
+/**
+ * Actions the quick-action memory may record. Removing a working directory and
+ * toggling piercing stay out: one is destructive and the other is a state, so
+ * neither belongs behind a one-click tail item.
+ */
+export type QuickActionId =
+  | 'nc-wd.expand-all' | 'nc-wd.expand-dirs' | 'nc-wd.new-subdir' | 'nc-wd.delete-child'
+  | 'nc-wd.copy-absolute' | 'nc-wd.copy-relative'
+
+/** Everything the menu needs from the surrounding browser. */
+export interface WorkingDirectoryMenuHost {
+  /** Derived directory rows for the current grouping. */
+  readonly nodes: () => readonly DirectoryNode[]
+  /** Registered working-directory paths, normalized. */
+  readonly roots: () => readonly string[]
+  /** The persisted registry, for relative-address rooting. */
+  readonly registry: () => WorkingDirectoryRegistry
+  readonly setExpandedPaths: (entries: Readonly<Record<string, boolean>>) => void
+  readonly removeWorkingDirectory: (path: string) => void
+  readonly setPierce: (path: string, pierce: boolean) => void
+  /** Optional filesystem bridge; its absence hides the two plugin-backed actions. */
+  readonly filesystem: WorkspaceFsBridge
+  /** Open the dialog for one directory operation. */
+  readonly requestDirectoryAction: (action: 'mkdir' | 'remove', path: string, root: string, displayTitle: string) => void
+  readonly localize: (key: string, params?: Record<string, string>) => string
+}
+
+/**
+ * Whether every expandable node below one node is already expanded. A childless
+ * row needs no expansion, so it never blocks the sweep from collapsing back.
+ */
+function fullyExpanded(node: DirectoryNode): boolean {
+  return node.expanded && node.children.every(child => child.children.length === 0 || (child.expanded && fullyExpanded(child)))
+}
+
+/**
+ * Register the working-directory menu contributions and the quick-action memory.
+ * @param ctx - owning Client context.
+ * @param host - browser-provided data and writers.
+ * @returns disposal of every registration.
+ */
+export function registerWorkingDirectoryMenus(ctx: Context, host: WorkingDirectoryMenuHost): () => void {
+  const memory = createSnapshotStore<QuickActionId | null>(null, { persist: { name: QUICK_ACTION_STORE_KEY } })
+  const t = (key: string, params?: Record<string, string>): string => host.localize(key, params)
+  const find = (path: string): DirectoryNode | undefined => {
+    const wanted = normalizedDirectoryPath(path)
+    const walk = (nodes: readonly DirectoryNode[]): DirectoryNode | undefined => {
+      for (const node of nodes) {
+        if (node.path === wanted) return node
+        const hit = walk(node.children)
+        if (hit !== undefined) return hit
+      }
+      return undefined
+    }
+    return walk(host.nodes())
+  }
+  const remember = (id: QuickActionId): void => { memory.set(id) }
+  const sweep = (node: DirectoryNode, directoriesOnly: boolean): void => {
+    const expand = !fullyExpanded(node)
+    const entries: Record<string, boolean> = {}
+    const visit = (current: DirectoryNode): void => {
+      if (!directoriesOnly || current.children.length > 0) entries[current.path] = expand
+      current.children.forEach(visit)
+    }
+    visit(node)
+    host.setExpandedPaths(entries)
+    remember(directoriesOnly ? 'nc-wd.expand-dirs' : 'nc-wd.expand-all')
+  }
+  const disposers: (() => void)[] = []
+  const register = (contribution: MenuContribution<'workingDirectory'>): void => {
+    disposers.push(ctx.effect(() => ctx.contextMenus.register(contribution), `working-directory: ${contribution.id}`))
+  }
+  register({
+    id: 'nc-wd.expand', target: 'workingDirectory', order: 100,
+    resolve: ({ path }) => {
+      const node = find(path)
+      if (node === undefined || node.children.length === 0) return []
+      const marked = memory.getSnapshot()
+      return [
+        { id: 'nc-wd.expand-all', label: t('menu.wd.expandAll'), marked: marked === 'nc-wd.expand-all',
+          run: () => { sweep(node, false) } },
+        { id: 'nc-wd.expand-dirs', label: t('menu.wd.expandDirs'), marked: marked === 'nc-wd.expand-dirs',
+          run: () => { sweep(node, true) } },
+      ]
+    },
+  })
+  register({
+    id: 'nc-wd.paths', target: 'workingDirectory', order: 400,
+    resolve: ({ path, root, hasHigherRoot }) => {
+      const marked = memory.getSnapshot()
+      const relative = root === undefined ? undefined : relativePathUnder(root, path)
+      return [
+        { id: 'nc-wd.copy-absolute', label: t('menu.wd.copyAbsolute'), icon: { key: 'workspace.copy' }, marked: marked === 'nc-wd.copy-absolute',
+          run: () => { void writeClipboard(path).then(() => { remember('nc-wd.copy-absolute') }) } },
+        ...(relative === undefined ? [] : [{
+          id: 'nc-wd.copy-relative', label: t('menu.wd.copyRelative'), icon: { key: 'workspace.copy' }, marked: marked === 'nc-wd.copy-relative',
+          run: () => { void writeClipboard(relative).then(() => { remember('nc-wd.copy-relative') }) },
+        }]),
+        ...(hasHigherRoot ? [{
+          id: 'nc-wd.pierce-relative', label: t('menu.wd.pierceRelative'),
+          run: () => {
+            const record = host.registry().directories.find(entry => normalizedDirectoryPath(entry.path) === normalizedDirectoryPath(root ?? path))
+            host.setPierce(root ?? path, record?.pierceRelative !== true)
+          },
+        }] : []),
+      ]
+    },
+  })
+  register({
+    id: 'nc-wd.create', target: 'workingDirectory', order: 200,
+    resolve: ({ path, root, displayTitle }) => {
+      if (!host.filesystem.available()) return []
+      const marked = memory.getSnapshot()
+      return [{
+        id: 'nc-wd.new-subdir', label: t('menu.wd.newSubdir'), marked: marked === 'nc-wd.new-subdir',
+        run: () => { host.requestDirectoryAction('mkdir', path, root ?? path, displayTitle) },
+      }]
+    },
+  })
+  register({
+    id: 'nc-wd.delete', target: 'workingDirectory', order: 310,
+    resolve: ({ path, root, displayTitle, kind }) => {
+      if (!host.filesystem.available()) return []
+      // The requirement offers physical deletion only for a row that is not a
+      // registered working directory and holds no Session anywhere below it.
+      const node = find(path)
+      if (kind === 'real' || (node?.sessionCount ?? 0) > 0) return []
+      const marked = memory.getSnapshot()
+      return [{
+        id: 'nc-wd.delete-child', label: t('menu.wd.deleteChild'), icon: { key: 'workspace.delete' },
+        danger: true, separatorBefore: true, marked: marked === 'nc-wd.delete-child',
+        run: () => { host.requestDirectoryAction('remove', path, root ?? path, displayTitle) },
+      }]
+    },
+  })
+  register({
+    id: 'nc-wd.remove', target: 'workingDirectory', order: 300,
+    resolve: ({ path, kind }) => kind === 'real' ? [{
+      id: 'nc-wd.remove-working-directory', label: t('menu.wd.removeWorkingDirectory'), icon: { key: 'workspace.delete' }, danger: true, separatorBefore: true,
+      run: () => { host.removeWorkingDirectory(path) },
+    }] : [],
+  })
+  // The tail quick item re-runs whatever the memory holds, against the clicked row.
+  register({
+    id: 'nc-wd.quick', target: 'workingDirectory', order: 900,
+    resolve: ({ path, root, displayTitle, kind }) => {
+      const remembered = memory.getSnapshot()
+      if (remembered === null) return []
+      const label = {
+        'nc-wd.expand-all': t('menu.wd.expandAll'), 'nc-wd.expand-dirs': t('menu.wd.expandDirs'),
+        'nc-wd.new-subdir': t('menu.wd.newSubdir'), 'nc-wd.delete-child': t('menu.wd.deleteChild'),
+        'nc-wd.copy-absolute': t('menu.wd.copyAbsolute'), 'nc-wd.copy-relative': t('menu.wd.copyRelative'),
+      }[remembered]
+      if (label === undefined) return []
+      const node = find(path)
+      const run = (): void => {
+        if (node === undefined) return
+        if (remembered === 'nc-wd.expand-all') sweep(node, false)
+        else if (remembered === 'nc-wd.expand-dirs') sweep(node, true)
+        else if (remembered === 'nc-wd.new-subdir') host.requestDirectoryAction('mkdir', path, root ?? path, displayTitle)
+        else if (remembered === 'nc-wd.delete-child' && kind !== 'real' && (node?.sessionCount ?? 0) === 0) {
+          host.requestDirectoryAction('remove', path, root ?? path, displayTitle)
+        } else if (remembered === 'nc-wd.copy-absolute') void writeClipboard(path)
+        else if (remembered === 'nc-wd.copy-relative' && root !== undefined) void writeClipboard(relativePathUnder(root, path) ?? path)
+      }
+      return [{ id: 'nc-wd.quick', label: t('menu.wd.quick', { action: label }), separatorBefore: true, run }]
+    },
+  })
+  return () => { for (const dispose of disposers) dispose() }
+}

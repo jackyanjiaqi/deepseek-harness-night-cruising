@@ -1,6 +1,6 @@
 {
   "name": "deepseek-harness-night-cruising",
-  "version": "0.2.3-alpha.4-20261207v1",
+  "version": "0.2.3-alpha.4-20261208v1",
   "private": false,
   "submodule-paths": {
     "deepseek-harness": [
@@ -43,11 +43,12 @@
   },
   "patches-tools": {
     "library": "deepseek-harness",
-    "version": "0.2.3-alpha.4",
+    "version": "0.2.3-alpha.4-workspace.refactor",
     "versions": {
       "0.2.2-rc.5-deprecated": "9c2670d3bce5275e0d1610272958121af87787bb",
       "0.2.2-rc.5": "9c2670d3bce5275e0d1610272958121af87787bb",
-      "0.2.3-alpha.4": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8"
+      "0.2.3-alpha.4": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "0.2.3-alpha.4-workspace.refactor": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8"
     }
   },
   "devDependencies": {

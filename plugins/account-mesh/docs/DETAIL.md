@@ -239,3 +239,11 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 - **手机登录链接（owner URL）**：用于手机 **网络页 → DeepSeek 账号**；QR payload 是纯 URL，不是 6 位码。
 - **设备配对码（C-2）**：用于手机 **网络页 → 设备信任**，把手机加入 mesh。
 - **审批配对码（phone-approval）**：属于 `dsh-phone-approval` 插件的「通知审批」页，与本插件的两种码都不是同一个东西。
+
+## 会话数据新鲜度（cache freshness）
+
+远端会话会持续增长，任何缓存都必须随对端变化失效，否则面板/Tool 会一直显示旧一天的对话。
+
+- **JLC 归档缓存（Host 内存/vault）**：拉取前先通过 `sessions/export/stat` 取对端会话产物的指纹（持久化文件的大小 + mtime，无文件时用事件数与最后 seq），只有指纹与缓存记录一致才命中缓存；指纹变化立即重新拉取并按新指纹记录。对端不支持该 op 时退化为原行为。
+- **面板页面缓存（HTTP 层）**：索引与 transcript 页缓存带 15 秒 TTL，`force=1` 直接绕过；重新打开同一会话时前端先用缓存重绘，同时后台 `force` 重新校验（stale-while-revalidate）。
+- 验证：`spike/cache-freshness.mjs`（改指纹后必须重新拉取并看到新对话）、`spike/cache-ttl.mjs`（页面缓存过期与重开校验）。

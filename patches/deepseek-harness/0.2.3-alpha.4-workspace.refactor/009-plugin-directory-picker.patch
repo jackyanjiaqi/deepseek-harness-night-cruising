@@ -1,0 +1,456 @@
+diff --git a/packages/client/ui-workspace/README.md b/packages/client/ui-workspace/README.md
+index 4a135ffc56fea2fa3f796f612bdd5a51f367714f..6b494393811c6c427ce8240d7c0f2bc09acbc9f4 100644
+--- a/packages/client/ui-workspace/README.md
++++ b/packages/client/ui-workspace/README.md
+@@ -129,6 +129,8 @@ Client callers can pass `prompt`, `whenDraftExists`, and `clearPreviousDraft` in
+ 
+ Each registration declares a **directory-flow child hole** (`single` kind: `conversation.hero.workspace.directoryFlow` / `sidebar.workspaces.directoryFlow`), and the `workspace.picker` Factory declares `workspace.picker.directoryFlow`; the composed picker package's client half fills all three with its picking interaction — the `-native` backend's renderless OS-chooser driver, an in-app browsing dialog under a `-browse` composition. The flat **Add workspace...** action renders only while the surface's hole is occupied; an empty hole means the composition has no picking affordance. The sidebar Add workspace action preserves an existing blank Session and its draft. This package owns the trigger and the adoption: the occupant reports one picked path per open through the hole's owner conversation (`open`/`busy`/`onPicked`/`onCancel`/`onError`), and the owner adopts it through the object layer, selecting the committed Workspace only after its list projection has refreshed.
+ 
++The sidebar registration declares one more hole, `sidebar.workspaces.pluginDirectoryFlow`, which the same composed picker package fills with the same occupant. It carries requests plugins raise on their own surfaces through `ctx.uiWorkspace.requestDirectoryPick(request)`: the request's `open` is the hole owner's `open`, and its `onPicked`/`onCancel`/`onError` are the owner's callbacks, so a plugin outside the Workspace add flow runs the mounted interaction — the browse dialog on a browse deployment, the native chooser on a native one — instead of the native-only `pickDirectory`, which refuses with `directory-picker/unavailable` when the composition serves only the browse primitives. A later request replaces the pending one (one dialog at a time), the returned disposer clears only the request it raised, and the requester disposes it once its outcome lands. If no picker is mounted, the method returns `undefined` so the plugin can show its unavailable message.
++
+ ### The reusable Workspace picker
+ 
+ Another plugin renders the hero's Workspace picker through the root-scoped `workspace.picker` Component Factory instead of importing this package's component. Its caller input, the type `WorkspacePickerInput` from `ui-workspace/client`, is the hero's owner props: `open`, `anchorRef`, `selectedId`, `onPick`, and `onClose`. The caller owns the anchor control, the open state, and what a pick means, and closes the menu in `onPick`. An occurrence lists the existing Workspaces and, while a directory-picker package occupies `workspace.picker.directoryFlow`, **Add workspace...**, which runs that flow, calls `workspaces.create({ path })`, and passes the new Workspace id to `onPick`; adoption failures stay in this package's folder-error dialog. The definition and its hole are registered directly in `apply`, because they depend on no other declaration, and leave with this plugin.
+diff --git a/packages/client/ui-workspace/src/client/contract/slots.ts b/packages/client/ui-workspace/src/client/contract/slots.ts
+index 3a25c4e501d8345df7c87b25862d8dd938b5be59..0cd9cc581c55ec83027f419d4fbc69c6ac014094 100644
+--- a/packages/client/ui-workspace/src/client/contract/slots.ts
++++ b/packages/client/ui-workspace/src/client/contract/slots.ts
+@@ -36,6 +36,12 @@
+  * `sidebar.session.row.hover`) for ambient row decorations. They receive only
+  * the row's Session identity; a Session binding would activate and retain
+  * every listed Session.
++ *
++ * It also declares `sidebar.workspaces.pluginDirectoryFlow`: the fourth
++ * directory-flow hole, where requests plugins raise on their own surfaces
++ * (`ctx.uiWorkspace.requestDirectoryPick`) run through the same mounted
++ * occupant, so a plugin outside the Workspace add flow reaches the browse
++ * dialog on a browse deployment and the native chooser on a native one.
+  */
+ import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
+ import type {
+@@ -54,7 +60,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+ import type { WorkspaceShortcutState } from '../shortcuts.ts'
+ import type { SessionFilterContribution } from '../session-filters.ts'
+-import type { StartSessionOptions } from '../navigation.ts'
++import type { DirectoryPickRequest, StartSessionOptions } from '../navigation.ts'
+ import type {} from './toast.ts'
+ import type { createWorkspaceViewStore } from '../stores.ts'
+ 
+@@ -168,6 +174,20 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+      * "Add workspace…" entry.
+      */
+     'workspace.picker.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
++    /**
++     * Directory-flow hole under the sidebar browsing region for requests a
++     * plugin raises on its own surface (`ctx.uiWorkspace.requestDirectoryPick`):
++     * the same mounted occupant runs between the request's `open` and its one
++     * outcome, so a plugin needing a directory outside the Workspace add flow
++     * drives the mounted interaction — the in-app browsing dialog on a
++     * browse deployment, the native chooser on a native one — instead of the
++     * native-only `pickDirectory`. Declared by the WorkspaceBrowser entry.
++     * The occupant's owner share carries the requester's `onPicked`/`onCancel`
++     * callbacks; an occupant that fails reports through `onError` when it can,
++     * and otherwise the requester settles the request itself (the browse
++     * dialog keeps its own alert surface and never drives `onError`).
++     */
++    'sidebar.workspaces.pluginDirectoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
+     /**
+      * Leading decoration of one Session row, in the 16px cell before the title
+      * that the row's own state dot otherwise occupies. A higher-priority state
+@@ -261,11 +281,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+   }
+ }
+ 
+-/** The three directory-flow holes; a flow package's client half registers its one component into each. */
++/** The directory-flow holes; a flow package's client half registers its one component into each (the three add-flow surfaces and the plugin-request hole). */
+ export type DirectoryFlowSlotName =
+   | 'conversation.hero.workspace.directoryFlow'
+   | 'sidebar.workspaces.directoryFlow'
+   | 'workspace.picker.directoryFlow'
++  | 'sidebar.workspaces.pluginDirectoryFlow'
+ 
+ /**
+  * Directory-picking share every trigger surface consumes. Occupancy rides the
+@@ -281,6 +302,26 @@ export type DirectoryPickingInjected = {
+   }
+ }
+ 
++/**
++ * The plugin-raised request conversation as the mounted interaction reads it:
++ * the request's `open` is the owner share's `open`, and its outcomes are the
++ * owner share's callbacks. A surface that renders the plugin hole builds this
++ * owner share from the request it holds.
++ * @param request - the request a plugin raised, or null when none is pending.
++ * @returns the owner share for the plugin directory-flow hole.
++ */
++export function pluginDirectoryFlowOwner(request: DirectoryPickRequest | null): DirectoryFlowOwnerProps {
++  const settled = request !== null && request.open
++  return {
++    open: settled,
++    // A plugin request adopts its own picked path; nothing is in flight here.
++    busy: false,
++    onPicked: (path) => request?.onPicked(path),
++    onCancel: () => request?.onCancel(),
++    onError: (message) => request?.onError(message),
++  }
++}
++
+ /** Component-side view of the picking share: the bound occupancy selector hook. */
+ export type DirectoryPickingHooks = PropsHooks<DirectoryPickingInjected['hooks']>
+ 
+@@ -296,6 +337,10 @@ export type WorkspaceBrowserInjected = {
+     workspaceActionRequest: HostObservable<WorkspaceActionRequest | null>
+     /** Instance id of the element that opened the shared context menu. */
+     contextMenuOpener: HostObservable<string | null>
++    /** The plugin-raised directory-picking request the plugin hole renders, or null. */
++    pluginDirectoryPick: HostObservable<DirectoryPickRequest | null>
++    /** True while the plugin directory-flow hole is occupied (a mounted interaction can run the request). */
++    pluginDirectoryFlow: HostObservable<boolean>
+     /**
+      * Fixed Host facts, reached through a hook rather than injected as values:
+      * the renderer memoizes an entry's inject result for the registration's
+@@ -558,6 +603,7 @@ export type WorkspaceBrowserProps =
+   & PropsRenderFactories
+   & PropsRenderSlots<
+     | 'sidebar.workspaces.directoryFlow'
++    | 'sidebar.workspaces.pluginDirectoryFlow'
+     | 'sidebar.workspaces.filterIcon'
+     | 'sidebar.workspaces.session.row.action'
+     | 'sidebar.session.row.trailing'
+diff --git a/packages/client/ui-workspace/src/client/index.ts b/packages/client/ui-workspace/src/client/index.ts
+index 669854467e4ef7369c3bddca3886e8d4f79abc2d..7dec336299b42703092a6af6c3d48671fd1abc94 100644
+--- a/packages/client/ui-workspace/src/client/index.ts
++++ b/packages/client/ui-workspace/src/client/index.ts
+@@ -9,7 +9,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
+  * Component Factory renders the same picker for other plugins. All three read
+  * real Host Workspaces through the global useWorkspaces hook, and each
+  * declares its own `single` directory-flow child hole for the composed picker
+- * package's client half. WorkspaceBrowser additionally declares the two Session row
++ * package's client half. WorkspaceBrowser additionally declares
++ * `sidebar.workspaces.pluginDirectoryFlow`, the hole where requests plugins
++ * raise on their own surfaces (`ctx.uiWorkspace.requestDirectoryPick`) run
++ * through the same mounted occupant. WorkspaceBrowser also declares the two Session row
+  * action lists. Built-in Session menu actions contribute structured data to
+  * ctx.contextMenus, while external React entries retain the legacy Slot. Dialogs and
+  * the row-action notice register in `shell.overlay` (see the contract module doc). It also declares two
+@@ -65,7 +68,8 @@ import { registerToasts } from './toast/register.ts'
+ import { WorkspacePicker, WorkspacePickerFactory } from './WorkspacePicker.tsx'
+ import { en, ja, es, fr, de, ru, pt, zh, type WorkspaceKey } from './locales.ts'
+ 
+-export type { StartSessionOptions, UiWorkspace } from './navigation.ts'
++export type { DirectoryPickRequest, StartSessionOptions, UiWorkspace } from './navigation.ts'
++export { pluginDirectoryFlowOwner } from './contract/slots.ts'
+ export type { SessionFilterContribution, SessionFilterMatch } from './session-filters.ts'
+ export type {
+   DirectoryFlowOwnerProps, DirectoryFlowSlotName, DirectoryPickingHooks, DirectoryPickingInjected,
+@@ -205,6 +209,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
+     subscribe: listener => ctx.slots.subscribe(hole, listener),
+   })
+   const browserFlowSource = flowSource('sidebar.workspaces.directoryFlow')
++  const pluginFlowSource = flowSource('sidebar.workspaces.pluginDirectoryFlow')
+   const hostInfo: HostObservable<RemoteHostFacts> = {
+     getSnapshot: () => ctx.remote.$host,
+     subscribe: listener => ctx.on('connection/reset', listener),
+@@ -415,6 +420,8 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
+     setDirectoryBusy: shortcutControls.directoryBusy,
+     toggleSessionFilter: (id) => { sessionFilters.toggle(id) },
+     hooks: { workspaceActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
++      pluginDirectoryPick: uiWorkspace.pluginDirectoryPick,
++      pluginDirectoryFlow: pluginFlowSource,
+       workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog,
+       sessionFilters: { getSnapshot: () => sessionFilters.getSnapshot(), subscribe: listener => sessionFilters.subscribe(listener) } },
+   })
+@@ -429,6 +436,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
+       name: 'sidebar.workspaces',
+       children: {
+         'sidebar.workspaces.directoryFlow': { kind: 'single', scope: 'root' },
++        'sidebar.workspaces.pluginDirectoryFlow': { kind: 'single', scope: 'root' },
+         'sidebar.workspaces.filterIcon': { kind: 'keyed', scope: 'root', inline: true },
+         'sidebar.workspaces.session.row.action': { kind: 'list', scope: 'root' },
+         'sidebar.session.row.leading': { kind: 'list', scope: 'root', inline: true },
+diff --git a/packages/client/ui-workspace/src/client/navigation.ts b/packages/client/ui-workspace/src/client/navigation.ts
+index 4a7051e1ce510842771da9cd8ed2c8fce4db10f3..24487b3561693d541d4ff126bc5e756961d1fb6d 100644
+--- a/packages/client/ui-workspace/src/client/navigation.ts
++++ b/packages/client/ui-workspace/src/client/navigation.ts
+@@ -38,6 +38,24 @@ export interface StartSessionOptions extends DraftInitializationOptions {
+   readonly agentPreset?: string
+ }
+ 
++/**
++ * One directory-picking request a plugin raises on its own surface (not the
++ * Workspace add flow): the mounted directory-picker interaction — the in-app
++ * browsing dialog or the renderless native chooser — runs between `open` and
++ * exactly one outcome. The requester disposes the request
++ * after the outcome lands.
++ */
++export interface DirectoryPickRequest {
++  /** True while the interaction is requested. */
++  readonly open: boolean
++  /** The operator picked a directory (absolute host path). */
++  readonly onPicked: (path: string) => void
++  /** The operator dismissed the interaction without picking. */
++  readonly onCancel: () => void
++  /** The interaction itself failed (listing denied, chooser unavailable). */
++  readonly onError: (message: string) => void
++}
++
+ /** Workspace archive and directory operations consumed by Client UI domains. */
+ export interface UiWorkspace {
+   /**
+@@ -125,8 +143,22 @@ export interface UiWorkspace {
+   /**
+    * Open the Host-native directory picker.
+    * @returns the selected directory, or null when cancelled.
++   * @throws `directory-picker/unavailable` when the mounted interaction serves
++   *   only the browse primitives (a remote-authority deployment, an SSH launch,
++   *   or a Linux host without a display session).
+    */
+   pickDirectory(): Promise<string | null>
++  /**
++   * Raise one directory-picking request on a plugin's own surface: the mounted
++   * interaction — the in-app browsing dialog or the native chooser — runs
++   * between `request.open` and exactly one outcome. Every directory-flow hole
++   * occupant receives this call through its injected face, so a plugin that
++   * needs a directory outside the Workspace add flow drives the same mounted
++   * interaction instead of the native-only `pickDirectory`.
++   * @param request - the request and its outcome callbacks.
++   * @returns the disposer for this request, or undefined when no picker is mounted.
++   */
++  requestDirectoryPick(request: DirectoryPickRequest): (() => void) | undefined
+   /**
+    * List one Host directory level.
+    * @param path - directory path; absent selects the Host home.
+@@ -182,6 +214,15 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+   private readonly selection = createSnapshotStore<MainSelection>(
+     {}, { persist: { name: 'dsh.sessions.current' } },
+   )
++  /**
++   * The plugin-raised directory-picking request the mounted interaction runs.
++   * A request is one conversation: a later request replaces the earlier one
++   * (the interaction runs one dialog at a time), and the replaced requester's
++   * disposer only clears its own request.
++   */
++  private readonly directoryPick = createSnapshotStore<DirectoryPickRequest | null>(null)
++  /** Read-only view of {@link directoryPick} for the surface rendering the plugin hole. */
++  readonly pluginDirectoryPick: ObservableSnapshot<DirectoryPickRequest | null> = this.directoryPick
+   private mainReference: SessionReference | undefined
+   private readonly recentViews: RecentSessionViews
+   private restorationNavigation: AbortSignal | undefined
+@@ -451,6 +492,15 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+     return result.value
+   }
+ 
++  requestDirectoryPick(request: DirectoryPickRequest): (() => void) | undefined {
++    if (this.ctx.slots.entries('sidebar.workspaces.pluginDirectoryFlow').length === 0) return undefined
++    this.directoryPick.set(request)
++    return () => {
++      // A replaced request must not clear the one that replaced it.
++      if (this.directoryPick.getSnapshot() === request) this.directoryPick.set(null)
++    }
++  }
++
+   async listDirectory(path?: string, signal?: AbortSignal): Promise<DirectoryListing> {
+     const result = await this.directoryPicker.list(path, signal)
+     if (!result.ok) throw new DirectoryBrowseError(result.error)
+diff --git a/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx b/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+index f43c71de179745e74025224ef051cead2617b222..93a4b833e03d6f81f30396c1a1dbf24c760b143e 100644
+--- a/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
++++ b/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+@@ -33,7 +33,7 @@ import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-
+ import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
+ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
+-import type { DirectoryFlowOwnerProps, WorkspaceBrowserProps } from '../contract/slots.ts'
++import { pluginDirectoryFlowOwner, type DirectoryFlowOwnerProps, type WorkspaceBrowserProps } from '../contract/slots.ts'
+ import type { SessionFilterContribution, SessionFilterMatch } from '../session-filters.ts'
+ import type { ArchivedFilter, GroupNode, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
+ import {
+@@ -984,6 +984,8 @@ export function WorkspaceBrowser({
+   searchSessions,
+   searchResultLimit,
+   useDirectoryFlow,
++  usePluginDirectoryPick,
++  usePluginDirectoryFlow,
+   useHostInfo,
+   useShortcuts,
+   useWorkspaceShortcuts,
+@@ -1020,6 +1022,11 @@ export function WorkspaceBrowser({
+   // Live occupancy of this surface's directory-flow hole (the same source the
+   // flow reads): a composition without a picking affordance can add nothing.
+   const directoryFlowAvailable = useDirectoryFlow(occupied => occupied)
++  // The plugin-raised picking request this region renders (null when idle).
++  const pluginDirectoryPick = usePluginDirectoryPick(request => request)
++  // Occupancy of the plugin hole: an empty hole has nobody to run a request,
++  // so the region renders none and the requester keeps its own error surface.
++  const pluginFlowAvailable = usePluginDirectoryFlow(occupied => occupied)
+   const groupBy = useStore(s => s.groupBy)
+   const orderBy = useStore(s => s.orderBy)
+   // Persisted view blobs written before the archived filter existed rehydrate
+@@ -1528,6 +1535,13 @@ export function WorkspaceBrowser({
+       {workspaceActionRequest !== null && <WorkspaceDialogs key={`${workspaceActionRequest.action}/${workspaceActionRequest.workspaceId}`}
+         request={workspaceActionRequest} workspaces={workspaces} renameWorkspace={renameWorkspace} deleteWorkspace={deleteWorkspace}
+         settleWorkspaceAction={settleWorkspaceAction} t={t} />}
++
++      {/* Plugin-raised picking request (ctx.uiWorkspace.requestDirectoryPick):
++          the same mounted occupant runs it here, so a plugin outside the
++          Workspace add flow gets the browse dialog on a browse deployment and
++          the native chooser on a native one. An unoccupied hole renders
++          nothing; the requester keeps its own error surface. */}
++      {pluginFlowAvailable && renderSlot('sidebar.workspaces.pluginDirectoryFlow', pluginDirectoryFlowOwner(pluginDirectoryPick))}
+     </div>
+   )
+ }
+diff --git a/packages/client/ui-workspace/tests/apply.client.spec.ts b/packages/client/ui-workspace/tests/apply.client.spec.ts
+index 24ef9375cbb539e398bcb0b064c8df9e32e5734f..1e606bb8a956f5b70662233c2246acf9182c8067 100644
+--- a/packages/client/ui-workspace/tests/apply.client.spec.ts
++++ b/packages/client/ui-workspace/tests/apply.client.spec.ts
+@@ -17,9 +17,10 @@ import { apply, inject } from '@deepseek-ai/dsh-client-ui-workspace/client'
+ import type { WorkspaceBrowserInjected, WorkspacePickerInjected } from '@deepseek-ai/dsh-client-ui-workspace/client'
+ import {
+   type ArchiveSessionInjected, menuOpenStateFactory, type PinSessionInjected,
+-  type RowToastInjected, type SessionArchiveConfirmInjected, type SessionRenameDialogInjected,
++  pluginDirectoryFlowOwner, type RowToastInjected, type SessionArchiveConfirmInjected, type SessionRenameDialogInjected,
+   type WorkspaceViewStoreHandle,
+ } from '../src/client/contract/slots.ts'
++import type { DirectoryPickRequest } from '../src/client/navigation.ts'
+ import { WorkspaceBrowser } from '../src/client/rows/WorkspaceBrowser.tsx'
+ import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from '../src/client/session-actions/ArchiveSession.tsx'
+ import { PinSessionRowButton } from '../src/client/session-actions/PinSession.tsx'
+@@ -909,11 +910,14 @@ describe('ui-workspace apply', () => {
+     await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 })).await()
+     // Registration declared the child holes (declaration = render authorization).
+     expect(b.slots.spec('sidebar.workspaces.directoryFlow')).toMatchObject({ kind: 'single' })
++    expect(b.slots.spec('sidebar.workspaces.pluginDirectoryFlow')).toMatchObject({ kind: 'single' })
+     expect(b.slots.spec('conversation.hero.workspace.directoryFlow')).toMatchObject({ kind: 'single' })
+ 
+     const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
+     const picker = faceOf(b.slots.entries('conversation.hero.workspace')[0]!) as WorkspacePickerInjected
+     expect(browser.hooks.directoryFlow.getSnapshot()).toBe(false)
++    expect(browser.hooks.pluginDirectoryFlow.getSnapshot()).toBe(false)
++    expect(browser.hooks.pluginDirectoryPick.getSnapshot()).toBeNull()
+     expect(browser.hooks.hostInfo.getSnapshot()).toMatchObject({ home: undefined })
+     expect(picker.hooks.directoryFlow.getSnapshot()).toBe(false)
+     // A flow occupant flips exactly its own surface, and the source notifies.
+@@ -927,6 +931,41 @@ describe('ui-workspace apply', () => {
+     dispose()
+     expect(browser.hooks.directoryFlow.getSnapshot()).toBe(false)
+     unsubscribe()
++    // The plugin hole is its own occupancy source, independent of the add flow.
++    const pluginDispose = b.slots.register({ name: 'sidebar.workspaces.pluginDirectoryFlow' } as never, () => null)
++    expect(browser.hooks.pluginDirectoryFlow.getSnapshot()).toBe(true)
++    expect(browser.hooks.directoryFlow.getSnapshot()).toBe(false)
++    pluginDispose()
++    expect(browser.hooks.pluginDirectoryFlow.getSnapshot()).toBe(false)
++  })
++
++  it('carries a plugin-raised directory request through the mounted interaction', async () => {
++    const b = await bench()
++    declare(b.slots, 'sidebar.workspaces')
++    await b.ctx.plugin({ inject: [...inject], apply }).await()
++    const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
++    const uiWorkspace = b.ctx.get('uiWorkspace')!
++    const onPicked = vi.fn()
++    const onCancel = vi.fn()
++    const onError = vi.fn()
++    const request: DirectoryPickRequest = { open: true, onPicked, onCancel, onError }
++    expect(uiWorkspace.requestDirectoryPick(request)).toBeUndefined()
++    expect(browser.hooks.pluginDirectoryPick.getSnapshot()).toBeNull()
++    b.slots.register({ name: 'sidebar.workspaces.pluginDirectoryFlow' } as never, () => null)
++    const dispose = uiWorkspace.requestDirectoryPick(request)!
++    expect(browser.hooks.pluginDirectoryPick.getSnapshot()).toBe(request)
++    // The hole owner share the interaction runs is built from the request.
++    expect(pluginDirectoryFlowOwner(browser.hooks.pluginDirectoryPick.getSnapshot())).toMatchObject({ open: true, busy: false })
++    // A later request replaces the pending one; the replaced disposer must not
++    // clear the request that replaced it.
++    const replacement: DirectoryPickRequest = { open: true, onPicked: vi.fn(), onCancel: vi.fn(), onError: vi.fn() }
++    const settle = uiWorkspace.requestDirectoryPick(replacement)!
++    dispose()
++    expect(browser.hooks.pluginDirectoryPick.getSnapshot()).toBe(replacement)
++    // The requester withdraws its request once the outcome lands.
++    settle()
++    expect(browser.hooks.pluginDirectoryPick.getSnapshot()).toBeNull()
++    expect(pluginDirectoryFlowOwner(browser.hooks.pluginDirectoryPick.getSnapshot()).open).toBe(false)
+   })
+ 
+   it('registers the reusable picker Factory and its own directory-flow hole without an outside declaration', async () => {
+diff --git a/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx b/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
+index 952e8ad8110608d8241b146ed992f7b054df5870..402681ad43c6632b3795dfa97a43a7b3486c5d94 100644
+--- a/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
++++ b/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
+@@ -16,6 +16,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+ import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
+ import type { DirectoryFlowOwnerProps, WorkspaceActionRequest, WorkspaceBrowserProps } from '../src/client/contract/slots.ts'
++import type { DirectoryPickRequest } from '../src/client/navigation.ts'
+ import type { SessionFilterContribution } from '../src/client/session-filters.ts'
+ import { createWorkspaceShortcutControls } from '../src/client/shortcuts.ts'
+ import { createWorkspaceViewStore, FLAT_SESSION_ORDER_KEY } from '../src/client/stores.ts'
+@@ -105,13 +106,19 @@ function dragData(): Pick<DataTransfer, 'effectAllowed' | 'dropEffect' | 'setDat
+   return { effectAllowed: 'uninitialized', dropEffect: 'none', setData: vi.fn(), setDragImage: vi.fn() }
+ }
+ 
+-// The default child stub: an open directory flow shows its marker; the two
+-// Session row lists stay empty (their entries have their own spec). A stub
+-// satisfies the generic render signature only with an erased owner type.
+-const renderDirectoryFlowOnly: WorkspaceBrowserProps['renderSlot'] = (name: string, owner: object) =>
+-  name === 'sidebar.workspaces.directoryFlow' && (owner as DirectoryFlowOwnerProps).open
+-    ? <div data-testid="directory-flow" />
+-    : null
++// The default child stub: an open directory flow shows its marker, and an
++// open plugin-raised request shows its own marker; the two Session row lists
++// stay empty (their entries have their own spec). A stub satisfies the generic
++// render signature only with an erased owner type.
++const renderDirectoryFlowOnly: WorkspaceBrowserProps['renderSlot'] = (name: string, owner: object) => {
++  if (name === 'sidebar.workspaces.directoryFlow' && (owner as DirectoryFlowOwnerProps).open) {
++    return <div data-testid="directory-flow" />
++  }
++  if (name === 'sidebar.workspaces.pluginDirectoryFlow' && (owner as DirectoryFlowOwnerProps).open) {
++    return <div data-testid="plugin-directory-flow" />
++  }
++  return null
++}
+ 
+ // Mounted outside a sidebar, the browser binds its list area to nothing.
+ const SECTION_SCROLLER = { bindScrollerRef: () => {} }
+@@ -169,6 +176,8 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
+     insertWorkspaceBefore: vi.fn(async () => {}),
+     createWorkspace: vi.fn(async () => workspace('created', [])),
+     useDirectoryFlow: bindSnapshotSelector({ getSnapshot: () => true, subscribe: () => () => {} }),
++    usePluginDirectoryFlow: bindSnapshotSelector({ getSnapshot: () => true, subscribe: () => () => {} }),
++    usePluginDirectoryPick: bindSnapshotSelector({ getSnapshot: () => null, subscribe: () => () => {} }),
+     useHostInfo: selector => selector({ home: undefined, isLoopback: true }),
+     useSessionFilters: selector => selector([]),
+     toggleSessionFilter: vi.fn(),
+@@ -2127,6 +2136,31 @@ describe('WorkspaceBrowser', () => {
+     expect(screen.getByTestId('directory-flow')).toBeTruthy()
+   })
+ 
++  it('runs a plugin-raised directory request through the plugin hole and hides it when the hole is empty', () => {
++    const request = createSnapshotStore<DirectoryPickRequest | null>(null)
++    const browser = mount({ usePluginDirectoryPick: bindSnapshotSelector(request) })
++    expect(screen.queryByTestId('plugin-directory-flow')).toBeNull()
++    // The requester raises its request: the mounted occupant runs it.
++    act(() => {
++      request.set({ open: true, onPicked: vi.fn(), onCancel: vi.fn(), onError: vi.fn() })
++    })
++    expect(screen.getByTestId('plugin-directory-flow')).toBeTruthy()
++    // The requester withdraws the request once its outcome lands.
++    act(() => {
++      request.set({ open: false, onPicked: vi.fn(), onCancel: vi.fn(), onError: vi.fn() })
++    })
++    expect(screen.queryByTestId('plugin-directory-flow')).toBeNull()
++    // A composition with no occupant in the plugin hole renders nothing even
++    // while a request is pending: nobody is left to run it.
++    rerender(browser, {
++      usePluginDirectoryFlow: bindSnapshotSelector({ getSnapshot: () => false, subscribe: () => () => {} }),
++    })
++    act(() => {
++      request.set({ open: true, onPicked: vi.fn(), onCancel: vi.fn(), onError: vi.fn() })
++    })
++    expect(screen.queryByTestId('plugin-directory-flow')).toBeNull()
++  })
++
+   it('hides the add button when no directory-flow occupant is composed', () => {
+     mount({
+       useWorkspaces: hook(workspaceState([workspace('alpha', [])])),

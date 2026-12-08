@@ -1,0 +1,178 @@
+/**
+ * Unit tests for the unified workspace tree DATA LAYER (design doc 07 §2-3).
+ * Pure derivation: workspaces + registry + lazily loaded filesystem entries.
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  deriveUnifiedTree, nearestWorkingDirectoryRoot, relativeAddressRoot,
+  type UnifiedFileEntry, type UnifiedTreeInput,
+} from '../src/client/unified-tree.ts'
+import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { WorkingDirectoryRegistry } from '../src/client/working-directories.ts'
+
+const workspace = (workspaceId: string, path: string): WorkspaceView => ({
+  workspaceId: workspaceId as WorkspaceView['workspaceId'], path, title: path,
+  sessionIds: [], createdAt: 0, updatedAt: 0,
+} as WorkspaceView)
+
+const registry = (directories: readonly string[], expansion: Record<string, boolean> = {}): WorkingDirectoryRegistry => ({
+  version: 1,
+  directories: directories.map((path, index) => ({
+    id: `wd-${index}`, path, title: '', createdAt: '2026-12-07T00:00:00.000Z', pierceRelative: false,
+  })),
+  expansion,
+})
+
+const entry = (path: string, type: UnifiedFileEntry['type'] = 'directory'): UnifiedFileEntry => ({
+  name: path.split('/').pop() ?? path, path, type,
+})
+
+function input(partial: Partial<UnifiedTreeInput> & { workspaces: readonly WorkspaceView[] }): UnifiedTreeInput {
+  return {
+    registry: registry([]),
+    entriesByPath: new Map(),
+    sessionCountByWorkspace: new Map(),
+    currentSessionId: undefined,
+    currentWorkspaceId: undefined,
+    ...partial,
+  }
+}
+
+const paths = (nodes: readonly { path: string; children?: readonly unknown[] }[]): string[] =>
+  nodes.flatMap(node => [node.path, ...paths((node.children ?? []) as { path: string }[])])
+
+describe('deriveUnifiedTree — stock fallback', () => {
+  it('renders plain workspace groups when no working directory is registered', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [workspace('w1', '/home/x/proj')],
+      sessionCountByWorkspace: new Map([['w1' as never, 3]]),
+    }))
+    expect(tree).toHaveLength(1)
+    expect(tree[0]!.kind).toBe('workspace')
+    expect(tree[0]!.isWorkspace).toBe(true)
+    expect(tree[0]!.rendersFS).toBe(false)
+    expect(tree[0]!.sessionCount).toBe(3)
+    expect(tree[0]!.children).toHaveLength(0)
+  })
+
+  it('does not invent filesystem levels for a workspace-only node', () => {
+    const tree = deriveUnifiedTree(input({ workspaces: [workspace('w1', '/home/x/proj')] }))
+    expect(paths(tree)).toEqual(['/home/x/proj'])
+  })
+})
+
+describe('deriveUnifiedTree — working directory expansion', () => {
+  it('expands a registered working directory level by level from loaded entries', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [],
+      registry: registry(['/srv']),
+      entriesByPath: new Map([
+        ['/srv', [entry('/srv/a'), entry('/srv/readme.md', 'file')]],
+        ['/srv/a', [entry('/srv/a/b')]],
+        ['/srv/a/b', [entry('/srv/a/b/deep.txt', 'file')]],
+      ]),
+    }))
+    expect(tree).toHaveLength(1)
+    expect(tree[0]!.kind).toBe('working-directory')
+    expect(tree[0]!.rendersFS).toBe(true)
+    expect(paths(tree)).toEqual(['/srv', '/srv/a', '/srv/a/b', '/srv/a/b/deep.txt', '/srv/readme.md'])
+  })
+
+  it('marks file leaves and keeps directories collapsible', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [],
+      registry: registry(['/srv']),
+      entriesByPath: new Map([['/srv', [entry('/srv/x.txt', 'file'), entry('/srv/dir')]]]),
+    }))
+    const file = tree[0]!.children.find(child => child.path === '/srv/x.txt')
+    const dir = tree[0]!.children.find(child => child.path === '/srv/dir')
+    expect(file!.isFile).toBe(true)
+    expect(file!.kind).toBe('file')
+    expect(file!.rendersFS).toBe(false)
+    expect(dir!.kind).toBe('virtual-directory')
+    expect(dir!.rendersFS).toBe(true)
+  })
+})
+
+describe('deriveUnifiedTree — rendersFS inheritance (overlapping inner workspace)', () => {
+  it('an inner workspace under a working directory inherits rendersFS and expands its own files', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [workspace('wInner', '/srv/games')],
+      registry: registry(['/srv']),
+      entriesByPath: new Map([
+        ['/srv', [entry('/srv/games')]],
+        ['/srv/games', [entry('/srv/games/level1.txt', 'file')]],
+      ]),
+    }))
+    const srv = tree[0]!
+    expect(srv.path).toBe('/srv')
+    expect(srv.rendersFS).toBe(true)
+    const inner = srv.children.find(child => child.path === '/srv/games')!
+    expect(inner.isWorkspace).toBe(true)
+    expect(inner.isDirectory).toBe(false)
+    expect(inner.rendersFS).toBe(true) // inherited, not explicit
+    expect(inner.kind).toBe('workspace')
+    expect(paths(inner.children)).toEqual(['/srv/games/level1.txt'])
+  })
+})
+
+describe('deriveUnifiedTree — workspace-only collapse', () => {
+  it('attaches a real working directory directly under a workspace-only node, skipping virtual levels', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [workspace('wTop', '/projects')],
+      registry: registry(['/projects/a/b/games']),
+      entriesByPath: new Map(),
+    }))
+    const top = tree[0]!
+    expect(top.path).toBe('/projects')
+    expect(top.kind).toBe('workspace')
+    expect(top.rendersFS).toBe(false)
+    // The virtual levels /projects/a and /projects/a/b are NOT rendered; the
+    // real working directory attaches straight to the workspace node.
+    expect(top.children).toHaveLength(1)
+    expect(top.children[0]!.path).toBe('/projects/a/b/games')
+    expect(top.children[0]!.kind).toBe('working-directory')
+    expect(top.children[0]!.rendersFS).toBe(true)
+  })
+})
+
+describe('deriveUnifiedTree — workspace that is also a working directory', () => {
+  it('puts Sessions and first-level subdirectories/files at the same level', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [workspace('wBoth', '/srv')],
+      registry: registry(['/srv']),
+      sessionCountByWorkspace: new Map([['wBoth' as never, 2]]),
+      entriesByPath: new Map([['/srv', [entry('/srv/sub'), entry('/srv/file.txt', 'file')]]]),
+    }))
+    const node = tree[0]!
+    expect(node.kind).toBe('both')
+    expect(node.isWorkspace).toBe(true)
+    expect(node.isDirectory).toBe(true)
+    expect(node.rendersFS).toBe(true)
+    expect(node.sessionCount).toBe(2)
+    expect(paths(node.children)).toEqual(['/srv/file.txt', '/srv/sub'])
+  })
+})
+
+describe('nearestWorkingDirectoryRoot / relativeAddressRoot', () => {
+  it('stops at the nearest registered working directory (child blocks higher)', () => {
+    const roots = ['/srv', '/srv/games']
+    expect(nearestWorkingDirectoryRoot('/srv/games/store/game.txt', roots)).toBe('/srv/games')
+    expect(nearestWorkingDirectoryRoot('/srv/other/x.txt', roots)).toBe('/srv')
+    expect(nearestWorkingDirectoryRoot('/elsewhere/x.txt', roots)).toBeUndefined()
+  })
+
+  it('pierces to the topmost working directory when enabled', () => {
+    const reg: WorkingDirectoryRegistry = {
+      version: 1,
+      directories: [
+        { id: 'a', path: '/srv', title: '', createdAt: '', pierceRelative: false },
+        { id: 'b', path: '/srv/games', title: '', createdAt: '', pierceRelative: true },
+      ],
+      expansion: {},
+    }
+    // The path's nearest working directory is /srv/games; its pierceRelative
+    // routes relative addresses to the topmost working directory (/srv).
+    expect(relativeAddressRoot('/srv/games/store/x.txt', reg)).toBe('/srv')
+  })
+})
