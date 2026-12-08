@@ -5405,12 +5405,14 @@ var qrcode = function() {
           setTranscript(null)
           return
         }
-        // The cache already holds this exact session: a remount after a view
-        // switch only repaints it. Choosing another session (or forcing a
-        // refresh) still reads the peer.
+        // The cache already holds this exact session: repaint it immediately AND
+        // re-read the peer in the background (stale-while-revalidate). Painting
+        // only from the cache would keep showing the state of an earlier visit
+        // even after the remote session gained new turns.
         const cached = panelCache.transcriptFor
         if (!selection.peer.startsWith('sub-') && panelCache.transcript && cached
           && cached.peer === selection.peer && cached.sessionId === selection.sessionId) {
+          void loadTranscript(selection, 0, true)
           return
         }
         setTranscript(null)

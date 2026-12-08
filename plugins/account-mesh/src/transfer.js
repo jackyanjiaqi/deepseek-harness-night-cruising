@@ -115,6 +115,9 @@ export class TransferManager {
     this.jsonlJobs = new Map()
     this.cache = new Map()
     this.cacheBytes = 0
+    // Freshness of the vault copies: vaultKey -> peer fingerprint at fetch time.
+    // A cached archive is only reused while the peer's artifact is unchanged.
+    this.vaultStats = new Map()
     this.maxCacheBytes = Number.isFinite(Number(config.cacheMaxBytes))
       ? Math.max(0, Number(config.cacheMaxBytes))
       : DEFAULT_CACHE_BYTES
@@ -252,9 +255,21 @@ export class TransferManager {
   async fetch({ peerId, sessionId, priority = 'dialog', call, onProgress, verifyVault, unsealVault, selfDeviceId }) {
     const native = this.native()
     const vaultKey = this.cacheKey(peerId, sessionId, priority)
+    // Ask the peer what its artifact looks like NOW. An older peer without this
+    // op answers with an error, in which case the cache is used as before.
+    let fingerprint = null
+    try {
+      fingerprint = await call(peerId, 'sessions/export/stat', { sessionId })
+    } catch {
+      fingerprint = null
+    }
+    const fingerprintTag = fingerprint ? JSON.stringify(fingerprint) : null
+    const cachedTag = this.vaultStats.get(vaultKey) ?? null
+    // A cached archive is fresh only when the peer reported the same artifact.
+    const vaultFresh = fingerprintTag !== null && cachedTag === fingerprintTag
     // Hosted NCV2: try a local container and ask the owner for the generation
     // key. Only a signed, peer-bound, generation-valid ticket is accepted.
-    if (this.hostedVault) {
+    if (this.hostedVault && (fingerprintTag === null || vaultFresh)) {
       const local = await this.hostedVault.openLocal(peerId, sessionId, priority)
       if (local) {
         try {
@@ -300,6 +315,7 @@ export class TransferManager {
           const decoded = projection?.archiveSha === local.header.archiveSha && Array.isArray(projection.items)
             ? { rawBytes: opened.archive.length, archiveBytes: opened.archive.length, items: projection.items, dialogItems: Array.isArray(projection.dialogItems) ? projection.dialogItems : [] }
             : this.decodeArchive(opened.archive)
+          if (fingerprintTag !== null) this.vaultStats.set(vaultKey, fingerprintTag)
           return {
             peerId,
             sessionId,
@@ -323,7 +339,7 @@ export class TransferManager {
       }
     }
     try {
-      const cached = await this.vault?.get(vaultKey)
+      const cached = vaultFresh ? await this.vault?.get(vaultKey) : null
       if (cached) {
         const decoded = this.decodeArchive(cached)
         return {
@@ -413,12 +429,14 @@ export class TransferManager {
             sessionCwd: prepare.vault.sessionCwd ?? null,
           })
           hostedStored = true
+          if (fingerprintTag !== null) this.vaultStats.set(vaultKey, fingerprintTag)
         } catch (error) {
           this.log?.warn?.(`hosted vault store failed: ${error.message}`)
         }
       }
       try {
         await this.vault?.put(vaultKey, archive)
+        if (fingerprintTag !== null) this.vaultStats.set(vaultKey, fingerprintTag)
       } catch (error) {
         this.log?.warn?.(`vault write failed: ${error.message}`)
       }
@@ -684,6 +702,41 @@ export class TransferManager {
   }
 
   /** Read the exact persisted session artifact, or a canonical fallback. */
+  /**
+   * Cheap freshness token for one session artifact: the persisted file's size and
+   * mtime (flushing a live session first), or the snapshot's event count when the
+   * session has no materialized file. A cached archive is reused only while this
+   * value is unchanged, so new turns on the peer are never masked by the cache.
+   */
+  async fingerprint(sessionId) {
+    const id = String(sessionId ?? '')
+    if (!id) throw Object.assign(new Error('sessionId is required'), { code: 'bad-request' })
+    const sessions = this.ctx.get('sessions')
+    const live = sessions?.get?.(id)
+    if (live && typeof sessions.flush === 'function') {
+      try { await sessions.flush(live) } catch { /* a stat on a stale file still differs after the next flush */ }
+    }
+    const persistence = this.ctx.get('sessionPersistence')
+    if (persistence?.stat) {
+      const snapshot = await persistence.stat(id, {})
+      const file = snapshot?.location?.path
+      if (file) {
+        try {
+          const stat = await fs.stat(file)
+          return { bytes: stat.size, mtimeMs: Math.floor(stat.mtimeMs), live: Boolean(live) }
+        } catch {
+          // Fall through to the snapshot form below.
+        }
+      }
+    }
+    const query = this.ctx.get('sessionQuery')
+    if (!query) throw Object.assign(new Error('session persistence is unavailable'), { code: 'service-missing' })
+    const snapshot = await query.readSession(id)
+    const events = snapshot?.events ?? []
+    const last = events.length > 0 ? events[events.length - 1] : null
+    return { bytes: 0, mtimeMs: 0, events: events.length, lastSeq: last?.seq ?? 0, live: Boolean(live) }
+  }
+
   async readSessionBytes(sessionId) {
     const sessions = this.ctx.get('sessions')
     const live = sessions?.get?.(sessionId)
