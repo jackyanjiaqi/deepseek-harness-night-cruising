@@ -1,0 +1,36 @@
+{
+  "type": "dir-patch",
+  "added": [
+    "packages/client/ui-workspace/src/client/contract/slots.ts",
+    "packages/client/ui-workspace/src/client/file-open-menus.ts",
+    "packages/client/ui-workspace/src/client/file-openers-hooks.ts",
+    "packages/client/ui-workspace/src/client/index.ts",
+    "packages/client/ui-workspace/src/client/locales.ts",
+    "packages/client/ui-workspace/src/client/rows/DirectoryDialogs.tsx",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+    "packages/client/ui-workspace/src/client/working-directory-menus.ts",
+    "packages/client/ui-workspace/src/client/workspace-fs.ts",
+    "packages/client/ui-workspace/tests/working-directory-menus.client.spec.ts",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx",
+    "packages/client/ui-workspace/tests/workspace-fs.client.spec.ts"
+  ],
+  "deleted": [
+    "packages/client/ui-workspace/src/client/contract/slots.ts",
+    "packages/client/ui-workspace/src/client/index.ts",
+    "packages/client/ui-workspace/src/client/locales.ts",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+    "packages/client/ui-workspace/src/client/working-directory-menus.ts",
+    "packages/client/ui-workspace/tests/working-directory-menus.client.spec.ts",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx"
+  ],
+  "modes": {},
+  "before": {
+    "packages/client/ui-workspace/src/client/contract/slots.ts": "100644 a8ab3c197347cf1471575fc4a9c3ef052f2e0929",
+    "packages/client/ui-workspace/src/client/index.ts": "100644 b84c5532858d26a63c033b41b21d36b559e49826",
+    "packages/client/ui-workspace/src/client/locales.ts": "100644 03664ec83f80ab986b28c02ff7e53023ea7ede8e",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx": "100644 bbe0b00f9e39e11e7cba18115e5ea906c09e32d7",
+    "packages/client/ui-workspace/src/client/working-directory-menus.ts": "100644 907127d063dfa9a6a95fa59ddd11ddbef9a79e62",
+    "packages/client/ui-workspace/tests/working-directory-menus.client.spec.ts": "100644 26dca7868f90812afa7420b1c9ae990dea967a54",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx": "100644 22ddb7939e3cf62482245915251437a03c9509ab"
+  }
+}

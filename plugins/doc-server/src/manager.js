@@ -107,6 +107,10 @@ export class DocServerManager {
     this.instances = new Map()
     /** @type {Map<string, Promise<any>>} */
     this.starting = new Map()
+    /** @type {Map<string, any>} directory-rooted instances (no Session), keyed by resolved root. */
+    this.rootInstances = new Map()
+    /** @type {Map<string, Promise<any>>} */
+    this.rootStarting = new Map()
     this.stopped = false
   }
 
@@ -325,50 +329,7 @@ export class DocServerManager {
     if (instance === undefined) {
       throw new DocServerError('文档服务启动失败', 500, 'doc-server/start-failed')
     }
-    const root = instance.config.root
-    const cwd = this.workspaceRootOf(session)
-    const candidates = path.isAbsolute(input)
-      ? [path.resolve(input)]
-      : [path.resolve(cwd, input), path.resolve(root, input)]
-    let existingOutside = undefined
-    let absolute = undefined
-    for (const candidate of candidates) {
-      const stat = statOf(candidate)
-      if (stat === undefined) continue
-      if (!isInside(root, candidate)) {
-        existingOutside = candidate
-        continue
-      }
-      if (!stat.isFile()) {
-        throw new DocServerError(`不是文件: ${candidate}`, 400, 'doc-server/not-file')
-      }
-      absolute = candidate
-      break
-    }
-    if (absolute === undefined) {
-      if (existingOutside !== undefined) {
-        throw new DocServerError(
-          `文件不在当前文档服务根目录内：${existingOutside}（根目录 ${root}）。请先通过右键菜单切换目录。`,
-          409,
-          'doc-server/outside-root',
-        )
-      }
-      throw new DocServerError(`文件不存在：${input}`, 404, 'doc-server/unknown-file')
-    }
-    const extension = path.extname(absolute).toLowerCase()
-    if (!instance.config.documentExtensions.has(extension)) {
-      throw new DocServerError(
-        `文档服务不支持此文件类型：${extension || '(无扩展名)'}`,
-        415,
-        'doc-server/unsupported-file',
-      )
-    }
-    const relative = toPosix(path.relative(root, absolute))
-    instance.currentAbsolute = absolute
-    instance.currentFile = relative
-    instance.currentUrl = instance.baseUrl + toViewUrl(relative, {}, instance.config)
-    instance.token += 1
-    return this.stateOf(instance)
+    return this.settleFileOnInstance(instance, input, this.workspaceRootOf(session))
   }
 
   /**
@@ -377,26 +338,7 @@ export class DocServerManager {
    */
   track(sessionId, href) {
     const instance = this.instances.get(String(sessionId))
-    if (instance === undefined) return undefined
-    try {
-      const url = new URL(String(href))
-      if (url.origin !== instance.baseUrl) return this.stateOf(instance)
-      const file = url.searchParams.get('file') ?? ''
-      if (file !== '') {
-        const absolute = path.resolve(instance.config.root, file)
-        if (isInside(instance.config.root, absolute) && statOf(absolute)?.isFile()) {
-          instance.currentFile = toPosix(path.relative(instance.config.root, absolute))
-          instance.currentAbsolute = absolute
-        }
-      } else {
-        instance.currentFile = ''
-        instance.currentAbsolute = ''
-      }
-      instance.currentUrl = url.href
-    } catch {
-      // Ignore malformed bridge messages.
-    }
-    return this.stateOf(instance)
+    return instance === undefined ? undefined : this.trackOnInstance(instance, href)
   }
 
   /** @param {string} sessionId - session identity. @returns {object|undefined} serialized state. */
@@ -412,10 +354,28 @@ export class DocServerManager {
       .sort((left, right) => left.startedAt - right.startedAt)
   }
 
-  /** Serialize one running instance with its live Session facts. */
+  /** Serialize one running instance with its live Session (or root) facts. */
   stateOf(instance) {
+    if (instance.kind === 'root') {
+      return {
+        kind: 'root',
+        rootKey: instance.rootKey,
+        sessionId: undefined,
+        instanceId: instance.instanceId,
+        title: '',
+        cwd: instance.config.root,
+        root: instance.config.root,
+        port: instance.port,
+        url: instance.baseUrl,
+        currentFile: instance.currentFile,
+        currentUrl: instance.currentUrl,
+        startedAt: instance.startedAt,
+        token: instance.token,
+      }
+    }
     const session = this.sessionOf(instance.sessionId)
     return {
+      kind: 'session',
       sessionId: instance.sessionId,
       instanceId: instance.instanceId,
       title: this.titleOf(session, instance.sessionId),
@@ -470,7 +430,255 @@ export class DocServerManager {
   /** Stop every server; called from the plugin effect teardown. */
   async stopAll() {
     this.stopped = true
-    await Promise.all([...this.starting.values()].map((task) => task.catch(() => {})))
+    await Promise.all([...this.starting.values(), ...this.rootStarting.values()].map((task) => task.catch(() => {})))
     await Promise.all([...this.instances.keys()].map((sessionId) => this.stop(sessionId)))
+    await Promise.all([...this.rootInstances.keys()].map((root) => this.stopRoot(root)))
+  }
+
+  // ---------------------------------------------------------------------------
+  // Directory-rooted serving (no Session). The document server starts from a
+  // directory alone; a file is located by finding its startup directory. These
+  // instances live beside the Session-keyed ones and never replace them.
+  // ---------------------------------------------------------------------------
+
+  /** Resolve + validate a directory root for root-keyed serving. */
+  resolveRootDirectory(directory) {
+    const raw = String(directory ?? '').trim()
+    if (raw === '') throw new DocServerError('缺少根目录', 400, 'doc-server/missing-directory')
+    const candidate = path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw)
+    const stat = statOf(candidate)
+    if (stat === undefined) throw new DocServerError(`目录不存在: ${candidate}`, 404, 'doc-server/unknown-directory')
+    if (!stat.isDirectory()) throw new DocServerError(`不是目录: ${candidate}`, 400, 'doc-server/not-directory')
+    return path.resolve(candidate)
+  }
+
+  /** Resolve a file inside one instance's root and point the instance at it. */
+  settleFileOnInstance(instance, input, cwd) {
+    const root = instance.config.root
+    const candidates = path.isAbsolute(input)
+      ? [path.resolve(input)]
+      : [path.resolve(cwd, input), path.resolve(root, input)]
+    let existingOutside = undefined
+    let absolute = undefined
+    for (const candidate of candidates) {
+      const stat = statOf(candidate)
+      if (stat === undefined) continue
+      if (!isInside(root, candidate)) {
+        existingOutside = candidate
+        continue
+      }
+      if (!stat.isFile()) {
+        throw new DocServerError(`不是文件: ${candidate}`, 400, 'doc-server/not-file')
+      }
+      absolute = candidate
+      break
+    }
+    if (absolute === undefined) {
+      if (existingOutside !== undefined) {
+        throw new DocServerError(
+          `文件不在当前文档服务根目录内：${existingOutside}（根目录 ${root}）。请先通过右键菜单切换目录。`,
+          409,
+          'doc-server/outside-root',
+        )
+      }
+      throw new DocServerError(`文件不存在：${input}`, 404, 'doc-server/unknown-file')
+    }
+    const extension = path.extname(absolute).toLowerCase()
+    if (!instance.config.documentExtensions.has(extension)) {
+      throw new DocServerError(
+        `文档服务不支持此文件类型：${extension || '(无扩展名)'}`,
+        415,
+        'doc-server/unsupported-file',
+      )
+    }
+    const relative = toPosix(path.relative(root, absolute))
+    instance.currentAbsolute = absolute
+    instance.currentFile = relative
+    instance.currentUrl = instance.baseUrl + toViewUrl(relative, {}, instance.config)
+    instance.token += 1
+    return this.stateOf(instance)
+  }
+
+  /** Remember an in-iframe navigation for one instance. */
+  trackOnInstance(instance, href) {
+    try {
+      const url = new URL(String(href))
+      if (url.origin !== instance.baseUrl) return this.stateOf(instance)
+      const file = url.searchParams.get('file') ?? ''
+      if (file !== '') {
+        const absolute = path.resolve(instance.config.root, file)
+        if (isInside(instance.config.root, absolute) && statOf(absolute)?.isFile()) {
+          instance.currentFile = toPosix(path.relative(instance.config.root, absolute))
+          instance.currentAbsolute = absolute
+        }
+      } else {
+        instance.currentFile = ''
+        instance.currentAbsolute = ''
+      }
+      instance.currentUrl = url.href
+    } catch {
+      // Ignore malformed bridge messages.
+    }
+    return this.stateOf(instance)
+  }
+
+  /** Start (or reuse) a directory-rooted server. @param {string} directory */
+  async startRoot(directory) {
+    if (this.stopped) throw new DocServerError('文档服务插件已停止', 503, 'doc-server/stopped')
+    const root = this.resolveRootDirectory(directory)
+    const pending = this.rootStarting.get(root)
+    if (pending !== undefined) {
+      await pending
+      return this.startRoot(root)
+    }
+    const task = this.startRootUnlocked(root)
+    this.rootStarting.set(root, task)
+    try {
+      return await task
+    } finally {
+      if (this.rootStarting.get(root) === task) this.rootStarting.delete(root)
+    }
+  }
+
+  /** Start or reuse a directory-rooted server without the per-root start lock. */
+  async startRootUnlocked(root) {
+    if (this.stopped) throw new DocServerError('文档服务插件已停止', 503, 'doc-server/stopped')
+    const existing = this.rootInstances.get(root)
+    if (existing !== undefined) return this.stateOf(existing)
+    const docConfig = createConfig({
+      root,
+      port: 0,
+      publicDir: PUBLIC_DIR,
+      graphFileNames: this.graphFileNames,
+      ignoreDirs: this.ignoreDirs,
+    })
+    const server = createDocServer(docConfig)
+    try {
+      await new Promise((resolve, reject) => {
+        const onError = (error) => {
+          server.off('listening', onListening)
+          reject(error)
+        }
+        const onListening = () => {
+          server.off('error', onError)
+          resolve()
+        }
+        server.once('error', onError)
+        server.once('listening', onListening)
+        server.listen(0, this.bindHost)
+      })
+    } catch (error) {
+      try {
+        server.close()
+      } catch {
+        // The failed listener owns nothing to release.
+      }
+      throw error
+    }
+    if (this.stopped) {
+      await new Promise((resolve) => {
+        try {
+          server.close(resolve)
+          server.closeAllConnections?.()
+        } catch {
+          resolve()
+        }
+      })
+      throw new DocServerError('文档服务插件已停止', 503, 'doc-server/stopped')
+    }
+    const address = server.address()
+    const port = typeof address === 'object' && address !== null ? address.port : 0
+    const instance = {
+      kind: 'root',
+      rootKey: root,
+      sessionId: undefined,
+      instanceId: `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`,
+      server,
+      config: docConfig,
+      port,
+      baseUrl: `http://${this.displayHost}:${port}`,
+      currentFile: '',
+      currentAbsolute: '',
+      currentUrl: `http://${this.displayHost}:${port}/`,
+      token: 1,
+      startedAt: Date.now(),
+    }
+    server.on('error', (error) => {
+      this.ctx.logger?.warn?.('doc-server: HTTP server error for root %s: %s', root, error.message)
+    })
+    this.rootInstances.set(root, instance)
+    this.ctx.logger?.info?.('doc-server: started %s on port %d for root %s', docConfig.root, port, root)
+    return this.stateOf(instance)
+  }
+
+  /** Locate a file in a directory-rooted server, starting it when needed. */
+  async locateInRoot(directory, file) {
+    const root = this.resolveRootDirectory(directory)
+    let input = String(file ?? '').trim()
+    if (input === '') {
+      throw new DocServerError('缺少要定位的文件路径', 400, 'doc-server/missing-file')
+    }
+    const fromUrl = fileFromUrl(input)
+    if (fromUrl !== undefined) input = fromUrl
+    let instance = this.rootInstances.get(root)
+    if (instance === undefined) {
+      await this.startRoot(root)
+      instance = this.rootInstances.get(root)
+    }
+    if (instance === undefined) {
+      throw new DocServerError('文档服务启动失败', 500, 'doc-server/start-failed')
+    }
+    return this.settleFileOnInstance(instance, input, root)
+  }
+
+  /** @param {string} directory @returns {object|undefined} serialized state. */
+  stateRoot(directory) {
+    const raw = String(directory ?? '').trim()
+    if (raw === '') return undefined
+    const instance = this.rootInstances.get(path.resolve(raw))
+    return instance === undefined ? undefined : this.stateOf(instance)
+  }
+
+  /** @param {string} directory @returns {Promise<boolean>} whether a server was running. */
+  async stopRoot(directory) {
+    const raw = String(directory ?? '').trim()
+    if (raw === '') return false
+    const root = path.resolve(raw)
+    const pending = this.rootStarting.get(root)
+    if (pending !== undefined) {
+      try {
+        await pending
+      } catch {
+        // A failed start owns no instance to stop.
+      }
+    }
+    const instance = this.rootInstances.get(root)
+    if (instance === undefined) return false
+    this.rootInstances.delete(root)
+    await new Promise((resolve) => {
+      let settled = false
+      const finish = () => {
+        if (settled) return
+        settled = true
+        resolve()
+      }
+      try {
+        instance.server.close(finish)
+        instance.server.closeAllConnections?.()
+      } catch {
+        finish()
+      }
+      const timer = setTimeout(finish, 1500)
+      timer.unref?.()
+    })
+    return true
+  }
+
+  /** @param {string} directory @param {string} href */
+  trackRoot(directory, href) {
+    const raw = String(directory ?? '').trim()
+    if (raw === '') return undefined
+    const instance = this.rootInstances.get(path.resolve(raw))
+    return instance === undefined ? undefined : this.trackOnInstance(instance, href)
   }
 }

@@ -1,0 +1,13 @@
+000-night-cruising-assets.dir.patch
+001-packaging-and-desktop.patch
+002-night-cruising-ui.patch
+003-timeout-policy.patch
+004-session-titles.patch
+005-test-infrastructure.patch
+006-vault-release-confirm.patch
+007-tool-call-default.patch
+008-workspace-session-filter.patch
+009-plugin-directory-picker.patch
+010-workspace-directory-tree.dir.patch
+011-workspace-directory-menu.dir.patch
+012-workspace-directory-fs.dir.patch

@@ -105,6 +105,36 @@ export function registerRoutes(ctx, manager, log, version = null) {
           const stopped = await manager.stop(sessionId)
           return json(res, 200, { ok: true, stopped })
         }
+        if (route === '/api/start-root' && req.method === 'POST') {
+          const body = await readBody(req)
+          const directory = String(body.directory ?? '')
+          if (directory === '') return json(res, 400, { ok: false, error: 'directory 不能为空', code: 'doc-server/missing-directory' })
+          const server = await manager.startRoot(directory)
+          return json(res, 200, { ok: true, server })
+        }
+        if (route === '/api/locate-root' && req.method === 'POST') {
+          const body = await readBody(req)
+          const directory = String(body.directory ?? '')
+          const file = String(body.file ?? body.url ?? '')
+          if (directory === '' || file === '') {
+            return json(res, 400, { ok: false, error: 'directory 和 file 不能为空', code: 'doc-server/missing-argument' })
+          }
+          const server = await manager.locateInRoot(directory, file)
+          return json(res, 200, { ok: true, server })
+        }
+        if (route === '/api/state-root' && req.method === 'GET') {
+          const directory = String(url.searchParams.get('directory') ?? '')
+          return json(res, 200, { ok: true, server: manager.stateRoot(directory) ?? null })
+        }
+        if (route === '/api/stop-root' && req.method === 'POST') {
+          const body = await readBody(req)
+          const stopped = await manager.stopRoot(String(body.directory ?? ''))
+          return json(res, 200, { ok: true, stopped })
+        }
+        if (route === '/api/track-root' && req.method === 'POST') {
+          const body = await readBody(req)
+          return json(res, 200, { ok: true, server: manager.trackRoot(String(body.directory ?? ''), String(body.href ?? '')) ?? null })
+        }
         return json(res, 404, { ok: false, error: 'not found', code: 'doc-server/not-found' })
       } catch (error) {
         log?.warn?.('doc-server: control route failed: %s', error?.message ?? String(error))

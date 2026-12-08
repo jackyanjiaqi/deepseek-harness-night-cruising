@@ -1,0 +1,952 @@
+diff --git a/packages/client/ui-workspace/README.md b/packages/client/ui-workspace/README.md
+index 85ecd8b78380851e64b30dcf7dddcc12707b5c9b..4a135ffc56fea2fa3f796f612bdd5a51f367714f 100644
+--- a/packages/client/ui-workspace/README.md
++++ b/packages/client/ui-workspace/README.md
+@@ -41,7 +41,7 @@ Without hover, Workspace actions appear only while expanded, Session More button
+ 
+ Pinned Sessions lead ordinary Sessions in both grouped and flat views. **Last updated** sorts each partition strictly by the latest user prompt or steer time, newest first; pin time does not affect it. **Manual** uses the relative positions in one complete Session sequence, including hidden archives. Returning to Last updated discards the manual layout, and entering Manual again freezes the then-current chronological order. The browser defaults to Last updated and remembers the selected mode across reloads.
+ 
+-Pinning moves the Session to the front of its complete saved sequence without changing the selected mode. It leads the pinned partition in Manual but need not lead it in Last updated. Unpinning leaves the saved position unchanged. Dragging either a pinned or ordinary row edits that same complete sequence and selects Manual; hidden archived members are retained. Missing pinned members prepend in pin-array order. A fork started from this browser in Manual is saved directly above its source in each order that lists the source: its group or Ungrouped, and the flat list. An order that already saves the fork keeps its position. It does not inherit pin membership, so a fork of a pinned Session leads the ordinary rows instead. Other new ordinary Sessions, including forks from other clients, follow the supplementation rule below. Missing ordinary members append by recency with missing archives last; visible pins still lead ordinary rows. Supplementation stays in memory until a Session-order write records the complete result. Archive filtering alone changes neither saved positions nor account membership.
++Pinning moves the Session to the front of its complete saved sequence without changing the selected mode. It leads the pinned partition in Manual but need not lead it in Last updated. Unpinning leaves the saved position unchanged. Dragging either a pinned or ordinary row edits that same complete sequence and selects Manual; hidden archived members are retained. Missing pinned members prepend in pin-array order. A fork started from this browser in Manual is saved directly above its source in each order that lists the source: its group or Ungrouped, and the flat list. An order that already saves the fork keeps its position. It does not inherit pin membership, so a fork of a pinned Session leads the ordinary rows instead. Other new ordinary Sessions, including forks from other clients, follow the supplementation rule below. Missing ordinary members append by recency with missing archives last; visible pins still lead ordinary rows. Supplementation stays in memory until a Session-order write records the complete result. Archive filtering alone changes neither saved positions nor account membership. A client plugin that provides the `sessionFilters` service can register optional visibility filters; each available filter appears as a checkable row after the archived choices, with its leading glyph supplied by the keyed `sidebar.workspaces.filterIcon` slot. An active filter narrows grouped, flat, and search rows and drops Workspaces left with no matching Session; filters that are unavailable do not appear and do not narrow.
+ 
+ The selected blank **New Session** retains its provisional first slot and cannot be dragged; after its first prompt it becomes an ordinary draggable row, retaining that position in Manual or following its current timestamp in Last updated. A collapsed-group drag uses the target Session identity and keeps the source visible. Session display orders for real Workspaces, Ungrouped, and the flat list are browser-local; Workspace group drag order remains Host-durable.
+ 
+diff --git a/packages/client/ui-workspace/src/client/contract/slots.ts b/packages/client/ui-workspace/src/client/contract/slots.ts
+index 7cba1a7697b645f25b56d90ad3060486a0030839..3a25c4e501d8345df7c87b25862d8dd938b5be59 100644
+--- a/packages/client/ui-workspace/src/client/contract/slots.ts
++++ b/packages/client/ui-workspace/src/client/contract/slots.ts
+@@ -53,6 +53,7 @@ import type { SessionActivity, WorkspaceId, WorkspaceView } from '@deepseek-ai/d
+ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+ import type { WorkspaceShortcutState } from '../shortcuts.ts'
++import type { SessionFilterContribution } from '../session-filters.ts'
+ import type { StartSessionOptions } from '../navigation.ts'
+ import type {} from './toast.ts'
+ import type { createWorkspaceViewStore } from '../stores.ts'
+@@ -64,6 +65,12 @@ declare module '@deepseek-ai/dsh-client-ui-context-menu/client' {
+   }
+ }
+ 
++/** Owner share of one contributed filter glyph. */
++export interface FilterIconOwnerProps {
++  /** The contribution's `iconKey`; the registrant maps it to its own glyph. */
++  readonly key: string
++}
++
+ /** One request for the existing Workspace rename or delete dialog. */
+ export type WorkspaceActionRequest = {
+   readonly action: 'rename' | 'delete'
+@@ -147,6 +154,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+     'conversation.hero.workspace.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
+     /** Directory-flow hole under the sidebar browsing region (declared by the WorkspaceBrowser entry). */
+     'sidebar.workspaces.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
++    /**
++     * Leading glyph for a contributed Session filter row in the view-options
++     * menu. The plugin registers one keyed icon; the browser renders it by the
++     * contribution's `iconKey`, so filter data stays free of React nodes.
++     */
++    'sidebar.workspaces.filterIcon': { kind: 'keyed'; scope: 'root'; inline: true; owner: FilterIconOwnerProps }
+     /**
+      * Directory-flow hole under every `workspace.picker` Factory occurrence
+      * (declared by the Factory definition). A directory-picker package
+@@ -292,7 +305,11 @@ export type WorkspaceBrowserInjected = {
+     hostInfo: HostObservable<RemoteHostFacts>
+     workspaceShortcuts: HostObservable<WorkspaceShortcutState>
+     shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
++    /** Optional Session filters contributed by client plugins. */
++    sessionFilters: HostObservable<readonly SessionFilterContribution[]>
+   }
++  /** Toggle one contributed Session filter from the view-options menu. */
++  toggleSessionFilter: (id: string) => void
+   /** Open the browser search and focus its input. */
+   requestSearch: () => void
+   /** Request the existing directory picker. */
+@@ -541,6 +558,7 @@ export type WorkspaceBrowserProps =
+   & PropsRenderFactories
+   & PropsRenderSlots<
+     | 'sidebar.workspaces.directoryFlow'
++    | 'sidebar.workspaces.filterIcon'
+     | 'sidebar.workspaces.session.row.action'
+     | 'sidebar.session.row.trailing'
+     | 'sidebar.session.row.leading'
+diff --git a/packages/client/ui-workspace/src/client/index.ts b/packages/client/ui-workspace/src/client/index.ts
+index dabb0b872b82cb82d472982227fb25403c122590..669854467e4ef7369c3bddca3886e8d4f79abc2d 100644
+--- a/packages/client/ui-workspace/src/client/index.ts
++++ b/packages/client/ui-workspace/src/client/index.ts
+@@ -53,6 +53,7 @@ import {
+ import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
+ import { UiWorkspaceService } from './navigation.ts'
+ import { createWorkspaceViewStore } from './stores.ts'
++import { SessionFilters } from './session-filters.ts'
+ import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
+ import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-actions/ArchiveSession.tsx'
+ import { derive } from './session-actions/derived.ts'
+@@ -65,6 +66,7 @@ import { WorkspacePicker, WorkspacePickerFactory } from './WorkspacePicker.tsx'
+ import { en, ja, es, fr, de, ru, pt, zh, type WorkspaceKey } from './locales.ts'
+ 
+ export type { StartSessionOptions, UiWorkspace } from './navigation.ts'
++export type { SessionFilterContribution, SessionFilterMatch } from './session-filters.ts'
+ export type {
+   DirectoryFlowOwnerProps, DirectoryFlowSlotName, DirectoryPickingHooks, DirectoryPickingInjected,
+   MenuOpenState, RowToast, SessionDragType, SessionRenameTarget, SessionRowOwnerProps, UseMenuOpenState, WorkspaceBrowserInjected,
+@@ -168,6 +170,10 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
+   // view order through the same instance the renderer hands the browser.
+   const viewHandle = createWorkspaceViewStore()
+   const viewInstance = viewHandle.create()
++  // Optional Session filters contributed by client plugins. The service is
++  // part of this browser's composition: a plugin registers when it is present
++  // and an official DSH build without it simply never offers the option.
++  const sessionFilters = new SessionFilters(ctx)
+   const viewStore: typeof viewHandle = { ...viewHandle, create: () => viewInstance }
+   const rowToast = createSnapshotStore<RowToastState | null>(null)
+   let toastSeq = 0
+@@ -407,8 +413,10 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
+     requestAddWorkspace: shortcutControls.add,
+     closeAddWorkspace: shortcutControls.closeAdd,
+     setDirectoryBusy: shortcutControls.directoryBusy,
++    toggleSessionFilter: (id) => { sessionFilters.toggle(id) },
+     hooks: { workspaceActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
+-      workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
++      workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog,
++      sessionFilters: { getSnapshot: () => sessionFilters.getSnapshot(), subscribe: listener => sessionFilters.subscribe(listener) } },
+   })
+   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
+     createWorkspace: input => workspaces.create(input),
+@@ -421,6 +429,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
+       name: 'sidebar.workspaces',
+       children: {
+         'sidebar.workspaces.directoryFlow': { kind: 'single', scope: 'root' },
++        'sidebar.workspaces.filterIcon': { kind: 'keyed', scope: 'root', inline: true },
+         'sidebar.workspaces.session.row.action': { kind: 'list', scope: 'root' },
+         'sidebar.session.row.leading': { kind: 'list', scope: 'root', inline: true },
+         'sidebar.session.row.trailing': { kind: 'list', scope: 'root', inline: true },
+diff --git a/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx b/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+index c71974933a1cb972481e24b5f8f2c794782f325a..f43c71de179745e74025224ef051cead2617b222 100644
+--- a/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
++++ b/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+@@ -27,13 +27,14 @@ import {
+   IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
+ } from '@deepseek-ai/dsh-client-ui-primitives/client'
+ import type {
+-  SessionListState, SessionSearchResultItem,
++  SessionListState, SessionSearchResultItem, SessionSummary,
+ } from '@deepseek-ai/dsh-api-session-controller/client'
+ import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+ import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
+ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
+ import type { DirectoryFlowOwnerProps, WorkspaceBrowserProps } from '../contract/slots.ts'
++import type { SessionFilterContribution, SessionFilterMatch } from '../session-filters.ts'
+ import type { ArchivedFilter, GroupNode, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
+ import {
+   currentRowSessionId, deriveFlat, deriveGroups, deriveSearchResults, orderByRecency, sessionSearchIndex, owningGroupKey,
+@@ -141,25 +142,38 @@ function useNativeDragAcceptance(active: boolean): void {
+ }
+ 
+ /** Grouping, ordering, and archived-filter menu; own open state so it resets with the wide chrome. */
+-function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrderPick, onArchivedFilterPick, t }: {
++function ViewOptionsMenu({
++  groupBy, orderBy, archivedFilter, sessionFilters, onGroupPick, onOrderPick, onArchivedFilterPick,
++  onSessionFilterToggle, renderFilterIcon, t,
++}: {
+   groupBy: SessionGroupBy
+   orderBy: SessionOrderBy
+   archivedFilter: ArchivedFilter
++  sessionFilters: readonly SessionFilterContribution[]
+   onGroupPick: (mode: SessionGroupBy) => void
+   onOrderPick: (mode: SessionOrderBy) => void
+   onArchivedFilterPick: (filter: ArchivedFilter) => void
++  onSessionFilterToggle: (id: string) => void
++  renderFilterIcon: (key: string) => ReactNode
+   t: WorkspaceBrowserProps['t']
+ }) {
+   const [open, setOpen] = useState(false)
+   const closeOptions = useCallback((): void => { setOpen(false) }, [])
++  const filterItems = sessionFilters.map(filter => ({
++    id: `session-filter:${filter.id}`,
++    label: filter.label(),
++    ...(filter.iconKey === undefined ? {} : { icon: renderFilterIcon(filter.iconKey) }),
++  }))
++  const activeFilterIds = sessionFilters.filter(filter => filter.active()).map(filter => `session-filter:${filter.id}`)
+   const selectOption = useCallback((id: string): void => {
+     if (id === 'workspace' || id === 'workspace-tree' || id === 'flat') onGroupPick(id)
+     else if (id === 'manual' || id === 'updated') onOrderPick(id)
+     else if (id === 'hide-archived') onArchivedFilterPick('default')
+     else if (id === 'show-archived') onArchivedFilterPick('show')
+     else if (id === 'only-archived') onArchivedFilterPick('only')
++    else if (id.startsWith('session-filter:')) onSessionFilterToggle(id.slice('session-filter:'.length))
+     setOpen(false)
+-  }, [onArchivedFilterPick, onGroupPick, onOrderPick])
++  }, [onArchivedFilterPick, onGroupPick, onOrderPick, onSessionFilterToggle])
+   return (
+     <Menu
+       open={open}
+@@ -175,6 +189,12 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
+         { id: 'updated', label: t('orderBy.updated'), icon: <IconClockOutlineRegular /> },
+         { type: 'separator' as const, id: 'archived-filter-separator' },
+         { type: 'label' as const, id: 'filter-by', text: t('filterBy.label') },
++        // Contributed filters lead the section so a long menu never hides the
++        // newest option below the fold; the archive choices follow.
++        ...(filterItems.length === 0 ? [] : [
++          ...filterItems,
++          { type: 'separator' as const, id: 'session-filter-separator' },
++        ]),
+         { id: 'hide-archived', label: t('viewOptions.hideArchived'), icon: <IconArchiveOffOutlineRegular /> },
+         { id: 'show-archived', label: t('viewOptions.showArchived'), icon: <IconQueueOutlineRegular /> },
+         { id: 'only-archived', label: t('viewOptions.onlyArchived'), icon: <IconArchiveCheckOutlineRegular /> },
+@@ -183,6 +203,7 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
+         groupBy,
+         orderBy,
+         { default: 'hide-archived', show: 'show-archived', only: 'only-archived' }[archivedFilter],
++        ...activeFilterIds,
+       ]}
+       onSelect={selectOption}
+       align="end"
+@@ -290,6 +311,8 @@ type SessionTreeProps = Pick<
+   rowState: SessionRowState
+   /** Switch the archived filter back to the default hide-archived view. */
+   onLeaveArchivedOnly: () => void
++  /** Combined predicate over the available active plugin filters, if any. */
++  sessionFilterMatch?: SessionFilterMatch | undefined
+   /** Open the rename dialog from a row title double-click. */
+   onSessionRenameRequest: (sessionId: SessionNode['id'], currentTitle: string) => void
+   /** One Session chosen from search that must be exposed and scrolled into view. */
+@@ -299,12 +322,15 @@ type SessionTreeProps = Pick<
+ }
+ 
+ /** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
+-function EmptySessions({ rowState, onLeaveArchivedOnly, t }: Pick<SessionTreeProps, 'rowState' | 'onLeaveArchivedOnly' | 't'>) {
++function EmptySessions({ rowState, onLeaveArchivedOnly, filtered = false, t }: Pick<SessionTreeProps, 'rowState' | 'onLeaveArchivedOnly' | 't'> & {
++  /** A plugin filter is narrowing the list, so "No sessions yet" would be wrong. */
++  filtered?: boolean
++}) {
+   const archivedOnly = rowState.archivedFilter === 'only'
+   return (
+     <div className={css.emptyState} data-row-key="empty">
+       {archivedOnly ? <IconArchiveOutlineRegular size={24} /> : <IconQueueOutlineRegular size={24} />}
+-      <div>{archivedOnly ? t('empty.noneArchived') : t('empty.none')}</div>
++      <div>{filtered ? t('empty.noMatches') : archivedOnly ? t('empty.noneArchived') : t('empty.none')}</div>
+       {archivedOnly && (
+         <button type="button" className={css.emptyAction} onClick={onLeaveArchivedOnly}>
+           {t('empty.viewOthers')}
+@@ -351,7 +377,7 @@ Omit<ComponentProps<typeof ProjectRowItem>, 'group' | 'onToggle' | 'onCreate'> &
+ /** The scrolling session tree; unmounting drops the sessions subscription and the session watermarks. */
+ function SessionTree({
+   list, useSessionStatus, startSession, open, workspaces, ungroupedSessionIds,
+-  rowState, onLeaveArchivedOnly,
++  rowState, onLeaveArchivedOnly, sessionFilterMatch,
+   workspaceReady, animationResetKey, usePanelInfo, useSessionAccess, useWorkspaceAccess,
+   onSessionRenameRequest,
+   renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu,
+@@ -412,8 +438,8 @@ function SessionTree({
+     () => deriveGroups(list, workspaces, rowState, statuses, {
+       expandedGroups,
+       ungroupedOrder: ungroupedSessionIds,
+-    }),
+-    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds],
++    }, sessionFilterMatch),
++    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds, sessionFilterMatch],
+   )
+   useEffect(() => {
+     for (let key = revealGroup; key !== undefined; key = parents.get(key)) {
+@@ -693,7 +719,7 @@ function SessionTree({
+         resetKey={JSON.stringify([animationResetKey, watermarkMotionKey])}
+       >
+         {groups.length === 0 && (
+-          <EmptySessions rowState={rowState} onLeaveArchivedOnly={onLeaveArchivedOnly} t={t} />
++          <EmptySessions rowState={rowState} onLeaveArchivedOnly={onLeaveArchivedOnly} filtered={sessionFilterMatch !== undefined} t={t} />
+         )}
+         {groupRows}
+       </AnimatedRows>
+@@ -703,7 +729,7 @@ function SessionTree({
+ 
+ /** The flat "In one list" body: every session is one draggable top-level row. */
+ function FlatList({
+-  list, sessionIds, rowState, onLeaveArchivedOnly, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
++  list, sessionIds, rowState, onLeaveArchivedOnly, sessionFilterMatch, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
+   usePanelInfo, setSessionOrder, workspaceReady, animationResetKey,
+   revealSessionId, onSessionRevealed, renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu, home, t,
+ }: Pick<
+@@ -722,6 +748,7 @@ function FlatList({
+   | 'onSessionRevealed'
+   | 'rowState'
+   | 'onLeaveArchivedOnly'
++  | 'sessionFilterMatch'
+   | 'home'
+   | 't'
+ > & {
+@@ -732,8 +759,8 @@ function FlatList({
+   const panelActive = usePanelInfo(info => info.activePanelId !== null)
+   const statuses = useSessionStatus(s => s)
+   const rows = useMemo(
+-    () => deriveFlat(list, sessionIds, rowState, statuses),
+-    [list, sessionIds, rowState, statuses],
++    () => deriveFlat(list, sessionIds, rowState, statuses, sessionFilterMatch),
++    [list, sessionIds, rowState, statuses, sessionFilterMatch],
+   )
+   const [drag, setDrag] = useState<DragState | null>(null)
+   const dropCommitted = useRef(false)
+@@ -760,7 +787,7 @@ function FlatList({
+         resetKey={animationResetKey}
+       >
+         {rows.length === 0 && (
+-          <EmptySessions rowState={rowState} onLeaveArchivedOnly={onLeaveArchivedOnly} t={t} />
++          <EmptySessions rowState={rowState} onLeaveArchivedOnly={onLeaveArchivedOnly} filtered={sessionFilterMatch !== undefined} t={t} />
+         )}
+         {rows.map((node) => {
+           const active = drag !== null && drag.pinned === node.pinned
+@@ -829,11 +856,14 @@ function SearchResults({
+   query,
+   remote,
+   resultLimit,
++  sessionFilterMatch,
+   usePanelInfo,
+   useSessionAccess,
+   t,
+ }: Pick<WorkspaceBrowserProps, 'useSessions' | 'useSessionStatus' | 'open' | 't' | 'usePanelInfo' | 'useSessionAccess'> & {
+   workspaces: readonly WorkspaceView[]
++  /** Combined predicate over the available active plugin filters, if any. */
++  sessionFilterMatch?: SessionFilterMatch | undefined
+   archivedSessionIds: readonly SessionNode['id'][]
+   /** Search matches follow the archived filter selected for the list. */
+   archivedFilter: ArchivedFilter
+@@ -872,8 +902,9 @@ function SearchResults({
+       currentRemote,
+       resultLimit,
+       index,
++      sessionFilterMatch,
+     ),
+-    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, index],
++    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, index, sessionFilterMatch],
+   )
+   const pending = currentRemote.status === 'loading'
+   const currentId = panelActive
+@@ -961,6 +992,7 @@ export function WorkspaceBrowser({
+   closeAddWorkspace,
+   setDirectoryBusy,
+   renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu,
++  useSessionFilters, toggleSessionFilter,
+   t,
+ }: WorkspaceBrowserProps) {
+   const home = useHostInfo(info => info.home)
+@@ -993,6 +1025,21 @@ export function WorkspaceBrowser({
+   // Persisted view blobs written before the archived filter existed rehydrate
+   // without the field; they read as the default hide-archived view.
+   const archivedFilter = useStore(s => s.archivedFilter ?? 'default')
++  // Optional plugin filters: one contributed row per available filter, and a
++  // combined predicate over the active ones. The registry snapshot is a hook
++  // source, so the browser re-derives when a plugin's state changes.
++  const sessionFilters = useSessionFilters(filters => filters)
++  const availableSessionFilters = useMemo(
++    () => sessionFilters.filter(filter => filter.available()),
++    [sessionFilters],
++  )
++  const sessionFilterMatch = useMemo(() => {
++    const active = sessionFilters.filter(filter => filter.available() && filter.active())
++    if (active.length === 0) return undefined
++    return (session: SessionSummary) =>
++      active.every(filter => filter.matches(session))
++  }, [sessionFilters])
++  const sessionFilterActive = sessionFilterMatch !== undefined
+   const groupExpansion = useStore(s => s.groupExpansion)
+   const sessionOrderByAccount = useStore(s => s.sessionOrderByAccount)
+   // Archived sessions are not openable: the row stays visible under the
+@@ -1334,9 +1381,12 @@ export function WorkspaceBrowser({
+               groupBy={groupBy}
+               orderBy={orderBy}
+               archivedFilter={archivedFilter}
++              sessionFilters={availableSessionFilters}
+               onGroupPick={actions.setGroupBy}
+               onOrderPick={pickOrder}
+               onArchivedFilterPick={actions.setArchivedFilter}
++              onSessionFilterToggle={toggleSessionFilter}
++              renderFilterIcon={key => renderSlot('sidebar.workspaces.filterIcon', { key }, { entryKey: key })}
+               t={t}
+             />
+           )}
+@@ -1412,6 +1462,7 @@ export function WorkspaceBrowser({
+               query={normalizedQuery}
+               remote={remoteSearch}
+               resultLimit={searchResultLimit}
++              sessionFilterMatch={sessionFilterMatch}
+               t={t}
+             />
+           )
+@@ -1424,8 +1475,9 @@ export function WorkspaceBrowser({
+                 sessionIds={orderedFlatSessionIds}
+                 rowState={rowState}
+                 onLeaveArchivedOnly={leaveArchivedOnly}
++                sessionFilterMatch={sessionFilterMatch}
+                 workspaceReady={workspaceReady}
+-                animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}`}
++                animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}/${sessionFilterActive ? 'filtered' : ''}`}
+                 useSessionStatus={useSessionStatus}
+                 open={guardedOpen}
+                 onSessionRenameRequest={requestSessionRename}
+@@ -1455,12 +1507,13 @@ export function WorkspaceBrowser({
+                 ungroupedSessionIds={orderedUngroupedSessionIds}
+                 workspaceReady={workspaceReady}
+                 nestWorkspaces={groupBy === 'workspace-tree'}
+-                animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}`}
++                animationResetKey={`${groupBy}/${orderBy}/${archivedFilter}/${sessionFilterActive ? 'filtered' : ''}`}
+                 groupExpansion={groupExpansion}
+                 setGroupExpanded={actions.setGroupExpanded}
+                 setSessionOrder={saveSessionOrder}
+                 rowState={rowState}
+                 onLeaveArchivedOnly={leaveArchivedOnly}
++                sessionFilterMatch={sessionFilterMatch}
+                 startSession={startSession}
+                 open={guardedOpen}
+                 insertWorkspaceBefore={insertWorkspaceBefore}
+diff --git a/packages/client/ui-workspace/src/client/session-filters.ts b/packages/client/ui-workspace/src/client/session-filters.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..402e25df181958245dabb9b9ec01b86374751003
+--- /dev/null
++++ b/packages/client/ui-workspace/src/client/session-filters.ts
+@@ -0,0 +1,137 @@
++/**
++ * Optional Session visibility filters contributed by client plugins.
++ *
++ * The Workspace browser owns ordering, grouping, archive visibility and the
++ * view-options menu. A plugin that can answer "should this Session show up in
++ * the sidebar right now?" registers a contribution here and the browser adds a
++ * checkable row to its existing Filter sessions section. The registry owns no
++ * persistence and no business state: an inactive filter costs one predicate
++ * call per derivation, and a plugin that is absent (or an official DSH build
++ * without this service) simply leaves the menu unchanged.
++ */
++import { Service } from '@deepseek-ai/cordis'
++import type { Context } from '@deepseek-ai/cordis'
++import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
++
++/** One optional, named Session filter offered in the view-options menu. */
++export interface SessionFilterContribution {
++  /** Stable identity; must be unique across contributions. */
++  id: string
++  /** Localized menu label, evaluated on every render so locale changes land. */
++  label: () => string
++  /** Key of the `sidebar.workspaces.filterIcon` glyph; omitted renders no icon. */
++  iconKey?: string
++  /** Whether the option should appear at all (for example: any linked Session exists). */
++  available: () => boolean
++  /** Whether the filter is currently narrowing the list. */
++  active: () => boolean
++  /** Toggle the owning plugin's state; the registry republishes afterwards. */
++  setActive: (active: boolean) => void
++  /** Row test; called only while the filter is available and active. */
++  matches: (session: SessionSummary) => boolean
++  /** Optional change source; fires when availability, activity or matches change. */
++  subscribe?: (listener: () => void) => () => void
++}
++
++/** A predicate every active available contribution must accept for one Session. */
++export type SessionFilterMatch = (session: SessionSummary) => boolean
++
++/** Validate one contribution at the registration boundary. */
++function assertContribution(value: SessionFilterContribution): void {
++  if (typeof value.id !== 'string' || value.id.length === 0) throw new Error('session filter requires a non-empty id')
++  for (const key of ['label', 'available', 'active', 'setActive', 'matches'] as const) {
++    if (typeof value[key] !== 'function') throw new Error(`session filter "${value.id}" requires a ${key}() function`)
++  }
++  if (value.iconKey !== undefined && (typeof value.iconKey !== 'string' || value.iconKey.length === 0)) {
++    throw new Error(`session filter "${value.id}" has an invalid iconKey`)
++  }
++}
++
++/**
++ * Registry of optional Session filters. The browser subscribes to one stable
++ * snapshot source and re-derives rows; plugins own their active state and
++ * persistence.
++ */
++export class SessionFilters extends Service {
++  static inject: string[] = []
++  readonly filters = new Map<string, { contribution: SessionFilterContribution; off?: () => void }>()
++  readonly listeners = new Set<() => void>()
++  snapshot: readonly SessionFilterContribution[] = []
++
++  constructor(ctx: Context) {
++    super(ctx, 'sessionFilters')
++  }
++
++  /** Register one contribution; the caller disposes it on plugin unload. */
++  register(contribution: SessionFilterContribution): () => void {
++    assertContribution(contribution)
++    // A plugin reload (HMR, a re-applied client fiber) re-registers the same
++    // id; the newest contribution wins so its store is the one the menu reads.
++    const previous = this.filters.get(contribution.id)
++    if (previous !== undefined) {
++      previous.off?.()
++      this.filters.delete(contribution.id)
++    }
++    const off = contribution.subscribe?.(() => { this.notify() })
++    this.filters.set(contribution.id, { contribution, ...(off === undefined ? {} : { off }) })
++    this.publish()
++    let active = true
++    return () => {
++      if (!active) return
++      active = false
++      const record = this.filters.get(contribution.id)
++      if (record === undefined) return
++      record.off?.()
++      this.filters.delete(contribution.id)
++      this.publish()
++    }
++  }
++
++  /** Available contributions, in registration order. */
++  list(): readonly SessionFilterContribution[] {
++    return this.snapshot.filter(contribution => contribution.available())
++  }
++
++  /** Every registered contribution, including unavailable ones (menu hidden). */
++  getSnapshot = (): readonly SessionFilterContribution[] => this.snapshot
++
++  /** Subscribe to registry revisions (registration, disposal, plugin changes). */
++  subscribe = (listener: () => void): (() => void) => {
++    this.listeners.add(listener)
++    return () => { this.listeners.delete(listener) }
++  }
++
++  /**
++   * The combined predicate for every available active contribution, or
++   * undefined when no filter is narrowing the list.
++   */
++  match(): SessionFilterMatch | undefined {
++    const active = this.list().filter(contribution => contribution.active())
++    if (active.length === 0) return undefined
++    return session => active.every(contribution => contribution.matches(session))
++  }
++
++  /** Toggle one contribution from the menu, then republish. */
++  toggle(id: string): void {
++    const record = this.filters.get(id)
++    if (record === undefined) return
++    record.contribution.setActive(!record.contribution.active())
++    this.publish()
++  }
++
++  /** Republish after plugin-owned state changed. */
++  notify = (): void => { this.publish() }
++
++  /** Rebuild the stable snapshot and notify every bound consumer. */
++  private publish(): void {
++    this.snapshot = [...this.filters.values()].map(record => record.contribution)
++    for (const listener of [...this.listeners]) listener()
++  }
++}
++
++declare module '@deepseek-ai/cordis' {
++  interface Context {
++    /** Optional Session visibility filters contributed by client plugins. */
++    sessionFilters: SessionFilters
++  }
++}
+diff --git a/packages/client/ui-workspace/src/client/tree.ts b/packages/client/ui-workspace/src/client/tree.ts
+index 6c97fc4a4c631f1b8187152c79b3c32ce007c988..6a3cb00604c45746985326e2679a1997d0bb813f 100644
+--- a/packages/client/ui-workspace/src/client/tree.ts
++++ b/packages/client/ui-workspace/src/client/tree.ts
+@@ -15,6 +15,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import { TextSearchIndex, type SearchKeys } from '@deepseek-ai/dsh-util-text-search'
+ import { assertNever } from '@deepseek-ai/dsh-util-values'
+ import { workspaceTitleOf } from '@deepseek-ai/dsh-util-workspace-path'
++import type { SessionFilterMatch } from './session-filters.ts'
+ 
+ /** Group key for Sessions outside every Workspace. */
+ export const UNGROUPED_KEY = ''
+@@ -251,20 +252,26 @@ function sessionVisible(
+   current: SessionId | undefined,
+   archived: ReadonlySet<SessionId>,
+   archivedFilter: ArchivedFilter,
++  filterMatch?: SessionFilterMatch,
+ ): boolean {
+   if (session.origin === 'subagent' || session.origin === 'side') return false
+   if (session.blank && session.id !== current) return false
++  let archivedVisible: boolean
+   switch (archivedFilter) {
+     case 'default':
+-      return !archived.has(session.id)
++      archivedVisible = !archived.has(session.id)
++      break
+     case 'show':
+-      return true
++      archivedVisible = true
++      break
+     case 'only':
+-      return archived.has(session.id)
++      archivedVisible = archived.has(session.id)
++      break
+     /* v8 ignore next 2 -- closed-union backstop; only reached if the filter is forged */
+     default:
+       return assertNever(archivedFilter)
+   }
++  return archivedVisible && (filterMatch === undefined || filterMatch(session))
+ }
+ 
+ /** Registry-global row state consumed by every tree derivation. */
+@@ -348,6 +355,7 @@ function groupByWorkspace(
+   archived: ReadonlySet<SessionId>,
+   archivedFilter: ArchivedFilter,
+   ungroupedOrder: readonly string[] | undefined,
++  filterMatch?: SessionFilterMatch,
+ ): Group[] {
+   const current = currentRowSessionId(list)
+   const groups: Group[] = []
+@@ -358,12 +366,14 @@ function groupByWorkspace(
+       const summary = list.byId[id]
+       if (summary === undefined) continue // account may lead the list pull; the row appears when the summary lands
+       accounted.add(id)
+-      if (!sessionVisible(summary, current, archived, archivedFilter)) continue
++      if (!sessionVisible(summary, current, archived, archivedFilter, filterMatch)) continue
+       members.push(summary)
+     }
+     // The archived-only view lists archives, not the Workspace inventory, so
+-    // a Workspace without archived Sessions contributes no group.
+-    if (archivedFilter === 'only' && members.length === 0) continue
++    // a Workspace without archived Sessions contributes no group. An active
++    // plugin filter narrows the same way: a Workspace with no matching Session
++    // contributes no header.
++    if ((archivedFilter === 'only' || filterMatch !== undefined) && members.length === 0) continue
+     groups.push(buildGroup(
+       workspace.workspaceId, workspace.workspaceId, workspace.path,
+       Date.parse(workspace.createdAt), workspace.title, members,
+@@ -372,7 +382,7 @@ function groupByWorkspace(
+   const stray = list.ids
+     .map(id => list.byId[id])
+     .filter((s): s is SessionSummary =>
+-      s !== undefined && !accounted.has(s.id) && sessionVisible(s, current, archived, archivedFilter))
++      s !== undefined && !accounted.has(s.id) && sessionVisible(s, current, archived, archivedFilter, filterMatch))
+   if (stray.length > 0) {
+     groups.push(buildGroup(
+       UNGROUPED_KEY,
+@@ -454,6 +464,7 @@ export function deriveGroups(
+   rowState: SessionRowState,
+   statuses: SessionStatuses,
+   view: TreeView,
++  filterMatch?: SessionFilterMatch,
+ ): GroupNode[] {
+   const archived = new Set(rowState.archivedSessionIds)
+   const pinned = new Set(rowState.pinnedSessionIds)
+@@ -463,7 +474,7 @@ export function deriveGroups(
+     ? undefined
+     : owningGroupKey(workspaces, current)
+   const groups: GroupNode[] = []
+-  for (const g of groupByWorkspace(list, workspaces, archived, rowState.archivedFilter, view.ungroupedOrder)) {
++  for (const g of groupByWorkspace(list, workspaces, archived, rowState.archivedFilter, view.ungroupedOrder, filterMatch)) {
+     const expanded = expandedGroups.has(g.key)
+     groups.push({
+       key: g.key,
+@@ -526,13 +537,14 @@ export function deriveFlat(
+   sessionIds: readonly SessionId[],
+   rowState: SessionRowState,
+   statuses: SessionStatuses,
++  filterMatch?: SessionFilterMatch,
+ ): SessionNode[] {
+   const archived = new Set(rowState.archivedSessionIds)
+   const pinned = new Set(rowState.pinnedSessionIds)
+   const current = currentRowSessionId(list)
+   const members = sessionIds.flatMap((id) => {
+     const session = list.byId[id]
+-    return session !== undefined && sessionVisible(session, current, archived, rowState.archivedFilter)
++    return session !== undefined && sessionVisible(session, current, archived, rowState.archivedFilter, filterMatch)
+       ? [session]
+       : []
+   })
+@@ -595,6 +607,7 @@ export function sessionSearchIndex(
+  * @param content - ranked Host content-search page.
+  * @param limit - protocol-owned maximum merged row count.
+  * @param index - {@link sessionSearchIndex} of the same list, Workspaces, and archive choice.
++ * @param filterMatch - optional Night Cruising Session filter; undefined keeps every row.
+  * @returns bounded deduplicated flat rows and a refine-query hint bit.
+  */
+ export function deriveSearchResults(
+@@ -607,6 +620,7 @@ export function deriveSearchResults(
+   content: { items: readonly SessionSearchResultItem[]; hasMore: boolean },
+   limit: number,
+   index: TextSearchIndex<SessionSummary>,
++  filterMatch?: SessionFilterMatch,
+ ): SearchResultSet {
+   if (query.trim() === '') return { items: [], hasMore: false }
+   const archived = new Set(archivedSessionIds)
+@@ -617,7 +631,10 @@ export function deriveSearchResults(
+     if (!contentBySession.has(item.sessionId)) contentBySession.set(item.sessionId, item)
+   }
+ 
++  // Night Cruising Session filters narrow the ranked local rows on top of the
++  // shared text index, which is built without any filter.
+   const orderedLocal = index.search(query)
++    .filter((summary) => sessionVisible(summary, current, archived, archivedFilter, filterMatch))
+ 
+   const ordered: SessionSummary[] = []
+   const included = new Set<SessionId>()
+@@ -629,7 +646,7 @@ export function deriveSearchResults(
+   for (const summary of orderedLocal) include(summary)
+   for (const item of content.items) {
+     const summary = list.byId[item.sessionId]
+-    if (summary !== undefined && !summary.blank && sessionVisible(summary, current, archived, archivedFilter)) include(summary)
++    if (summary !== undefined && !summary.blank && sessionVisible(summary, current, archived, archivedFilter, filterMatch)) include(summary)
+   }
+ 
+   return {
+diff --git a/packages/client/ui-workspace/tests/session-filters.client.spec.ts b/packages/client/ui-workspace/tests/session-filters.client.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e680e531ef07723420686de4519f0429a6f93c85
+--- /dev/null
++++ b/packages/client/ui-workspace/tests/session-filters.client.spec.ts
+@@ -0,0 +1,150 @@
++import { Context } from '@deepseek-ai/cordis'
++import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
++import { SessionId } from '@deepseek-ai/dsh-session/types'
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import { SessionFilters, type SessionFilterContribution } from '../src/client/session-filters.ts'
++
++const contexts: Context[] = []
++
++afterEach(async () => {
++  for (const ctx of contexts.splice(0)) await ctx.fiber.dispose()
++})
++
++/** Minimal row facts the filter predicate receives. */
++const row = (id: string): SessionSummary => ({
++  id: SessionId(id),
++  title: id,
++  displayTitle: id,
++  running: false,
++  blank: false,
++  updatedAt: 0,
++  retainedBy: {},
++})
++
++function contribution(overrides: Partial<SessionFilterContribution> = {}): SessionFilterContribution {
++  let active = false
++  let available = true
++  return {
++    id: 'test.linked',
++    label: () => 'Linked only',
++    iconKey: 'test.icon',
++    available: () => available,
++    active: () => active,
++    setActive: (next) => { active = next },
++    matches: session => session.id === 'linked',
++    ...overrides,
++  }
++}
++
++describe('SessionFilters', () => {
++  it('publishes registrations, hides unavailable contributions and combines active ones', async () => {
++    const ctx = new Context()
++    contexts.push(ctx)
++    const filters = new SessionFilters(ctx)
++    const linked = contribution()
++    filters.register(linked)
++    filters.register(contribution({
++      id: 'test.other',
++      matches: session => session.id !== 'hidden',
++    }))
++
++    expect(filters.getSnapshot().map(entry => entry.id)).toEqual(['test.linked', 'test.other'])
++    expect(filters.list().map(entry => entry.id)).toEqual(['test.linked', 'test.other'])
++    expect(filters.match()).toBeUndefined()
++
++    linked.setActive(true)
++    filters.notify()
++    const match = filters.match()
++    expect(match?.(row('linked'))).toBe(true)
++    expect(match?.(row('other'))).toBe(false)
++
++    filters.toggle('test.other')
++    expect(filters.getSnapshot().find(entry => entry.id === 'test.other')?.active()).toBe(true)
++    expect(filters.match()?.(row('other'))).toBe(false)
++    expect(filters.match()?.(row('linked'))).toBe(true)
++  })
++
++  it('drops an unavailable contribution from the matcher even while it is active', async () => {
++    const ctx = new Context()
++    contexts.push(ctx)
++    const filters = new SessionFilters(ctx)
++    let available = true
++    filters.register(contribution({
++      active: () => true,
++      available: () => available,
++    }))
++    expect(filters.match()?.(row('plain'))).toBe(false)
++    available = false
++    filters.notify()
++    expect(filters.match()).toBeUndefined()
++  })
++
++  it('survives the Cordis service proxy used by plugin callers', () => {
++    const ctx = new Context()
++    contexts.push(ctx)
++    new SessionFilters(ctx)
++    const proxied = ctx.sessionFilters
++    const off = proxied.register(contribution())
++    expect(proxied.getSnapshot()).toHaveLength(1)
++    proxied.toggle('test.linked')
++    expect(proxied.getSnapshot()[0]?.active()).toBe(true)
++    off()
++    expect(proxied.getSnapshot()).toEqual([])
++  })
++
++  it('notifies subscribers and stops after disposal', async () => {
++    const ctx = new Context()
++    contexts.push(ctx)
++    const filters = new SessionFilters(ctx)
++    const listener = vi.fn()
++    const unsubscribe = filters.subscribe(listener)
++    const off = filters.register(contribution())
++    expect(listener).toHaveBeenCalled()
++    listener.mockClear()
++    off()
++    expect(filters.getSnapshot()).toEqual([])
++    expect(listener).toHaveBeenCalledTimes(1)
++    unsubscribe()
++    listener.mockClear()
++    filters.notify()
++    expect(listener).not.toHaveBeenCalled()
++  })
++
++  it('subscribes to the plugin source and unsubscribes on disposal', async () => {
++    const ctx = new Context()
++    contexts.push(ctx)
++    const filters = new SessionFilters(ctx)
++    const pluginUnsubscribe = vi.fn()
++    let notifyRegistry: (() => void) | undefined
++    const off = filters.register(contribution({
++      subscribe: (listener) => {
++        notifyRegistry = listener
++        return pluginUnsubscribe
++      },
++    }))
++    const hostListener = vi.fn()
++    filters.subscribe(hostListener)
++    hostListener.mockClear()
++    notifyRegistry?.()
++    expect(hostListener).toHaveBeenCalledTimes(1)
++    off()
++    expect(pluginUnsubscribe).toHaveBeenCalledTimes(1)
++  })
++
++  it('replaces a re-registered id so a plugin reload wins', async () => {
++    const ctx = new Context()
++    contexts.push(ctx)
++    const filters = new SessionFilters(ctx)
++    const first = contribution()
++    filters.register(first)
++    let active = false
++    const second = contribution({
++      active: () => active,
++      setActive: (next) => { active = next },
++    })
++    filters.register(second)
++    expect(filters.getSnapshot()).toHaveLength(1)
++    expect(filters.getSnapshot()[0]).toBe(second)
++    expect(() => filters.register(contribution({ id: '' }))).toThrow(/non-empty id/)
++  })
++})
+diff --git a/packages/client/ui-workspace/tests/tree.client.spec.ts b/packages/client/ui-workspace/tests/tree.client.spec.ts
+index cc5a34b4f51d5180e3874dcb1ceba6e1cda87241..c51ca30ecbc22e41500f4ab24dae13e557c541f2 100644
+--- a/packages/client/ui-workspace/tests/tree.client.spec.ts
++++ b/packages/client/ui-workspace/tests/tree.client.spec.ts
+@@ -1049,3 +1049,34 @@ it('leaves unnamed history titles empty for locale-owned row labels', () => {
+   const sessions = list(item)
+   expect(deriveFlat(sessions, [item.id], noRows, noAttention)[0]?.title).toBe('')
+ })
++
++describe('Session filter contributions', () => {
++  it('drops non-matching sessions from grouped and flat rows', () => {
++    const sessions = withMain(list(summary('linked', 20), summary('plain', 10)), sid('linked'))
++    const match = (session: SessionSummary) => session.id === sid('linked')
++    const workspaces = [workspace('alpha', ['linked']), workspace('beta', ['plain'])]
++    const grouped = deriveGroups(
++      sessions, workspaces, noRows, noAttention, view(['alpha', 'beta']), match,
++    )
++    expect(grouped.map(group => group.key)).toEqual(['alpha'])
++    expect(grouped[0]!.sessions.map(session => session.id)).toEqual([sid('linked')])
++    expect(deriveFlat(sessions, sessions.ids, noRows, noAttention, match).map(session => session.id))
++      .toEqual([sid('linked')])
++  })
++
++  it('drops empty workspace groups and filters search results', () => {
++    const sessions = list(summary('linked', 20), summary('plain', 10))
++    const match = (session: SessionSummary) => session.id === sid('linked')
++    const groups = deriveGroups(
++      sessions,
++      [workspace('alpha', ['plain']), workspace('beta', ['linked'])],
++      noRows, noAttention, view(['alpha', 'beta']), match,
++    )
++    expect(groups.map(group => group.key)).toEqual(['beta'])
++    const results = deriveSearchResults(
++      sessions, [workspace('alpha', ['plain'])], 'linked', [], 'default', noAttention,
++      { items: [], hasMore: false }, 10, match,
++    )
++    expect(results.items.map(item => item.id)).toEqual([sid('linked')])
++  })
++})
+diff --git a/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx b/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
+index 85366a44323edc21e306e836265a54028dc0ce7c..952e8ad8110608d8241b146ed992f7b054df5870 100644
+--- a/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
++++ b/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
+@@ -16,6 +16,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+ import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
+ import type { DirectoryFlowOwnerProps, WorkspaceActionRequest, WorkspaceBrowserProps } from '../src/client/contract/slots.ts'
++import type { SessionFilterContribution } from '../src/client/session-filters.ts'
+ import { createWorkspaceShortcutControls } from '../src/client/shortcuts.ts'
+ import { createWorkspaceViewStore, FLAT_SESSION_ORDER_KEY } from '../src/client/stores.ts'
+ import { UNGROUPED_KEY } from '../src/client/tree.ts'
+@@ -115,6 +116,19 @@ const renderDirectoryFlowOnly: WorkspaceBrowserProps['renderSlot'] = (name: stri
+ // Mounted outside a sidebar, the browser binds its list area to nothing.
+ const SECTION_SCROLLER = { bindScrollerRef: () => {} }
+ 
++/** One contributed filter row the browser should surface in View options. */
++function contributedFilter(available = true): SessionFilterContribution {
++  return {
++    id: 'test.linked',
++    label: () => '仅显示已关联',
++    iconKey: 'test.icon',
++    available: () => available,
++    active: () => false,
++    setActive: vi.fn(),
++    matches: () => true,
++  }
++}
++
+ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
+   const controls = createWorkspaceShortcutControls()
+   const request = createSnapshotStore<WorkspaceActionRequest | null>(null)
+@@ -156,6 +170,8 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
+     createWorkspace: vi.fn(async () => workspace('created', [])),
+     useDirectoryFlow: bindSnapshotSelector({ getSnapshot: () => true, subscribe: () => () => {} }),
+     useHostInfo: selector => selector({ home: undefined, isLoopback: true }),
++    useSessionFilters: selector => selector([]),
++    toggleSessionFilter: vi.fn(),
+     renderSlot: renderDirectoryFlowOnly,
+     renderFactorySlot: renderMenuButton,
+     t,
+@@ -556,6 +572,26 @@ describe('WorkspaceBrowser', () => {
+     expect(b.store.getSnapshot().groupBy).toBe('workspace')
+   })
+ 
++  it('offers an available contributed Session filter and toggles it by id', () => {
++    const b = mount({
++      useSessionFilters: selector => selector([contributedFilter()]),
++      toggleSessionFilter: vi.fn(),
++    })
++    fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
++    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toContain('仅显示已关联')
++    fireEvent.click(screen.getByRole('menuitem', { name: '仅显示已关联' }))
++    expect(b.props.toggleSessionFilter).toHaveBeenCalledWith('test.linked')
++  })
++
++  it('hides an unavailable contributed Session filter from the menu', () => {
++    mount({
++      useSessionFilters: selector => selector([contributedFilter(false)]),
++      toggleSessionFilter: vi.fn(),
++    })
++    fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
++    expect(screen.queryByRole('menuitem', { name: '仅显示已关联' })).toBeNull()
++  })
++
+   it('picking 全部对话（显示已归档） keeps existing rows and reveals archived ones in place', () => {
+     mount({
+       useSessions: hook(sessionState([summary('kept', 2), summary('stored', 1)])),

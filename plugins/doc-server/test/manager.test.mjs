@@ -146,3 +146,35 @@ test('the default root is the workspace registry path, not a moved working direc
   const located = await manager.locate(session, 'README.md')
   assert.equal(located.currentFile, 'README.md')
 })
+
+test('directory-rooted serving starts and locates without a session', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-doc-root-test-'))
+  fs.writeFileSync(path.join(root, 'README.md'), '# Hello\n')
+  fs.mkdirSync(path.join(root, 'docs'))
+  fs.writeFileSync(path.join(root, 'docs', 'a.md'), '# A\n')
+  const manager = new DocServerManager({ ctx: makeCtx([]), config: {} })
+  t.after(async () => {
+    await manager.stopAll()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  const started = await manager.startRoot(root)
+  assert.equal(started.kind, 'root')
+  assert.equal(started.root, root)
+  assert.ok(started.port > 0)
+  assert.match(started.url, /^http:\/\/127\.0\.0\.1:\d+$/)
+
+  const located = await manager.locateInRoot(root, 'docs/a.md')
+  assert.equal(located.currentFile, 'docs/a.md')
+  assert.match(located.currentUrl, /\/view\?file=docs%2Fa\.md$/)
+  const html = await (await fetch(located.currentUrl)).text()
+  assert.match(html, /<title>A<\/title>/)
+
+  // Reusing the same root returns the same instance, not a second server.
+  const again = await manager.startRoot(root)
+  assert.equal(again.instanceId, started.instanceId)
+
+  assert.equal(manager.stateRoot(root).instanceId, started.instanceId)
+  assert.equal(await manager.stopRoot(root), true)
+  assert.equal(manager.stateRoot(root), undefined)
+})
