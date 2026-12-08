@@ -67,10 +67,12 @@ window.__ModuleLoader__.load({
         sessionEnabled: '会话启用',
         sessionEnableHint: '会话开关独立：全局启用关闭不影响本会话；只门控远端调用，本机下拉/斜线不受影响。',
         sessionOpenSet: '开放集（本会话选中）',
+        sessionSelectCard: '会话开放集（本会话选中）',
+        sessionSelectCommands: '全局指令',
+        sessionSelectQuickReplies: '本会话快捷回复',
         sessionQuickReplies: '快捷回复',
         cardLibraryEditor: '全局指令编辑区',
         sessionQuickReplyEditor: '快捷回复编辑区',
-        sessionQuickReplySelect: '快捷回复选中（加入开放集）',
         sessionDrafts: '本会话草稿',
         titlePlaceholder: '标题',
         contentPlaceholder: '文本',
@@ -127,10 +129,12 @@ window.__ModuleLoader__.load({
         sessionEnabled: 'Session enabled',
         sessionEnableHint: 'Independent of the global switch: turning global off does not affect this session. It gates remote invocation only; the local dropdown/slash stay available.',
         sessionOpenSet: 'Open set (selected in this session)',
+        sessionSelectCard: 'Session open set (selected in this session)',
+        sessionSelectCommands: 'Global commands',
+        sessionSelectQuickReplies: 'Session quick replies',
         sessionQuickReplies: 'Quick replies',
         cardLibraryEditor: 'Global command editing area',
         sessionQuickReplyEditor: 'Quick reply editing area',
-        sessionQuickReplySelect: 'Quick reply selection (open set)',
         sessionDrafts: 'Session drafts',
         titlePlaceholder: 'Title',
         contentPlaceholder: 'Text',
@@ -187,10 +191,12 @@ window.__ModuleLoader__.load({
         sessionEnabled: 'セッション有効',
         sessionEnableHint: 'セッションスイッチは独立：グローバルをオフにしても本セッションは影響を受けません。リモート呼び出しのみを制御し、ローカルの下拉/スラッシュは利用可能です。',
         sessionOpenSet: '公開セット（本セッションの選択）',
+        sessionSelectCard: 'セッション公開セット（本セッションの選択）',
+        sessionSelectCommands: 'グローバルコマンド',
+        sessionSelectQuickReplies: '本セッションのクイック返信',
         sessionQuickReplies: 'クイック返信',
         cardLibraryEditor: 'グローバルコマンド編集エリア',
         sessionQuickReplyEditor: 'クイック返信編集エリア',
-        sessionQuickReplySelect: 'クイック返信の選択（公開セット）',
         sessionDrafts: '本セッションの草稿',
         titlePlaceholder: 'タイトル',
         contentPlaceholder: 'テキスト',
@@ -247,10 +253,12 @@ window.__ModuleLoader__.load({
         sessionEnabled: 'Sesión activada',
         sessionEnableHint: 'Interruptor independiente: desactivar el global no afecta a esta sesión. Solo controla la invocación remota; el desplegable/slash local sigue disponible.',
         sessionOpenSet: 'Conjunto abierto (seleccionado en esta sesión)',
+        sessionSelectCard: 'Conjunto abierto de la sesión (seleccionado aquí)',
+        sessionSelectCommands: 'Comandos globales',
+        sessionSelectQuickReplies: 'Respuestas rápidas de la sesión',
         sessionQuickReplies: 'Respuestas rápidas',
         cardLibraryEditor: 'Área de edición de comandos globales',
         sessionQuickReplyEditor: 'Área de edición de respuestas rápidas',
-        sessionQuickReplySelect: 'Selección de respuestas rápidas (conjunto abierto)',
         sessionDrafts: 'Borradores de la sesión',
         titlePlaceholder: 'Título',
         contentPlaceholder: 'Texto',
@@ -307,10 +315,12 @@ window.__ModuleLoader__.load({
         sessionEnabled: 'Session activée',
         sessionEnableHint: 'Interrupteur indépendant : désactiver le global n’affecte pas cette session. Il ne contrôle que l’invocation distante ; le menu/slash local reste disponible.',
         sessionOpenSet: 'Ensemble ouvert (sélectionnée dans cette session)',
+        sessionSelectCard: 'Ensemble ouvert de la session (sélectionnée ici)',
+        sessionSelectCommands: 'Commandes globales',
+        sessionSelectQuickReplies: 'Réponses rapides de la session',
         sessionQuickReplies: 'Réponses rapides',
         cardLibraryEditor: 'Zone d’édition des commandes globales',
         sessionQuickReplyEditor: 'Zone d’édition des réponses rapides',
-        sessionQuickReplySelect: 'Sélection des réponses rapides (ensemble ouvert)',
         sessionDrafts: 'Brouillons de la session',
         titlePlaceholder: 'Titre',
         contentPlaceholder: 'Texte',
@@ -367,10 +377,12 @@ window.__ModuleLoader__.load({
         sessionEnabled: 'Sitzung aktiviert',
         sessionEnableHint: 'Unabhängiger Schalter: das globale Ausschalten betrifft diese Sitzung nicht. Er steuert nur den Remote-Aufruf; lokales Menü/Slash bleibt verfügbar.',
         sessionOpenSet: 'Freigabemenge (in dieser Sitzung ausgewählt)',
+        sessionSelectCard: 'Freigabemenge der Sitzung (hier ausgewählt)',
+        sessionSelectCommands: 'Globale Befehle',
+        sessionSelectQuickReplies: 'Schnellantworten der Sitzung',
         sessionQuickReplies: 'Schnellantworten',
         cardLibraryEditor: 'Bearbeitungsbereich globaler Befehle',
         sessionQuickReplyEditor: 'Bearbeitungsbereich Schnellantworten',
-        sessionQuickReplySelect: 'Schnellantwort-Auswahl (Freigabemenge)',
         sessionDrafts: 'Entwürfe der Sitzung',
         titlePlaceholder: 'Titel',
         contentPlaceholder: 'Text',
@@ -427,10 +439,12 @@ window.__ModuleLoader__.load({
         sessionEnabled: 'Сессия включена',
         sessionEnableHint: 'Независимый переключатель: отключение глобального не влияет на эту сессию. Он управляет только удалённым вызовом; локальное меню/слэш остаются доступны.',
         sessionOpenSet: 'Открытый набор (выбрано в этой сессии)',
+        sessionSelectCard: 'Открытый набор сессии (выбрано здесь)',
+        sessionSelectCommands: 'Глобальные команды',
+        sessionSelectQuickReplies: 'Быстрые ответы сессии',
         sessionQuickReplies: 'Быстрые ответы',
         cardLibraryEditor: 'Область редактирования глобальных команд',
         sessionQuickReplyEditor: 'Область редактирования быстрых ответов',
-        sessionQuickReplySelect: 'Выбор быстрых ответов (открытый набор)',
         sessionDrafts: 'Черновики сессии',
         titlePlaceholder: 'Заголовок',
         contentPlaceholder: 'Текст',
@@ -487,10 +501,12 @@ window.__ModuleLoader__.load({
         sessionEnabled: 'Sessão ativada',
         sessionEnableHint: 'Interruptor independente: desativar o global não afeta esta sessão. Ele controla apenas a invocação remota; o menu/slash local continua disponível.',
         sessionOpenSet: 'Conjunto aberto (selecionado nesta sessão)',
+        sessionSelectCard: 'Conjunto aberto da sessão (selecionado aqui)',
+        sessionSelectCommands: 'Comandos globais',
+        sessionSelectQuickReplies: 'Respostas rápidas da sessão',
         sessionQuickReplies: 'Respostas rápidas',
         cardLibraryEditor: 'Área de edição de comandos globais',
         sessionQuickReplyEditor: 'Área de edição de respostas rápidas',
-        sessionQuickReplySelect: 'Seleção de respostas rápidas (conjunto aberto)',
         sessionDrafts: 'Rascunhos da sessão',
         titlePlaceholder: 'Título',
         contentPlaceholder: 'Texto',
@@ -526,7 +542,10 @@ window.__ModuleLoader__.load({
       .msc-grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
       /* Outer sections fill the page width; the entry grid inside them is what
          splits into columns. */
-      .msc-card { flex: 1 1 100%; min-width: 0; max-width: 100%; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); border-radius: 10px; padding: 12px 14px; }
+      /* Sections are plain blocks (no card chrome); the cards live inside them. */
+      .msc-section { flex: 1 1 100%; min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }
+      .msc-section-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+      .msc-section-title { font-weight: 600; font-size: 13px; }
       /* Entry cards mirror the Agent-preset settings panel: a fixed-width grid
          (268px columns, 3 per row inside the 900px page) of fixed-height cards
          split into a title band, a presentation body and a bottom action row. */
@@ -545,12 +564,12 @@ window.__ModuleLoader__.load({
       .msc-entry-desc { margin: 0; height: calc(3 * 1.55 * 13px); min-height: calc(3 * 1.55 * 13px); font-size: 13px; line-height: 1.55; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
       .msc-entry-foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 6px 10px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
       .msc-entry-foot .msc-button { font-size: 12px; padding: 2px 8px; }
+      /* One card split into two selection groups by a title and a hairline rule. */
+      .msc-subhead { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); margin-top: 4px; }
+      .msc-rule { border-top: 0.5px solid var(--dsw-alias-border-l2); margin: 8px 0 4px; }
       /* Independent selection strip: checkboxes leave the card and join the open set. */
       .msc-select-strip { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); }
-      .msc-card-wide { flex-basis: 100%; }
-      .msc-card-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-      .msc-card-title { font-weight: 600; font-size: 13px; }
-      .msc-card-purpose { color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
+      .msc-section-purpose { color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
       .msc-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .msc-row + .msc-row { margin-top: 6px; }
       .msc-label { color: var(--dsw-alias-label-secondary); font-size: 11.5px; min-width: 68px; flex: none; }
@@ -644,11 +663,16 @@ window.__ModuleLoader__.load({
         : h('ul', { className: 'msc-cards' }, entries)
     }
 
-    function card(title, purpose, children, wide = false) {
-      return h('section', { className: wide ? 'msc-card msc-card-wide' : 'msc-card' },
-        h('div', { className: 'msc-card-head' },
-          h('span', { key: 'title', className: 'msc-card-title' }, title),
-          purpose ? h('span', { key: 'purpose', className: 'msc-card-purpose' }, purpose) : null),
+    /**
+     * A labelled block of the page. It is deliberately NOT a card: cards are the
+     * entries (commands / quick replies) inside it, so nothing nests a card in a
+     * card. The heading row sits above the block's own content.
+     */
+    function section(title, purpose, children) {
+      return h('section', { className: 'msc-section' },
+        h('div', { className: 'msc-section-head' },
+          h('span', { key: 'title', className: 'msc-section-title' }, title),
+          purpose ? h('span', { key: 'purpose', className: 'msc-section-purpose' }, purpose) : null),
         children)
     }
 
@@ -709,36 +733,73 @@ window.__ModuleLoader__.load({
       }
       const selected = new Set(binding.sessionSelected ?? [])
       const cmds = (lib ?? []).filter(r => r.hasTextOutput && !r.deleted)
+      const quickReplies = (binding.quickReplies ?? []).map(qrNorm)
+      // Session universe = global text commands + this session's quick replies.
+      // Both groups live in one card and share the switch's follow rules.
+      const universe = [...new Set([...cmds.map(r => r.id), ...quickReplies.map(q => q.id)])]
       const saveSelection = async next => {
         await api('/binding/save', { sessionId, sessionSelected: [...next] }); reload(); onDone?.()
       }
-      const quickReplies = (binding.quickReplies ?? []).map(qrNorm)
+      /**
+       * One checkbox change, with the four switch <-> selection follow rules
+       * (04 §3.3.1) applied atomically in the same request:
+       *  1. the last unselected entry gets selected -> session switch ON;
+       *  2. the last selected entry gets cleared     -> session switch OFF;
+       *  3. switch ON  while nothing is selected     -> every entry selected;
+       *  4. switch OFF while everything is selected  -> every entry cleared.
+       * Rules 1/2 fire on each checkbox toggle, 3/4 on the switch itself.
+       */
+      const toggleSession = async (id, checked) => {
+        const next = new Set(selected)
+        if (checked) next.add(id); else next.delete(id)
+        const total = universe.length
+        let sessionEnabled
+        if (total > 0 && next.size === total) sessionEnabled = true   // rule 1
+        else if (next.size === 0) sessionEnabled = false              // rule 2
+        await api('/binding/save', { sessionId, sessionSelected: [...next], sessionEnabled })
+        reload(); onDone?.()
+      }
+      const toggleSessionSwitch = async () => {
+        const want = binding.sessionEnabled !== true
+        const patch = { sessionEnabled: want }
+        if (want && selected.size === 0) patch.sessionSelected = universe      // rule 3
+        if (!want && universe.length > 0 && selected.size === universe.length) patch.sessionSelected = []  // rule 4
+        await api('/binding/save', { sessionId, ...patch })
+        reload(); onDone?.()
+      }
       return h(React.Fragment, null,
         h(StyleTag, null),
         h('div', { className: 'msc-grid' },
-          card(t('cardEnable'), sessionId, h(React.Fragment, null,
+          section(t('cardEnable'), sessionId, h(React.Fragment, null,
             h('div', { className: 'msc-row' },
               h('button', {
                 type: 'button',
                 className: 'msc-button',
-                onClick: async () => {
-                  const next = binding.sessionEnabled !== true
-                  await api('/binding/save', { sessionId, sessionEnabled: next }); reload(); onDone?.()
-                },
+                onClick: () => { void toggleSessionSwitch() },
               }, binding.sessionEnabled === true ? t('disabled') : t('sessionEnabled')),
               h(Tag, { key: 'tag', tone: binding.sessionEnabled === true ? 'success' : 'outline' },
                 binding.sessionEnabled === true ? t('enabled') : t('disabled'))),
             h('p', { className: 'msc-hint' }, t('sessionEnableHint')))),
-          card(t('sessionOpenSet'), `${selected.size} ${t('selectedCount')}`,
+          /* One card holds both selection groups (commands + quick replies),
+             split by a title and a hairline rule. Every checkbox here takes part
+             in the session switch's four follow rules below. */
+          section(t('sessionSelectCard'), `${selected.size}/${universe.length} ${t('selectedCount')}`, h(React.Fragment, null,
+            h('div', { className: 'msc-subhead' }, t('sessionSelectCommands')),
             cmds.length === 0
               ? h('div', { className: 'msc-empty' }, t('empty'))
               : h('div', { className: 'msc-list' },
                   cmds.map(r => h('span', { key: r.id }, check(r.title, selected.has(r.id), checked => {
-                    const next = new Set(selected)
-                    if (checked) next.add(r.id); else next.delete(r.id)
-                    saveSelection(next)
+                    void toggleSession(r.id, checked)
+                  })))),
+            h('div', { className: 'msc-rule' }),
+            h('div', { className: 'msc-subhead' }, t('sessionSelectQuickReplies')),
+            quickReplies.length === 0
+              ? h('div', { className: 'msc-empty' }, t('empty'))
+              : h('div', { className: 'msc-list' },
+                  quickReplies.map(q => h('span', { key: q.id }, check(q.title, selected.has(q.id), checked => {
+                    void toggleSession(q.id, checked)
                   }))))),
-          card(t('sessionQuickReplyEditor'), null, h(React.Fragment, null,
+          section(t('sessionQuickReplyEditor'), null, h(React.Fragment, null,
             entryList(quickReplies.map((q, i) => qrEdit && qrEdit.index === i
               ? entryCard({
                   key: q.id, name: qrEdit.title || q.title, id: q.id, desc: qrEdit.content || q.content,
@@ -771,30 +832,19 @@ window.__ModuleLoader__.load({
                 setNewQrTitle(''); setNewQrContent(''); reload(); onDone?.()
               }),
             ]))),
-          /* Selection strip: the quick-reply checkboxes left their cards and sit
-             here as one separator band that feeds the session open set. */
-          card(t('sessionQuickReplySelect'), `${selected.size} ${t('selectedCount')}`,
-            quickReplies.length === 0
-              ? h('div', { className: 'msc-empty' }, t('empty'))
-              : h('div', { className: 'msc-select-strip' },
-                  quickReplies.map(q => h('span', { key: q.id }, check(q.title, selected.has(q.id), checked => {
-                    const next = new Set(selected)
-                    if (checked) next.add(q.id); else next.delete(q.id)
-                    saveSelection(next)
-                  }))))),
-          card(t('sessionDrafts'), null,
+          section(t('sessionDrafts'), null,
             sessionDrafts.filter(d => !d.deleted).length === 0
               ? h('div', { className: 'msc-empty' }, t('empty'))
               : h('div', { className: 'msc-list msc-list-wrap' },
                   sessionDrafts.filter(d => !d.deleted).map(d => h('div', { key: d.id, className: 'msc-item msc-item-chip' },
                     h('span', { key: 'title', className: 'msc-item-title' }, d.title),
                     btn(t('apply'), async () => { await api('/draft/apply', { draftId: d.id }); reload(); onDone?.() }))))),
-          card(t('cardSession'), null,
-            btn(t('unbind'), async () => { await api('/binding/delete', { sessionId }); onDone?.() }, { className: 'msc-button msc-button-danger' }))))
+          section(t('cardSession'), null,
+            btn(t('unbind'), async () => { await api('/binding/delete', { sessionId }); onDone?.() }, { className: 'msc-button msc-button-danger' })))))
     }
 
     // ---------------------------------------------------------------- global panel
-    function Panel({ onOpenTab }) {
+    function Panel({ onOpenTab, version }) {
       const [snap, setSnap] = React.useState({ state: null, library: [], drafts: [], audit: [], bindings: [] })
       const [openEditor, setOpenEditor] = React.useState(null)
       const [auditFilter, setAuditFilter] = React.useState('all')
@@ -837,11 +887,8 @@ window.__ModuleLoader__.load({
       return h(React.Fragment, null,
         h(StyleTag, null),
         h('div', { className: 'msc-page' },
-          h('h2', { className: 'msc-title' },
-            t('title'),
-            state.version ? h('span', { className: 'msc-title-version' }, `v${state.version}`) : null),
           h('div', { className: 'msc-grid' },
-            card(t('cardEnable'), null, h(React.Fragment, null,
+            section(t('cardEnable'), null, h(React.Fragment, null,
               h('div', { className: 'msc-row' },
                 h('button', {
                   type: 'button',
@@ -850,12 +897,12 @@ window.__ModuleLoader__.load({
                 }, enabled ? t('disabled') : t('enable')),
                 h(Tag, { key: 'tag', tone: enabled ? 'success' : 'outline' }, enabled ? t('enabled') : t('disabled'))),
               h('p', { className: 'msc-hint' }, t('enableHint')))),
-            card(t('cardOpenSet'), `${selected.size}/${textCommands.length} ${t('selectedCount')}`,
+            section(t('cardOpenSet'), `${selected.size}/${textCommands.length} ${t('selectedCount')}`,
               textCommands.length === 0
                 ? h('div', { className: 'msc-empty' }, t('empty'))
                 : h('div', { className: 'msc-list' },
                     textCommands.map(r => h('span', { key: r.id }, check(r.title, selected.has(r.id), checked => { void toggleCommand(r.id, checked) }))))),
-            card(t('cardLibraryEditor'), null, h(React.Fragment, null,
+            section(t('cardLibraryEditor'), null, h(React.Fragment, null,
               entryList((snap.library ?? []).map(r => cmdForm && cmdForm.id === r.id
                 ? entryCard({
                     key: r.id, name: cmdForm.title || r.title, id: r.id, desc: cmdForm.text || r.text,
@@ -886,7 +933,7 @@ window.__ModuleLoader__.load({
                     btn(t('cancel'), () => setCmdForm(null)),
                   ])
                 : row(null, [btn(t('addCommand'), () => setCmdForm({ id: null, title: '', text: '' }))]))),
-            card(t('cardDrafts'), null,
+            section(t('cardDrafts'), null,
               (snap.drafts ?? []).filter(d => !d.deleted).length === 0
                 ? h('div', { className: 'msc-empty' }, t('empty'))
                 : h('div', { className: 'msc-list msc-list-wrap' },
@@ -896,7 +943,7 @@ window.__ModuleLoader__.load({
                       btn(t('apply'), async () => { await api('/draft/apply', { draftId: d.id }); refresh() }),
                       btn(t('delete'), async () => { await api('/draft/delete', { id: d.id }); refresh() },
                         { className: 'msc-button msc-button-danger' }))))),
-            card(t('cardBindings'), null,
+            section(t('cardBindings'), null,
               h(React.Fragment, null,
                 (snap.bindings ?? []).length === 0
                   ? h('div', { className: 'msc-empty' }, t('empty'))
@@ -910,7 +957,7 @@ window.__ModuleLoader__.load({
                           () => setOpenEditor(openEditor === b.sessionId ? null : b.sessionId)),
                         openEditor === b.sessionId && h(SessionEditor, { key: 'editor', sessionId: b.sessionId, library: snap.library, onDone: refresh })))),
                 h('p', { className: 'msc-hint' }, t('enableHint')))),
-            card(t('cardPolicy'), null, h(React.Fragment, null,
+            section(t('cardPolicy'), null, h(React.Fragment, null,
               ...[
                 ['perPeerDailyCap', 'policyPerPeerDailyCap'],
                 ['perCommandPerPeerCap', 'policyPerCommandPerPeerCap'],
@@ -938,7 +985,7 @@ window.__ModuleLoader__.load({
                   },
                 }),
               ]))),
-            card(t('cardAudit'), null, h(React.Fragment, null,
+            section(t('cardAudit'), null, h(React.Fragment, null,
               row(null, auditFilters.map(f => h('button', {
                 key: f,
                 type: 'button',
@@ -1001,13 +1048,23 @@ window.__ModuleLoader__.load({
           id: 'msc-tab-' + sid,
           panelId: 'msc-panel-' + sid,
         })))
+      const [version, setVersion] = React.useState(null)
+      React.useEffect(() => {
+        api('/state').then(res => {
+          const v = res?.version ?? res?.state?.version
+          if (typeof v === 'string') setVersion(v)
+        }).catch(() => {})
+      }, [])
       return h(React.Fragment, null,
         h(StyleTag, null),
         h('div', { className: 'msc-page' },
+          h('h2', { className: 'msc-title' },
+            t('title'),
+            version ? h('span', { className: 'msc-title-version' }, `v${version}`) : null),
           h('div', { className: 'msc-tabs' },
             h(SegmentedTabs, { items, value: active, onChange: v => setActive(v), label: t('tabSessions') })),
           active === 'global'
-            ? h('div', { id: 'msc-panel-global', role: 'tabpanel' }, h(Panel, { onOpenTab: openTab }))
+            ? h('div', { id: 'msc-panel-global', role: 'tabpanel' }, h(Panel, { onOpenTab: openTab, version }))
             : h('div', { id: 'msc-panel-' + active, role: 'tabpanel' }, h(SessionEditor, { sessionId: active, onDone: () => {} }))))
     }
 

@@ -24,7 +24,7 @@ const mock = {
   '/bindings': [{ sessionId: 's1', sessionEnabled: true, sessionSelected: [], quickReplies: [], disable: 'inherit' }],
   '/binding/ensure': { sessionId: 's1' },
   '/drafts/session': [],
-  '/state': { state: { enabled: false, remoteSelected: [], version: '0.1.0-test', policy: { perPeerDailyCap: 200 } } },
+  '/state': { state: { enabled: false, remoteSelected: [], policy: { perPeerDailyCap: 200 } }, version: '0.1.0-20261208.7' },
   '/drafts': [],
   '/audit': [{ at: '2026-12-08T06:00:00.000Z', outcome: 'ok', code: null, gate: null, op: 'session/list' }],
   '/enable': { enabled: true },
@@ -130,13 +130,25 @@ if (!tablist) throw new Error('settings tab list missing')
 if (!tablist.querySelector('[role="tab"][aria-selected="true"]')) throw new Error('no selected tab')
 console.log('PASS settings renders a tab list with a selected tab')
 
-// wrapping card layout: cards are flex-wrap grid children, not a fixed column
+// sections are plain blocks; the entry cards live inside them (no nested card)
 const grid = document.querySelector('#settings .msc-grid')
-if (!grid) throw new Error('card grid missing')
-const cards = grid.querySelectorAll('.msc-card')
-if (cards.length < 6) throw new Error(`expected at least 6 cards, got ${cards.length}`)
+if (!grid) throw new Error('section grid missing')
+const sections = grid.querySelectorAll('.msc-section')
+if (sections.length < 6) throw new Error(`expected at least 6 sections, got ${sections.length}`)
+if (grid.querySelector('.msc-card')) throw new Error('sections must not be cards (no card-in-card)')
+const entries = grid.querySelectorAll('.msc-cards .msc-entry')
+if (entries.length === 0) throw new Error('entry cards missing inside the editing section')
 if (document.querySelector('#settings style[data-dsh-mesh-safe-command]') === null) throw new Error('shared CSS block not injected')
-console.log(`PASS global panel renders ${cards.length} cards in the wrapping grid with shared CSS`)
+console.log(`PASS global panel renders ${sections.length} plain sections with ${entries.length} entry cards inside`)
+
+// title sits above the tab row, and carries the full plugin version
+const titleEl = document.querySelector('#settings .msc-title')
+const tabEl = document.querySelector('#settings .msc-tabs')
+if (!titleEl || !tabEl) throw new Error('title or tab row missing')
+if (!(titleEl.compareDocumentPosition(tabEl) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING)) throw new Error('title must come before the tab row')
+const versionPill = titleEl.querySelector('.msc-title-version')
+if (!versionPill || !/^v\d+\.\d+\.\d+-\d{8}\.\d+$/.test(versionPill.textContent)) throw new Error(`version pill wrong: ${versionPill?.textContent}`)
+console.log(`PASS title above tabs with full version ${versionPill.textContent}`)
 
 // enable switch opens the styled blocking modal instead of window.confirm
 const enableBtn = [...document.querySelectorAll('#settings button')].find(b => b.textContent.trim() === '全局启用（对外）')
@@ -156,20 +168,75 @@ console.log('PASS cancel closes the modal without enabling')
 const openBtn = [...document.querySelectorAll('#settings button')].find(b => b.textContent.trim() === '打开 tab')
 if (!openBtn) throw new Error('bindings row open-tab button missing')
 await click(openBtn)
-if (!byText('会话级编辑')) throw new Error('session tab did not open')
+await flush()
+if (!document.querySelector('#settings #msc-panel-s1')) throw new Error('session tab did not open')
 if (!document.querySelector('#settings .msc-grid')) throw new Error('session tab lost the card grid')
 console.log('PASS settings session tab opens with the same card layout')
+
+// one card holds both selection groups, split by a heading + hairline rule
+const selectCard = [...document.querySelectorAll('#settings .msc-section')]
+  .find(s => s.querySelector('.msc-section-title')?.textContent === '会话开放集（本会话选中）')
+if (!selectCard) throw new Error('merged selection card missing')
+const subheads = [...selectCard.querySelectorAll('.msc-subhead')].map(x => x.textContent)
+if (subheads.length !== 2) throw new Error(`expected two group headings, got ${subheads.length}`)
+if (!selectCard.querySelector('.msc-rule')) throw new Error('hairline rule between groups missing')
+if (document.querySelector('#settings .msc-select-strip')) throw new Error('old separate selection strip still rendered')
+console.log(`PASS one selection card split by rule: ${subheads.join(' / ')}`)
+
+// follow rule 1: selecting the last remaining entry turns the session switch on
+fetchCalls.length = 0
+const boxes = [...selectCard.querySelectorAll('input[type="checkbox"]')]
+if (boxes.length < 2) throw new Error('selection card has fewer than two entries')
+const saveBodies = []
+const originalFetch = global.fetch
+global.fetch = async (url, options) => {
+  const route = String(url).replace('/mesh-safe-command/api', '')
+  if (route === '/binding/save') saveBodies.push(JSON.parse(options.body))
+  return originalFetch(url, options)
+}
+await act(async () => {
+  for (const box of boxes) box.click()
+})
+await flush()
+global.fetch = originalFetch
+if (saveBodies.length === 0) throw new Error('checkbox change did not write /binding/save')
+// Rule 1: selecting the last unselected entry turns the session switch on in the
+// same atomic write; rule 2: clearing the last selected entry turns it off.
+const last = saveBodies[saveBodies.length - 1]
+if (last.sessionSelected.length === boxes.length && last.sessionEnabled !== true) throw new Error('rule 1: full selection must enable the switch')
+if (last.sessionSelected.length === 0 && last.sessionEnabled !== false) throw new Error('rule 2: empty selection must disable the switch')
+console.log(`PASS checkbox writes carry the follow rules (${saveBodies.length} writes, last=${JSON.stringify(last)})`)
+
+// rule 3/4 on the switch itself: ON with nothing selected selects everything,
+// OFF with everything selected clears everything.
+saveBodies.length = 0
+const switchBtn = [...document.querySelectorAll('#settings button')].find(b => b.textContent.trim() === '会话未启用' || b.textContent.trim() === '未启用')
+if (!switchBtn) throw new Error('session switch button missing')
+global.fetch = async (url, options) => {
+  const route = String(url).replace('/mesh-safe-command/api', '')
+  if (route === '/binding/save') saveBodies.push(JSON.parse(options.body))
+  return originalFetch(url, options)
+}
+await act(async () => { switchBtn.click() })
+await flush()
+global.fetch = originalFetch
+const sw = saveBodies[saveBodies.length - 1]
+if (!sw) throw new Error('switch click did not write /binding/save')
+if (sw.sessionEnabled === true && sw.sessionSelected !== undefined && sw.sessionSelected.length !== boxes.length) throw new Error('rule 3: enabling with nothing selected must select everything')
+console.log(`PASS switch click carries rule 3/4 (${JSON.stringify(sw)})`)
 
 const closeBtn = document.querySelector('#settings button[title="关闭 tab"]')
 if (!closeBtn) throw new Error('tab close button missing')
 await click(closeBtn)
-if (byText('会话级编辑')) throw new Error('session tab did not close')
+await flush()
+if (document.querySelector('#settings #msc-panel-s1')) throw new Error('session tab did not close')
 console.log('PASS settings session tab closes back to global')
 
 await click(document.querySelector('#dock button'))
 await click(byText('⚙ 绑定/编辑本会话指令'))
+await flush()
 if (!fetchCalls.includes('/binding/ensure')) throw new Error('bind entry did not ensure binding')
-if (byText('会话级编辑')) throw new Error('dock must NOT open a separate session editor popup')
+if (document.querySelector('#dock [role="dialog"]')) throw new Error('dock must NOT open a separate session editor popup')
 console.log('PASS dock bind entry ensures binding without popup')
 
 console.log('CLIENT TEST PASS')

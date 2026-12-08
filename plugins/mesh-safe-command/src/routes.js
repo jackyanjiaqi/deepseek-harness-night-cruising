@@ -26,7 +26,9 @@ export function registerRoutes(ctx, service, log) {
           const route = url.pathname.replace('/mesh-safe-command/api', '') || '/'
           const body = req.method === 'POST' ? await readJson(req) : {}
           switch (route) {
-            case '/state': return json(200, { state: service.state() })
+            // `version` is the plugin's package version, read host-side; the client
+            // title shows it verbatim so a stale installed package is obvious.
+            case '/state': return json(200, { state: service.state(), version: service.version })
             case '/enable': return json(200, service.setEnabled(body.enabled))
             case '/remote-selected': return json(200, service.setRemoteSelected(body.ids ?? []))
             case '/policy': return json(200, service.policy())
