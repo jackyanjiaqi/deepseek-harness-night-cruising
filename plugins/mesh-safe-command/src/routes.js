@@ -53,7 +53,10 @@ export function registerRoutes(ctx, service, log) {
           }
         } catch (error) {
           log?.warn?.(`routes: ${error.message}`)
-          return json(500, { error: error.code || 'internal' })
+          // Validation failures carry their reasons so the client can show why
+          // a create/edit was refused (red text under the card).
+          const status = error.code === 'invalid' ? 400 : error.code === 'locked' ? 409 : 500
+          return json(status, { error: error.code || 'internal', reasons: error.reasons ?? [] })
         }
       },
     }), 'mesh-safe-command: panel routes')

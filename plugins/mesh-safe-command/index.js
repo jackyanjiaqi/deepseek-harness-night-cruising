@@ -64,7 +64,23 @@ export function apply(ctx, config = {}) {
   library.ensureSeeds()
 
   // ---- owner-plane service (client UI); never exposes raw text to agent tools ----
-  const allTextIds = () => library.list().filter(r => r.hasTextOutput && !r.deleted).map(r => r.id)
+  // Universe for the enable <-> selection rules: TEXT commands only. Functional
+  // commands (off-command-for-a-while / mesh-grant-no-credit) stay in the
+  // library and keep working, but they never count as a selectable member and
+  // never gate the switch (A3/rev10).
+  const isSelectable = r => r.hasTextOutput === true && r.command === 'response'
+  const allTextIds = () => library.list().filter(r => isSelectable(r) && !r.deleted).map(r => r.id)
+  /**
+   * Strip ids that are not live TEXT commands from a binding's selections (plus
+   * that session's own quick replies). Legacy stores may still carry the
+   * functional seed, and a selection larger than the universe would make the
+   * "all selected" rule impossible to fire.
+   */
+  const sanitiseBinding = b => {
+    if (!b) return b
+    const live = new Set([...allTextIds(), ...(b.quickReplies ?? []).map(q => qrNorm(q).id)])
+    return { ...b, sessionSelected: (b.sessionSelected ?? []).filter(id => live.has(id)) }
+  }
   // Session universe for the enable <-> selection closed loop (04 §3.3.1):
   // global text commands PLUS that session's quick replies, so newly added
   // quick replies join both the select-all and clear-all follow.
@@ -81,9 +97,75 @@ export function apply(ctx, config = {}) {
     const q = (b?.quickReplies ?? []).map(qrNorm).find(q => q.id === id)
     return q?.content ?? null
   }
+  const saveBindingImpl = (sessionId, patch) => {
+      const next = { ...patch }
+      const cur = bindings.get(sessionId) ?? {}
+      // The session universe (global text commands + THIS session's quick
+      // replies) is recomputed from the patched value, never from the stale
+      // one. Adding or deleting a quick reply therefore redefines "all" and
+      // re-evaluates the switch<->selection rules exactly once, atomically.
+      const nextQuickReplies = next.quickReplies !== undefined
+        ? next.quickReplies.map(qrNorm)
+        : (cur.quickReplies ?? []).map(qrNorm)
+      const universe = [...new Set([...allTextIds(), ...nextQuickReplies.map(q => q.id)])]
+      const total = universe.length
+      const pruned = (ids) => [...new Set(ids)].filter(id => universe.includes(id))
+
+      if (next.sessionSelected !== undefined) {
+        next.sessionSelected = pruned(next.sessionSelected)
+      }
+      // A deleted entry disappears from the selection too, so the remaining set
+      // is re-judged against the new total.
+      if (next.quickReplies !== undefined) {
+        next.sessionSelected = pruned(next.sessionSelected ?? cur.sessionSelected ?? [])
+      }
+      if (next.sessionSelected !== undefined) {
+        if (next.sessionSelected.length === 0) next.sessionEnabled = false
+        else if (total > 0 && next.sessionSelected.length === total) next.sessionEnabled = true
+      } else if (next.sessionEnabled !== undefined) {
+        const curSel = pruned(cur.sessionSelected ?? [])
+        if (next.sessionEnabled === true && curSel.length === 0) next.sessionSelected = universe
+        else if (next.sessionEnabled === false && total > 0 && curSel.length === total) next.sessionSelected = []
+      }
+      // Follow system: newly added quick replies default-select when the
+      // session is effectively enabled; the merged set then re-judges the two
+      // "full" rules once more.
+      if (next.quickReplies !== undefined) {
+        const oldIds = new Set((cur.quickReplies ?? []).map(qrNorm).map(q => q.id))
+        const newIds = nextQuickReplies.map(q => q.id).filter(id => !oldIds.has(id))
+        const enabled = effSessionEnabled({ ...cur, ...next, sessionEnabledFollowsGlobal: next.sessionEnabledFollowsGlobal ?? cur.sessionEnabledFollowsGlobal }, state.get())
+        if (newIds.length && enabled === true) {
+          const merged = [...new Set([...(next.sessionSelected ?? pruned(cur.sessionSelected ?? [])), ...newIds])]
+          next.sessionSelected = merged
+          if (total > 0 && merged.length === total) next.sessionEnabled = true
+        }
+      }
+      return bindings.set(sessionId, next)
+    }
+
+  /**
+   * A brand-new text command follows every session's switch: sessions that are
+   * effectively enabled select it immediately (and re-evaluate the two "full"
+   * rules), disabled sessions are left alone.
+   */
+  const adoptNewCommand = record => {
+    if (!(record.hasTextOutput === true && record.command === 'response')) return
+    const live = new Set(allTextIds())
+    for (const b of bindings.all()) {
+      if (effSessionEnabled(b, state.get()) !== true) continue
+      const next = [...new Set([...(b.sessionSelected ?? []), record.id])].filter(id => live.has(id) || (b.quickReplies ?? []).map(qrNorm).some(q => q.id === id))
+      saveBindingImpl(b.sessionId, { sessionSelected: next })
+    }
+  }
+
   const service = {
     version: readVersion(),
-    state: () => state.get(),
+    state: () => {
+      const s = state.get()
+      const live = new Set(allTextIds())
+      // Functional commands (off-command / untrust) never take part in enabling.
+      return { ...s, remoteSelected: (s.remoteSelected ?? []).filter(id => live.has(id)) }
+    },
     setEnabled(enabled) {
       const next = state.mutate(s => {
         s.enabled = enabled === true
@@ -98,7 +180,8 @@ export function apply(ctx, config = {}) {
     },
     setRemoteSelected(ids) {
       return state.mutate(s => {
-        s.remoteSelected = [...new Set(ids)]
+        const live = new Set(allTextIds())
+        s.remoteSelected = [...new Set(ids)].filter(id => live.has(id))
         // Atomic reverse follow: empty open set disables; full open set enables.
         const total = allTextIds().length
         if (s.remoteSelected.length === 0) s.enabled = false
@@ -110,63 +193,88 @@ export function apply(ctx, config = {}) {
     library: (opts) => library.list(opts),
     saveCommand(input) {
       const record = library.save(input)
-      // Follow system: a newly added command default-selects when global is enabled.
-      if (!input.id && state.get().enabled === true) {
-        state.mutate(st => { st.remoteSelected = [...new Set([...(st.remoteSelected ?? []), record.id])] })
+      if (!input.id) {
+        // Follow system: a newly added command default-selects when global is
+        // enabled, and every enabled session selects it as well.
+        if (record.hasTextOutput === true && record.command === 'response' && state.get().enabled === true) {
+          state.mutate(st => { st.remoteSelected = [...new Set([...(st.remoteSelected ?? []), record.id])] })
+        }
+        adoptNewCommand(record)
       }
       return record
     },
-    deleteCommand: (id) => library.softDelete(id),
-    bindings: () => bindings.all(),
-    binding: (sessionId) => { const b = bindings.get(sessionId); return b ? { ...b, sessionEnabledEffective: effSessionEnabled(b, state.get()) } : null },
-    ensureFirstBind: (sessionId) => bindings.ensureFirstBind(sessionId, { globalEnabled: state.get().enabled, globalSelected: state.get().remoteSelected }),
-    saveBinding(sessionId, patch) {
-      const next = { ...patch }
-      const cur = bindings.get(sessionId) ?? {}
-      // Universe evaluated AFTER the patch so a quick reply added in the same
-      // call counts toward the session's total.
-      const universe = sessionIds(sessionId)
-      const total = universe.length
-      if (next.sessionSelected !== undefined) {
-        if (next.sessionSelected.length === 0) next.sessionEnabled = false
-        else if (total > 0 && next.sessionSelected.length === total) next.sessionEnabled = true
-      } else if (next.sessionEnabled !== undefined) {
-        const curSel = cur.sessionSelected ?? []
-        if (next.sessionEnabled === true && curSel.length === 0) next.sessionSelected = universe
-        else if (next.sessionEnabled === false && total > 0 && curSel.length === total) next.sessionSelected = []
+    deleteCommand: (id) => {
+      const record = library.softDelete(id)
+      // A deleted command leaves every open set, so the counts stay consistent
+      // and the follow rules re-evaluate against the new total.
+      state.mutate(s => {
+        s.remoteSelected = (s.remoteSelected ?? []).filter(x => x !== id)
+        const total = allTextIds().length
+        if (s.remoteSelected.length === 0) s.enabled = false
+        else if (total > 0 && s.remoteSelected.length === total) s.enabled = true
+      })
+      for (const b of bindings.all()) {
+        if (!(b.sessionSelected ?? []).includes(id)) continue
+        bindings.set(b.sessionId, { sessionSelected: (b.sessionSelected ?? []).filter(x => x !== id) })
       }
-      // Follow system: newly added quick replies default-select when the
-      // session is enabled.
-      if (next.quickReplies !== undefined) {
-        const oldIds = new Set((cur.quickReplies ?? []).map(qrNorm).map(q => q.id))
-        const newIds = next.quickReplies.map(qrNorm).map(q => q.id).filter(id => !oldIds.has(id))
-        const enabled = effSessionEnabled({ ...cur, ...next, sessionEnabledFollowsGlobal: next.sessionEnabledFollowsGlobal ?? cur.sessionEnabledFollowsGlobal }, state.get())
-        if (newIds.length && enabled === true) {
-          const merged = [...new Set([...(next.sessionSelected ?? cur.sessionSelected ?? []), ...newIds])]
-          next.sessionSelected = merged
-          // Closed loop: the merged selection may now cover the whole session
-          // universe (commands + quick replies) -> enable follows ON.
-          const universe = [...new Set([...allTextIds(), ...next.quickReplies.map(qrNorm).map(q => q.id)])]
-          if (universe.length > 0 && merged.length === universe.length) next.sessionEnabled = true
-        }
-      }
-      return bindings.set(sessionId, next)
+      return record
     },
+    bindings: () => bindings.all().map(b => sanitiseBinding(b)),
+    binding: (sessionId) => {
+      const b = bindings.get(sessionId)
+      return b ? sanitiseBinding({ ...b, sessionEnabledEffective: effSessionEnabled(b, state.get()) }) : null
+    },
+    ensureFirstBind: (sessionId) => {
+      const binding = bindings.ensureFirstBind(sessionId, { globalEnabled: state.get().enabled, globalSelected: state.get().remoteSelected })
+      // Rebinding a session takes its own drafts back from the global area.
+      drafts.rebindToSession(sessionId)
+      return binding
+    },
+    saveBinding: (sessionId, patch) => saveBindingImpl(sessionId, patch),
     deleteBinding: (sessionId) => {
       const binding = bindings.delete(sessionId)
-      if (binding) drafts.orphanFromSession(sessionId, (binding.quickReplies ?? []).map(q => qrNorm(q).content))
+      // Unbind moves every editable card of the session into the global draft
+      // area as a complete copy (title + content), losing the binding only.
+      if (binding) drafts.orphanFromSession(sessionId, (binding.quickReplies ?? []).map(q => qrNorm(q)))
       return binding
     },
     drafts: (opts) => drafts.list(opts),
-    draftsForSession: (sessionId) => drafts.listForSession(sessionId),
-    saveDraft: (input) => drafts.save(input),
+    saveDraft: (input) => {
+      const kind = input.kind === 'command' ? 'command' : 'quick-reply'
+      // Functional commands are fixed labels: they never enter the draft area.
+      if (kind === 'command' && input.sourceId) {
+        const record = library.get(input.sourceId)
+        if (record && record.command !== 'response') return null
+      }
+      // Blank cards are never stored: the save degrades to a delete.
+      return drafts.save({ ...input, kind })
+    },
     deleteDraft: (id) => drafts.softDelete(id),
+    deleteDraftByKey: (key) => drafts.deleteByKey(key),
+    draftsForSession: (sessionId) => drafts.listForSession(sessionId),
     bindDraft: (draftId, sessionId) => drafts.bind(draftId, sessionId),
     applyDraft: (draftId) => {
       const draft = drafts.get(draftId)
       if (!draft) return null
-      const binding = bindings.ensureFirstBind(draft.boundSessionId, { globalEnabled: state.get().enabled, globalSelected: state.get().remoteSelected })
-      bindings.set(draft.boundSessionId, { quickReplies: [...(binding.quickReplies ?? []).map(qrNorm), { title: draft.title, content: draft.text }] })
+      if (draft.kind === 'command') {
+        // A command draft becomes a real library command, then leaves the area.
+        const record = library.save({ title: draft.title, text: draft.text, command: 'response', hasTextOutput: true })
+        // Same default-selection rule as a fresh command: enabled -> selected.
+        if (state.get().enabled === true) {
+          state.mutate(st => { st.remoteSelected = [...new Set([...(st.remoteSelected ?? []), record.id])] })
+        }
+        adoptNewCommand(record)
+        drafts.markApplied(draftId)
+        return draft
+      }
+      const sessionId = draft.boundSessionId
+      // An unbound quick-reply draft has no session to land in: keep it as a draft.
+      if (!sessionId) return null
+      const binding = bindings.ensureFirstBind(sessionId, { globalEnabled: state.get().enabled, globalSelected: state.get().remoteSelected })
+      const quickReplies = [...(binding.quickReplies ?? []).map(qrNorm), { id: 'qr_' + Math.random().toString(36).slice(2, 8), title: draft.title, content: draft.text }]
+      // Route through saveBinding so the switch <-> selection rules re-run: an
+      // applied card joins the selection when the session is enabled.
+      saveBindingImpl(sessionId, { quickReplies })
       drafts.markApplied(draftId)
       return draft
     },

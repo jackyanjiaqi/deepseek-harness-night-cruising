@@ -50,8 +50,9 @@ test('conformance: doc rules stay wired (single switch, qr shape, tabs, follow)'
   // 单一会话开关：UI 不再有 force-off 开关（仅服务端遗留字段）
   const forceOffUi = /force-off/.test(client.split('SessionEditor')[1] ?? '')
   if (forceOffUi) throw new Error('force-off UI leaked back into SessionEditor')
-  // 快捷回复结构 {id,title,content}
-  if (!client.includes('content: newQrContent.trim()')) throw new Error('quick reply add must send {title,content}')
+  // 快捷回复结构 {id,title,content}：编辑态卡片提交时补全 id/title/content
+  if (!/content: qrEdit\.text\.trim\(\)/.test(client)) throw new Error('quick reply commit must send {id,title,content}')
+  if (!client.includes("title: qrEdit.title.trim()")) throw new Error('quick reply commit must send a trimmed title')
   // 设置 tabs 用 DSH SegmentedTabs 原语
   if (!client.includes('SegmentedTabs')) throw new Error('settings must use SegmentedTabs')
   // 跟随：有效开关（会话未手动=跟随全局）

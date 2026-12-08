@@ -202,7 +202,9 @@ test('host: applyDraft promotes a session draft into quickReplies', () => {
   service.applyDraft(draft.id)
   const binding = service.binding('s1')
   assert.ok(binding.quickReplies.some(q => (q.content ?? q) === 'draft-body'))
-  assert.equal(service.drafts().find(d => d.id === draft.id).applied, true)
+  // Applying consumes the draft: it no longer lists in the draft area.
+  assert.equal(service.drafts().some(d => d.id === draft.id), false)
+  assert.equal(service.drafts({ includeDeleted: true }).find(d => d.id === draft.id).applied, true)
 })
 
 test('host: session/list returns bound quickReplies alongside open-set items', () => {
@@ -338,4 +340,266 @@ test('host: switch rules per doc 04 §2.1.1 / §3.3.1', () => {
   const b = service.binding('s1')
   assert.deepEqual(b.sessionSelected, ids, 'first bind copies global selected')
   assert.equal(b.sessionEnabled, true, 'first bind sessionEnabled follows global')
+})
+
+test('session follow rules re-evaluate when a card is added or deleted', () => {
+  const { service } = setup()
+  const sid = 's-follow'
+  service.setEnabled(true)
+  service.setRemoteSelected(service.library().filter(r => r.hasTextOutput).map(r => r.id))
+  service.ensureFirstBind(sid)
+  const all = service.library().filter(r => r.hasTextOutput && !r.deleted).map(r => r.id)
+
+  // Fully selected -> switch ON.
+  service.saveBinding(sid, { sessionSelected: all })
+  assert.equal(service.binding(sid).sessionEnabled, true)
+
+  // Add one quick reply: the universe grows by one, the selection does not
+  // cover it, so the "all" rule no longer holds.
+  service.saveBinding(sid, { quickReplies: [{ id: 'qr_x', title: 'x', content: 'x' }] })
+  const afterAdd = service.binding(sid)
+  assert.equal(afterAdd.sessionSelected.includes('qr_x'), true, 'new card is default-selected when enabled')
+  assert.equal(afterAdd.sessionSelected.length, all.length + 1)
+  assert.equal(afterAdd.sessionEnabled, true)
+
+  // Deleting the last unselected card re-saturates the selection -> ON again.
+  service.saveBinding(sid, { quickReplies: [] })
+  const afterDelete = service.binding(sid)
+  assert.equal(afterDelete.sessionSelected.includes('qr_x'), false, 'deleted card leaves the selection')
+  assert.equal(afterDelete.sessionSelected.length, all.length)
+
+  // Clearing everything turns the switch OFF (rule 2).
+  service.saveBinding(sid, { sessionSelected: [] })
+  assert.equal(service.binding(sid).sessionEnabled, false)
+})
+
+test('functional commands never join the four rules (kept in the library)', () => {
+  const { service } = setup()
+  const textIds = service.library().filter(r => r.hasTextOutput && r.command === 'response').map(r => r.id)
+  const off = service.library().find(r => r.command === 'off-command-for-a-while')
+  assert.ok(off, 'the off-command seed must stay in the library')
+
+  // Selecting every text command turns the switch on; the functional command is
+  // not part of the universe, so it cannot block the "all selected" rule.
+  service.setEnabled(true)
+  service.setRemoteSelected(textIds)
+  assert.equal(service.state().enabled, true)
+  assert.deepEqual(service.state().remoteSelected.sort(), [...textIds].sort())
+  assert.equal(service.state().remoteSelected.includes(off.id), false)
+
+  // Even if a stale write carries the functional id, the surface strips it.
+  service.setRemoteSelected([...textIds, off.id])
+  assert.equal(service.state().remoteSelected.includes(off.id), false)
+
+  // Session level: same universe.
+  const sid = 's-functional'
+  service.ensureFirstBind(sid)
+  service.saveBinding(sid, { sessionSelected: [...textIds, off.id] })
+  const b = service.binding(sid)
+  assert.equal(b.sessionSelected.includes(off.id), false)
+  assert.equal(b.sessionSelected.length, textIds.length)
+  assert.equal(b.sessionEnabled, true)
+})
+
+test('drafts are keyed edit-state backups (overwrite, cancel, rebind, apply)', () => {
+  const { service } = setup()
+  // Same key overwrites instead of piling up copies.
+  service.saveDraft({ key: 'new:command', kind: 'command', title: 'a', text: '1' })
+  service.saveDraft({ key: 'new:command', kind: 'command', title: 'b', text: '2' })
+  const list = service.drafts()
+  assert.equal(list.length, 1)
+  assert.equal(list[0].title, 'b')
+
+  // Cancelling an edit drops the draft.
+  service.deleteDraftByKey('new:command')
+  assert.equal(service.drafts().length, 0)
+
+  // A command draft applies into the library and leaves the area.
+  const draft = service.saveDraft({ key: 'new:command', kind: 'command', title: 'from-draft', text: 'body' })
+  service.applyDraft(draft.id)
+  assert.ok(service.library().some(r => r.title === 'from-draft'))
+  assert.equal(service.drafts().some(d => d.id === draft.id), false)
+
+  // Unbind then rebind: the session's own quick-reply draft comes back to it.
+  service.ensureFirstBind('s-rb')
+  service.saveDraft({ key: 'qr:qr_x', kind: 'quick-reply', sourceId: 'qr_x', sourceSessionId: 's-rb', boundSessionId: 's-rb', title: 't', text: 'c' })
+  service.deleteBinding('s-rb')
+  assert.equal(service.draftsForSession('s-rb').length, 0, 'unbinding drops the session binding')
+  service.ensureFirstBind('s-rb')
+  assert.equal(service.draftsForSession('s-rb').length, 1, 'rebinding brings its drafts back')
+})
+
+test('functional commands never enter the draft area', () => {
+  const { service } = setup()
+  const off = service.library().find(r => r.command === 'off-command-for-a-while')
+  const saved = service.saveDraft({ key: 'cmd:' + off.id, kind: 'command', sourceId: off.id, title: '禁用指令', text: '' })
+  assert.equal(saved, null)
+  assert.equal(service.drafts().length, 0)
+})
+
+test('a completely blank draft is never stored (saving it equals deleting)', () => {
+  const { service } = setup()
+  // Blank save on an empty area: nothing appears.
+  assert.equal(service.saveDraft({ key: 'new:command', kind: 'command', title: '', text: '   ' }), null)
+  assert.equal(service.drafts().length, 0)
+
+  // Blank save on an existing draft removes it.
+  service.saveDraft({ key: 'new:command', kind: 'command', title: 't', text: 'c' })
+  assert.equal(service.drafts().length, 1)
+  assert.equal(service.saveDraft({ key: 'new:command', kind: 'command', title: '', text: '' }), null)
+  assert.equal(service.drafts().length, 0)
+
+  // Only one of the two fields being present still counts as a real draft.
+  service.saveDraft({ key: 'new:command', kind: 'command', title: '', text: 'body-only' })
+  assert.equal(service.drafts().length, 1)
+})
+
+test('applying a quick-reply draft follows the switch (enable -> selected, full -> on)', () => {
+  const { service } = setup()
+  const sid = 's-apply'
+  service.setEnabled(true)
+  const texts = service.library().filter(r => r.hasTextOutput && r.command === 'response').map(r => r.id)
+  service.setRemoteSelected(texts)
+  service.ensureFirstBind(sid)
+  service.saveBinding(sid, { sessionSelected: texts })
+  assert.equal(service.binding(sid).sessionEnabled, true)
+
+  const draft = service.saveDraft({ key: 'new:qr:' + sid, kind: 'quick-reply', boundSessionId: sid, sourceSessionId: sid, title: 'd', text: 'body' })
+  service.applyDraft(draft.id)
+  const b = service.binding(sid)
+  const applied = b.quickReplies[b.quickReplies.length - 1]
+  assert.equal(applied.title, 'd')
+  // The applied card is selected (the session is enabled) and the switch stays on
+  // because the new universe is fully covered again.
+  assert.ok(b.sessionSelected.includes(applied.id), 'applied card must join the selection when enabled')
+  assert.equal(b.sessionEnabled, true)
+
+  // With the switch off, the applied card is not selected and the switch stays off.
+  const sid2 = 's-apply-off'
+  service.ensureFirstBind(sid2)
+  service.saveBinding(sid2, { sessionEnabled: false })
+  const draft2 = service.saveDraft({ key: 'new:qr:' + sid2, kind: 'quick-reply', boundSessionId: sid2, sourceSessionId: sid2, title: 'e', text: 'body2' })
+  service.applyDraft(draft2.id)
+  const b2 = service.binding(sid2)
+  const applied2 = b2.quickReplies[b2.quickReplies.length - 1]
+  assert.equal(b2.sessionSelected.includes(applied2.id), false)
+  assert.equal(b2.sessionEnabled, false)
+})
+
+test('a newly created command (or command draft) joins every enabled session selection', () => {
+  const { service } = setup()
+  const sid = 's-adopt'
+  service.setEnabled(true)
+  const texts = service.library().filter(r => r.hasTextOutput && r.command === 'response').map(r => r.id)
+  service.setRemoteSelected(texts)
+  service.ensureFirstBind(sid)
+  service.saveBinding(sid, { sessionSelected: texts })
+  assert.equal(service.binding(sid).sessionEnabled, true)
+
+  // Direct create: the session selects the new command and stays fully covered.
+  const created = service.saveCommand({ title: 'new-cmd', text: 'body', command: 'response', hasTextOutput: true })
+  const afterCreate = service.binding(sid)
+  assert.ok(afterCreate.sessionSelected.includes(created.id), 'created command must join the enabled session')
+  assert.equal(afterCreate.sessionEnabled, true)
+
+  // Same through a command draft.
+  const draft = service.saveDraft({ key: 'new:command', kind: 'command', title: 'from-draft', text: 'body2' })
+  service.applyDraft(draft.id)
+  const fromDraft = service.library().find(r => r.title === 'from-draft')
+  const afterDraft = service.binding(sid)
+  assert.ok(fromDraft)
+  assert.ok(afterDraft.sessionSelected.includes(fromDraft.id), 'applied command draft must join the enabled session')
+  assert.equal(afterDraft.sessionEnabled, true)
+  assert.ok(service.state().remoteSelected.includes(fromDraft.id), 'globally enabled -> also in the global open set')
+})
+
+test('an unbound quick-reply draft cannot be applied (stays a draft)', () => {
+  const { service } = setup()
+  const draft = service.saveDraft({ key: 'qr:orphan', kind: 'quick-reply', sourceId: 'orphan', title: 't', text: 'c' })
+  assert.ok(draft)
+  assert.equal(service.applyDraft(draft.id), null)
+  assert.equal(service.drafts().some(d => d.id === draft.id), true)
+})
+
+test('a settled draft is not auto-restored; an open edit draft is', () => {
+  const { service } = setup()
+  const cmd = service.library().find(r => r.condition === undefined && r.command === 'response')
+  // Open edit (autosave): settled=false.
+  const open = service.saveDraft({ key: 'cmd:' + cmd.id, kind: 'command', sourceId: cmd.id, title: '还在编辑', text: 'x', settled: false })
+  assert.equal(open.settled, false)
+  // Resolved edit (tab switch / explicit save): settled=true.
+  const settled = service.saveDraft({ key: 'cmd:' + cmd.id, kind: 'command', sourceId: cmd.id, title: '已结算', text: 'x', settled: true })
+  assert.equal(settled.settled, true)
+  assert.equal(service.drafts().length, 1, 'the same key keeps one draft')
+})
+
+test('editing a command updates the text the quick list later returns', () => {
+  const { service } = setup()
+  const seed = service.library().find(r => r.title === '提交产物')
+  assert.ok(seed, 'seed command missing')
+  const edited = service.saveCommand({ id: seed.id, title: seed.title, text: '这是编辑后的正文' })
+  assert.equal(edited.text, '这是编辑后的正文')
+  // The library read that the composer menu uses returns the new text.
+  const again = service.library().find(r => r.id === seed.id)
+  assert.equal(again.text, '这是编辑后的正文')
+  // session/list still issues the same command id, so the next menu open shows the new body.
+  service.setEnabled(true)
+  service.setRemoteSelected([seed.id])
+  service.ensureFirstBind('s-edit')
+  service.saveBinding('s-edit', { sessionSelected: [seed.id] })
+  const items = service.sessionMenu('s-edit').items
+  assert.equal(items.find(i => i.id === seed.id).title, seed.title)
+})
+
+test('remote invoke sends the CURRENT text, so an edit between calls changes the text', async () => {
+  const ctx = fakeCtx({ accountMesh: fakeAccountMesh() })
+  const dir = tmpdir()
+  const sent = []
+  const host = apply(ctx, {
+    dataDir: dir,
+    encryptAtRest: false,
+    seams: { submit: (sessionId, text) => { sent.push({ sessionId, text }) } },
+  })
+  const { service, accountMesh } = { service: ctx.get('meshSafeCommand'), accountMesh: ctx.get('accountMesh') }
+  void host
+  const seedTitle = '提交产物'
+  const seed = service.library().find(r => r.title === seedTitle)
+  assert.ok(seed)
+
+  // Enable globally and for a bound session, then let a peer list the commands.
+  service.setEnabled(true)
+  service.setRemoteSelected([seed.id])
+  service.ensureFirstBind('s-remote')
+  service.saveBinding('s-remote', { sessionEnabled: true, sessionSelected: [seed.id] })
+
+  const peer = { peer: { deviceId: 'dev-remote', accountDomain: 'same' }, deviceId: 'dev-remote' }
+  const list1 = await accountMesh.ops['safe-command/session/list']({ sessionId: 's-remote' }, peer)
+  assert.equal(list1.ok, true, JSON.stringify(list1))
+  // The wire item carries the one-time code + title; `subject` stays host-side.
+  const first = list1.result.items.find(i => i.title === seedTitle)
+  assert.ok(first, 'the command must be listed')
+  const call1 = await accountMesh.ops['safe-command/session/invoke']({ sessionId: 's-remote', command: 'response', messageid: first.messageid }, peer)
+  assert.equal(call1.ok, true, JSON.stringify(call1))
+  await new Promise(r => setTimeout(r, 0))
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].text, seed.text, 'first call sends the original body')
+
+  // Local edit between the two remote calls.
+  service.saveCommand({ id: seed.id, title: seed.title, text: '编辑后的新正文' })
+
+  // The remote lists again (a fresh one-time code) and invokes again.
+  const list2 = await accountMesh.ops['safe-command/session/list']({ sessionId: 's-remote' }, peer)
+  const second = list2.result.items.find(i => i.title === seedTitle)
+  assert.ok(second && second.messageid !== first.messageid, 'a new one-time code is issued')
+  const call2 = await accountMesh.ops['safe-command/session/invoke']({ sessionId: 's-remote', command: 'response', messageid: second.messageid }, peer)
+  assert.equal(call2.ok, true, JSON.stringify(call2))
+  await new Promise(r => setTimeout(r, 0))
+  assert.equal(sent.length, 2)
+  assert.equal(sent[1].text, '编辑后的新正文', 'second call sends the edited body')
+  assert.notEqual(sent[0].text, sent[1].text)
+
+  // The consumed first code cannot be replayed.
+  const replay = await accountMesh.ops['safe-command/session/invoke']({ sessionId: 's-remote', command: 'response', messageid: first.messageid }, peer)
+  assert.equal(replay.ok, false)
+  assert.equal(replay.err.code, ERR.WRONG_PARAMETERS)
 })

@@ -78,15 +78,25 @@ test('library: seeds + locked off-command + soft delete', () => {
   const library = new Library(store)
   library.ensureSeeds()
   const list = library.list()
-  assert.equal(list.length, SEED_COMMANDS.length + 1)
+  // 9 response seeds + 禁用指令 + 不信任指令
+  assert.equal(list.length, SEED_COMMANDS.length + 2)
   const off = list.find(r => r.command === KIND.OFF_COMMAND)
   assert.equal(off.locked, true)
   assert.throws(() => library.save({ id: off.id, title: 'x' }), /locked/)
   assert.throws(() => library.softDelete(off.id), /locked/)
+  // Seed response commands are editable defaults that can never be deleted.
   const resp = list.find(r => r.command === KIND.RESPONSE)
-  library.softDelete(resp.id)
-  assert.equal(library.list().length, SEED_COMMANDS.length)
-  assert.equal(library.list({ includeDeleted: true }).length, SEED_COMMANDS.length + 1)
+  assert.equal(resp.seed, true)
+  assert.throws(() => library.softDelete(resp.id), /seed/)
+  // A user-created command is deletable.
+  const own = library.save({ title: 'own', text: 'own-text', command: 'response', hasTextOutput: true })
+  assert.equal(library.list().length, SEED_COMMANDS.length + 3)
+  library.softDelete(own.id)
+  assert.equal(library.list().length, SEED_COMMANDS.length + 2)
+  // Functional commands are documentation labels: never editable.
+  const untrust = list.find(r => r.command === KIND.UNTRUST)
+  assert.ok(untrust, 'untrust seed must exist')
+  assert.throws(() => library.save({ id: untrust.id, title: 'x' }), /locked|functional/)
 })
 
 test('bindings: first bind follows global + copies selected; remote gate', () => {
@@ -206,4 +216,102 @@ test('store: audit rotates and compresses past the line cap', () => {
   assert.ok(remaining.length <= 5, 'active audit truncated after rotation')
   const decompressed = zlib.gunzipSync(fs.readFileSync(store.auditFile() + '.1.gz')).toString('utf8')
   assert.ok(decompressed.includes('"n":0'), 'rotated content preserved')
+})
+
+test('library rejects an invalid command with reasons (03 §2)', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const lib = new Library(store)
+  lib.ensureSeeds()
+  for (const bad of [
+    { title: '', text: 'x' },
+    { title: 'x'.repeat(61), text: 'x' },
+    { title: 'ok', text: '' },
+    { title: 'ok', text: 'x'.repeat(2001) },
+    { title: 'ok', text: 'bad\u0000text' },
+  ]) {
+    let code = null
+    try { lib.save({ ...bad, command: 'response', hasTextOutput: true }) } catch (error) { code = error.code }
+    assert.equal(code, 'invalid', `expected invalid for ${JSON.stringify(bad).slice(0, 40)}`)
+  }
+  const ok = lib.save({ title: 'good', text: 'body', command: 'response', hasTextOutput: true })
+  assert.equal(ok.title, 'good')
+})
+
+test('unbind keeps a complete draft copy of every quick reply', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const drafts = new Drafts(store)
+  drafts.orphanFromSession('s1', [{ id: 'qr_a', title: 't-a', content: 'c-a' }])
+  const list = drafts.list()
+  assert.equal(list.length, 1)
+  assert.equal(list[0].title, 't-a')
+  assert.equal(list[0].text, 'c-a')
+  assert.equal(list[0].boundSessionId, null)
+})
+
+
+test('library: seed flag is backfilled for stores seeded before the flag existed', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const now = new Date().toISOString()
+  // A pre-flag store: seeds written without `seed`, plus one user command.
+  store.write('commands', {
+    version: 1,
+    seeded: true,
+    records: [
+      ...['继续', '给我结论'].map((title, i) => ({ id: 'cmd_old' + i, command: 'response', title, text: title, hasTextOutput: true, locked: false, requireCode: true, createdAt: now, updatedAt: now, deleted: false })),
+      { id: 'cmd_own', command: 'response', title: '我的指令', text: 'x', hasTextOutput: true, locked: false, requireCode: true, createdAt: now, updatedAt: now, deleted: false },
+      { id: 'cmd_off', command: 'off-command-for-a-while', title: '禁用指令', text: '', hasTextOutput: false, locked: true, requireCode: false, createdAt: now, updatedAt: now, deleted: false },
+    ],
+  })
+  const library = new Library(store)
+  library.ensureSeeds()
+  const byId = Object.fromEntries(library.list({ includeDeleted: true }).map(r => [r.id, r]))
+  assert.equal(byId.cmd_old0.seed, true)
+  assert.equal(byId.cmd_old1.seed, true)
+  assert.equal(byId.cmd_off.seed, true)
+  assert.equal(byId.cmd_own.seed, undefined, 'a user command stays deletable')
+  assert.throws(() => library.softDelete('cmd_old0'), /seed/)
+  library.softDelete('cmd_own')
+})
+
+test('drafts: blank records are dropped and never listed', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const drafts = new Drafts(store)
+  assert.equal(drafts.save({ key: 'new:command', kind: 'command', title: '', text: '' }), null)
+  assert.equal(drafts.list().length, 0)
+  // A legacy blank record on disk is hidden and treated as deleted.
+  store.write('drafts', { version: 2, records: [{ id: 'drf_old', key: 'new:command', title: '  ', text: ' ', deleted: false }] })
+  assert.equal(drafts.list().length, 0)
+  assert.equal(drafts.list({ includeDeleted: true }).length, 1)
+})
+
+test('library: an already-seeded store gains the missing untrust seed exactly once', () => {
+  const store = tmpStore({ encryptAtRest: false })
+  const now = new Date().toISOString()
+  // A profile seeded before the untrust command existed.
+  store.write('commands', {
+    version: 1,
+    seeded: true,
+    records: [
+      { id: 'cmd_a', command: 'response', title: '继续', text: '继续', hasTextOutput: true, locked: false, requireCode: true, createdAt: now, updatedAt: now, deleted: false },
+      { id: 'cmd_off', command: 'off-command-for-a-while', title: '禁用指令', text: '', hasTextOutput: false, locked: true, requireCode: false, createdAt: now, updatedAt: now, deleted: false },
+    ],
+  })
+  const library = new Library(store)
+  library.ensureSeeds()
+  const untrust = library.list().filter(r => r.command === 'mesh-grant-no-credit')
+  assert.equal(untrust.length, 1, 'the untrust seed is added once')
+  assert.equal(untrust[0].title, '不信任指令')
+  assert.equal(untrust[0].locked, true)
+  assert.equal(untrust[0].seed, true)
+
+  // Idempotent: another activation does not duplicate it.
+  library.ensureSeeds()
+  assert.equal(library.list().filter(r => r.command === 'mesh-grant-no-credit').length, 1)
+  // A user-deleted seed stays deleted.
+  store.write('commands', {
+    version: 1, seeded: true,
+    records: [{ id: 'cmd_off', command: 'off-command-for-a-while', title: '禁用指令', text: '', hasTextOutput: false, locked: true, deleted: true }],
+  })
+  library.ensureSeeds()
+  assert.equal(library.list().some(r => r.command === 'off-command-for-a-while'), false, 'a deleted seed is not resurrected')
 })

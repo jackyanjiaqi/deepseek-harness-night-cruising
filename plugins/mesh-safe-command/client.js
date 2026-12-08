@@ -50,7 +50,7 @@ window.__ModuleLoader__.load({
         cardAudit: '调用案底',
         cardSession: '会话级编辑',
         enabled: '已启用',
-        disabled: '未启用',
+        disabled: '不启用',
         selectedCount: '选中',
         empty: '（空）',
         noBinding: '（未绑定）',
@@ -64,6 +64,32 @@ window.__ModuleLoader__.load({
         apply: '应用',
         delete: '删除',
         unbind: '解绑（内容迁入草稿区）',
+        saveDraft: '保存为草稿',
+        create: '确定创建',
+        saveChanges: '确定保存',
+        addQuickReply: '新增快捷回复',
+        reasonTitleEmpty: '标题不能为空',
+        reasonTitleTooLong: '标题最多 60 字',
+        reasonTextEmpty: '内容不能为空',
+        reasonTextTooLong: '内容最多 2000 字',
+        reasonTextControl: '内容不能含控制字符',
+        draftsTitle2: '草稿区',
+        unbindHint: '解绑后，本会话的可编辑卡片会作为完整副本进入全局草稿区。',
+        cmdType: '指令类型',
+        keyLabel: '键',
+        typeResponse: '快捷回复 · 文本输出',
+        typeOff: '禁用指令 · 功能',
+        typeUntrust: '不信任指令 · 功能',
+        usageOff: '用法：远端调用时携带目标会话 sessionid，锁死该会话的对外调用能力（默认最长 3 天），到期自动恢复。',
+        usageUntrust: '用法：远端携带 accountid 与 deviceid 调用，本机持久断开该设备信任链；发起端仍保留对本机的信任。',
+        cardFunctionalDocs: '功能指令说明',
+        fromDraft: '从草稿区创建',
+        more: '更多 >>',
+        restoreEdit: '恢复编辑',
+        draftGlobal: '全局草稿',
+        draftSession: '本会话草稿',
+        draftFrom: '来自会话',
+        autoSaved: '编辑中已自动保存草稿',
         sessionEnabled: '会话启用',
         sessionEnableHint: '会话开关独立：全局启用关闭不影响本会话；只门控远端调用，本机下拉/斜线不受影响。',
         sessionOpenSet: '开放集（本会话选中）',
@@ -126,6 +152,32 @@ window.__ModuleLoader__.load({
         apply: 'Apply',
         delete: 'Delete',
         unbind: 'Unbind (content moves to drafts)',
+        saveDraft: 'Save as draft',
+        create: 'Create',
+        saveChanges: 'Save changes',
+        addQuickReply: 'New quick reply',
+        reasonTitleEmpty: 'Title is required',
+        reasonTitleTooLong: 'Title must be at most 60 characters',
+        reasonTextEmpty: 'Content is required',
+        reasonTextTooLong: 'Content must be at most 2000 characters',
+        reasonTextControl: 'Content must not contain control characters',
+        draftsTitle2: 'Drafts',
+        unbindHint: 'Unbinding moves this session\'s editable cards into the global draft area as full copies.',
+        cmdType: 'Type',
+        keyLabel: 'Key',
+        typeResponse: 'Quick reply · text output',
+        typeOff: 'Off-command · functional',
+        typeUntrust: 'Untrust · functional',
+        usageOff: 'Usage: a remote call carries the target session id and locks that session\'s outbound invocation for a bounded time (3 days by default), restoring automatically.',
+        usageUntrust: 'Usage: a remote call carries accountid + deviceid; this host permanently revokes that device\'s trust while the caller keeps trusting this host.',
+        cardFunctionalDocs: 'Functional commands',
+        fromDraft: 'Create from draft',
+        more: 'More >>',
+        restoreEdit: 'Restore edit',
+        draftGlobal: 'Global draft',
+        draftSession: 'Session draft',
+        draftFrom: 'From session',
+        autoSaved: 'Draft auto-saved while editing',
         sessionEnabled: 'Session enabled',
         sessionEnableHint: 'Independent of the global switch: turning global off does not affect this session. It gates remote invocation only; the local dropdown/slash stay available.',
         sessionOpenSet: 'Open set (selected in this session)',
@@ -188,6 +240,32 @@ window.__ModuleLoader__.load({
         apply: '適用',
         delete: '削除',
         unbind: '紐付け解除（内容は草稿へ）',
+        saveDraft: '下書きとして保存',
+        create: '作成する',
+        saveChanges: '保存する',
+        addQuickReply: 'クイック返信を追加',
+        reasonTitleEmpty: 'タイトルは必須です',
+        reasonTitleTooLong: 'タイトルは60文字以内です',
+        reasonTextEmpty: '内容は必須です',
+        reasonTextTooLong: '内容は2000文字以内です',
+        reasonTextControl: '内容に制御文字は使えません',
+        draftsTitle2: '草稿エリア',
+        unbindHint: '紐付けを解除すると、このセッションの編集可能カードは完全なコピーとしてグローバル草稿エリアへ移ります。',
+        cmdType: '種類',
+        keyLabel: 'キー',
+        typeResponse: 'クイック返信 · テキスト出力',
+        typeOff: '無効化指令 · 機能',
+        typeUntrust: '不信任指令 · 機能',
+        usageOff: '用法：リモート呼び出しに対象セッションIDを伴い、そのセッションの对外呼び出しを一定期間（既定3日）ロックします。期限で自動復帰します。',
+        usageUntrust: '用法：リモートが accountid と deviceid を伴って呼び出すと、本機はその端末の信頼を恒久的に切断します。呼び出し側は本機を信頼したままです。',
+        cardFunctionalDocs: '機能コマンドの説明',
+        fromDraft: '草稿から作成',
+        more: 'もっと >>',
+        restoreEdit: '編集を復元',
+        draftGlobal: 'グローバル草稿',
+        draftSession: '本セッションの草稿',
+        draftFrom: 'セッション由来',
+        autoSaved: '編集中は草稿を自動保存',
         sessionEnabled: 'セッション有効',
         sessionEnableHint: 'セッションスイッチは独立：グローバルをオフにしても本セッションは影響を受けません。リモート呼び出しのみを制御し、ローカルの下拉/スラッシュは利用可能です。',
         sessionOpenSet: '公開セット（本セッションの選択）',
@@ -250,6 +328,32 @@ window.__ModuleLoader__.load({
         apply: 'Aplicar',
         delete: 'Eliminar',
         unbind: 'Desvincular (el contenido pasa a borradores)',
+        saveDraft: 'Guardar como borrador',
+        create: 'Crear',
+        saveChanges: 'Guardar cambios',
+        addQuickReply: 'Nueva respuesta rápida',
+        reasonTitleEmpty: 'El título es obligatorio',
+        reasonTitleTooLong: 'El título debe tener como máximo 60 caracteres',
+        reasonTextEmpty: 'El contenido es obligatorio',
+        reasonTextTooLong: 'El contenido debe tener como máximo 2000 caracteres',
+        reasonTextControl: 'El contenido no puede incluir caracteres de control',
+        draftsTitle2: 'Borradores',
+        unbindHint: 'Al desvincular, las tarjetas editables de esta sesión pasan al área de borradores global como copias completas.',
+        cmdType: 'Tipo',
+        keyLabel: 'Clave',
+        typeResponse: 'Respuesta rápida · texto',
+        typeOff: 'Comando off · funcional',
+        typeUntrust: 'Desconfianza · funcional',
+        usageOff: 'Uso: la llamada remota incluye el id de la sesión destino y bloquea su invocación externa durante un tiempo limitado (3 días por defecto), restaurándose sola.',
+        usageUntrust: 'Uso: la llamada remota incluye accountid y deviceid; este host revoca de forma permanente la confianza de ese dispositivo, mientras el emisor sigue confiando en este host.',
+        cardFunctionalDocs: 'Comandos funcionales',
+        fromDraft: 'Crear desde borrador',
+        more: 'Más >>',
+        restoreEdit: 'Restaurar edición',
+        draftGlobal: 'Borrador global',
+        draftSession: 'Borrador de sesión',
+        draftFrom: 'Desde sesión',
+        autoSaved: 'Borrador guardado mientras editas',
         sessionEnabled: 'Sesión activada',
         sessionEnableHint: 'Interruptor independiente: desactivar el global no afecta a esta sesión. Solo controla la invocación remota; el desplegable/slash local sigue disponible.',
         sessionOpenSet: 'Conjunto abierto (seleccionado en esta sesión)',
@@ -312,6 +416,32 @@ window.__ModuleLoader__.load({
         apply: 'Appliquer',
         delete: 'Supprimer',
         unbind: 'Dissocier (contenu vers les brouillons)',
+        saveDraft: 'Enregistrer comme brouillon',
+        create: 'Créer',
+        saveChanges: 'Enregistrer',
+        addQuickReply: 'Nouvelle réponse rapide',
+        reasonTitleEmpty: 'Le titre est obligatoire',
+        reasonTitleTooLong: 'Le titre doit faire au plus 60 caractères',
+        reasonTextEmpty: 'Le contenu est obligatoire',
+        reasonTextTooLong: 'Le contenu doit faire au plus 2000 caractères',
+        reasonTextControl: 'Le contenu ne doit pas contenir de caractères de contrôle',
+        draftsTitle2: 'Brouillons',
+        unbindHint: 'La dissociation déplace les cartes modifiables de cette session vers la zone de brouillons globale, en copie complète.',
+        cmdType: 'Type',
+        keyLabel: 'Clé',
+        typeResponse: 'Réponse rapide · texte',
+        typeOff: 'Commande off · fonction',
+        typeUntrust: 'Non-confiance · fonction',
+        usageOff: 'Usage : l’appel distant porte l’id de session cible et verrouille ses appels sortants pendant une durée bornée (3 jours par défaut), puis se rétablit seul.',
+        usageUntrust: 'Usage : l’appel distant porte accountid + deviceid ; cet hôte révoque durablement la confiance de cet appareil, l’appelant continuant de faire confiance à cet hôte.',
+        cardFunctionalDocs: 'Commandes fonctionnelles',
+        fromDraft: 'Créer depuis un brouillon',
+        more: 'Plus >>',
+        restoreEdit: 'Restaurer l’édition',
+        draftGlobal: 'Brouillon global',
+        draftSession: 'Brouillon de session',
+        draftFrom: 'Depuis la session',
+        autoSaved: 'Brouillon enregistré pendant l’édition',
         sessionEnabled: 'Session activée',
         sessionEnableHint: 'Interrupteur indépendant : désactiver le global n’affecte pas cette session. Il ne contrôle que l’invocation distante ; le menu/slash local reste disponible.',
         sessionOpenSet: 'Ensemble ouvert (sélectionnée dans cette session)',
@@ -374,6 +504,32 @@ window.__ModuleLoader__.load({
         apply: 'Anwenden',
         delete: 'Löschen',
         unbind: 'Entbinden (Inhalt in Entwürfe)',
+        saveDraft: 'Als Entwurf speichern',
+        create: 'Erstellen',
+        saveChanges: 'Änderungen speichern',
+        addQuickReply: 'Neue Schnellantwort',
+        reasonTitleEmpty: 'Titel ist erforderlich',
+        reasonTitleTooLong: 'Titel darf höchstens 60 Zeichen haben',
+        reasonTextEmpty: 'Inhalt ist erforderlich',
+        reasonTextTooLong: 'Inhalt darf höchstens 2000 Zeichen haben',
+        reasonTextControl: 'Inhalt darf keine Steuerzeichen enthalten',
+        draftsTitle2: 'Entwürfe',
+        unbindHint: 'Beim Entbinden wandern die bearbeitbaren Karten dieser Sitzung als vollständige Kopien in den globalen Entwurfsbereich.',
+        cmdType: 'Typ',
+        keyLabel: 'Schlüssel',
+        typeResponse: 'Schnellantwort · Text',
+        typeOff: 'Off-Befehl · funktional',
+        typeUntrust: 'Misstrauen · funktional',
+        usageOff: 'Verwendung: der Remote-Aufruf trägt die Ziel-Sitzungs-ID und sperrt deren ausgehende Aufrufe für eine begrenzte Zeit (standardmäßig 3 Tage), danach automatisch frei.',
+        usageUntrust: 'Verwendung: der Remote-Aufruf trägt accountid + deviceid; dieser Host entzieht dem Gerät dauerhaft das Vertrauen, der Aufrufer vertraut diesem Host weiter.',
+        cardFunctionalDocs: 'Funktionale Befehle',
+        fromDraft: 'Aus Entwurf erstellen',
+        more: 'Mehr >>',
+        restoreEdit: 'Bearbeitung fortsetzen',
+        draftGlobal: 'Globaler Entwurf',
+        draftSession: 'Sitzungsentwurf',
+        draftFrom: 'Aus Sitzung',
+        autoSaved: 'Entwurf beim Bearbeiten automatisch gespeichert',
         sessionEnabled: 'Sitzung aktiviert',
         sessionEnableHint: 'Unabhängiger Schalter: das globale Ausschalten betrifft diese Sitzung nicht. Er steuert nur den Remote-Aufruf; lokales Menü/Slash bleibt verfügbar.',
         sessionOpenSet: 'Freigabemenge (in dieser Sitzung ausgewählt)',
@@ -436,6 +592,32 @@ window.__ModuleLoader__.load({
         apply: 'Применить',
         delete: 'Удалить',
         unbind: 'Отвязать (содержимое в черновики)',
+        saveDraft: 'Сохранить как черновик',
+        create: 'Создать',
+        saveChanges: 'Сохранить',
+        addQuickReply: 'Новый быстрый ответ',
+        reasonTitleEmpty: 'Заголовок обязателен',
+        reasonTitleTooLong: 'Заголовок не длиннее 60 символов',
+        reasonTextEmpty: 'Содержимое обязательно',
+        reasonTextTooLong: 'Содержимое не длиннее 2000 символов',
+        reasonTextControl: 'Содержимое не должно содержать управляющих символов',
+        draftsTitle2: 'Черновики',
+        unbindHint: 'При отвязке редактируемые карточки сессии переходят в глобальную область черновиков полными копиями.',
+        cmdType: 'Тип',
+        keyLabel: 'Ключ',
+        typeResponse: 'Быстрый ответ · текст',
+        typeOff: 'Off-команда · функция',
+        typeUntrust: 'Недоверие · функция',
+        usageOff: 'Использование: удалённый вызов передаёт id целевой сессии и блокирует её исходящие вызовы на ограниченное время (по умолчанию 3 дня), затем снимается автоматически.',
+        usageUntrust: 'Использование: удалённый вызов передаёт accountid и deviceid; этот хост навсегда отзывает доверие к устройству, вызывающая сторона продолжает доверять этому хосту.',
+        cardFunctionalDocs: 'Функциональные команды',
+        fromDraft: 'Создать из черновика',
+        more: 'Ещё >>',
+        restoreEdit: 'Продолжить правку',
+        draftGlobal: 'Глобальный черновик',
+        draftSession: 'Черновик сессии',
+        draftFrom: 'Из сессии',
+        autoSaved: 'Черновик сохраняется автоматически',
         sessionEnabled: 'Сессия включена',
         sessionEnableHint: 'Независимый переключатель: отключение глобального не влияет на эту сессию. Он управляет только удалённым вызовом; локальное меню/слэш остаются доступны.',
         sessionOpenSet: 'Открытый набор (выбрано в этой сессии)',
@@ -498,6 +680,32 @@ window.__ModuleLoader__.load({
         apply: 'Aplicar',
         delete: 'Excluir',
         unbind: 'Desvincular (conteúdo vai para rascunhos)',
+        saveDraft: 'Salvar como rascunho',
+        create: 'Criar',
+        saveChanges: 'Salvar alterações',
+        addQuickReply: 'Nova resposta rápida',
+        reasonTitleEmpty: 'O título é obrigatório',
+        reasonTitleTooLong: 'O título deve ter no máximo 60 caracteres',
+        reasonTextEmpty: 'O conteúdo é obrigatório',
+        reasonTextTooLong: 'O conteúdo deve ter no máximo 2000 caracteres',
+        reasonTextControl: 'O conteúdo não pode conter caracteres de controle',
+        draftsTitle2: 'Rascunhos',
+        unbindHint: 'Desvincular move os cartões editáveis desta sessão para a área de rascunhos global como cópias completas.',
+        cmdType: 'Tipo',
+        keyLabel: 'Chave',
+        typeResponse: 'Resposta rápida · texto',
+        typeOff: 'Comando off · funcional',
+        typeUntrust: 'Desconfiança · funcional',
+        usageOff: 'Uso: a chamada remota traz o id da sessão alvo e bloqueia a invocação externa dela por um tempo limitado (3 dias por padrão), restaurando sozinho.',
+        usageUntrust: 'Uso: a chamada remota traz accountid e deviceid; este host revoga permanentemente a confiança desse dispositivo, enquanto o chamador continua confiando neste host.',
+        cardFunctionalDocs: 'Comandos funcionais',
+        fromDraft: 'Criar a partir de rascunho',
+        more: 'Mais >>',
+        restoreEdit: 'Restaurar edição',
+        draftGlobal: 'Rascunho global',
+        draftSession: 'Rascunho da sessão',
+        draftFrom: 'Da sessão',
+        autoSaved: 'Rascunho salvo enquanto edita',
         sessionEnabled: 'Sessão ativada',
         sessionEnableHint: 'Interruptor independente: desativar o global não afeta esta sessão. Ele controla apenas a invocação remota; o menu/slash local continua disponível.',
         sessionOpenSet: 'Conjunto aberto (selecionado nesta sessão)',
@@ -535,7 +743,21 @@ window.__ModuleLoader__.load({
       .msc-title-version { margin-left: 10px; font-size: 11px; font-weight: 400; vertical-align: 2px; font-family: var(--dsh-code-font-family, ui-monospace, SFMono-Regular, Menlo, monospace); color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 1px 8px; background: var(--dsw-alias-bg-layer-2); }
       .msc-desc { margin: 0 0 14px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
       .msc-tabs { margin-bottom: 14px; }
-      .msc-tab-label { display: inline-flex; gap: 4px; align-items: center; }
+      /* The tab title stays on ONE line and marquees on hover when it overflows:
+         the travel distance and duration are measured in JS and passed as the
+         --msc-marquee-* custom properties, so short titles never animate. */
+      .msc-tab-label { display: inline-flex; gap: 4px; align-items: center; min-width: 0; max-width: 100%; }
+      .msc-tab-text { display: block; max-width: 168px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .msc-marquee { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .msc-marquee[data-overflow] { text-overflow: clip; }
+      .msc-marquee[data-overflow]:hover,
+      .msc-marquee[data-overflow]:focus {
+        animation: msc-marquee-run var(--msc-marquee-duration, 3s) linear infinite alternate;
+      }
+      @keyframes msc-marquee-run {
+        from { transform: translateX(0); }
+        to { transform: translateX(calc(-1 * var(--msc-marquee-travel, 0px))); }
+      }
       .msc-tab-close { font: inherit; font-size: 12px; line-height: 1; cursor: pointer; color: var(--dsw-alias-label-secondary); background: transparent; border: 0; border-radius: 4px; padding: 1px 4px; }
       .msc-tab-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
       /* Wrapping card layout: cards reflow instead of forcing a fixed column. */
@@ -555,15 +777,34 @@ window.__ModuleLoader__.load({
          below can keep its own fixed 3-line height. */
       .msc-entry { display: flex; flex-direction: column; border: 0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2)); border-radius: var(--dsw-radius-xl, 10px); background: var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-1)); overflow: hidden; }
       .msc-entry-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 12px; }
-      .msc-entry-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-      .msc-entry-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .msc-entry-id { flex-shrink: 0; max-width: 35%; font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11px; line-height: 21px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .msc-entry-head { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+      .msc-entry-title-row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+      .msc-entry-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }
+      .msc-entry-id { flex: none; max-width: 40%; font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11px; line-height: 18px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .msc-entry-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       /* Presentation body: exactly 3 lines tall whatever the text length, so a
          short entry still occupies its 3 lines and every card in a row lines up.
          Longer text is clamped at 3 lines; the full text stays on hover. */
       .msc-entry-desc { margin: 0; height: calc(3 * 1.55 * 13px); min-height: calc(3 * 1.55 * 13px); font-size: 13px; line-height: 1.55; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
       .msc-entry-foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 6px 10px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
       .msc-entry-foot .msc-button { font-size: 12px; padding: 2px 8px; }
+      /* Type badge in the card head: which command class this entry is. */
+      .msc-entry-type { flex: none; font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 999px; border: 0.5px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); white-space: nowrap; }
+      /* Add row + "create from draft" picker, directly under the section title. */
+      .msc-editor-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 2px; }
+      .msc-pick { position: relative; }
+      .msc-pick-menu { position: absolute; top: 110%; left: 0; z-index: 12; min-width: 200px; max-width: 320px; max-height: 260px; overflow: auto; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 4px; box-shadow: var(--dsw-elevation-prominent, 0 4px 18px #0002); }
+      .msc-pick-item { padding: 4px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .msc-pick-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+      /* Edit state keeps the card shape: title band becomes an input, the body a
+         3-line textarea, and validation reasons sit in red under them. */
+      .msc-entry-editing { outline: 1px solid var(--dsw-alias-brand-primary); }
+      .msc-entry-editing .msc-input { width: 100%; min-width: 0; }
+      .msc-textarea { height: calc(3 * 1.55 * 13px); min-height: calc(3 * 1.55 * 13px); font-size: 13px; line-height: 1.55; padding: 6px 10px; resize: vertical; }
+      .msc-errors { color: var(--dsw-alias-state-error-primary, #d64545); font-size: 11.5px; line-height: 1.5; }
+      /* Draft area: two columns of cards, no outer card around them. */
+      .msc-cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      @media (max-width: 620px) { .msc-cards-2 { grid-template-columns: minmax(0, 1fr); } }
       /* One card split into two selection groups by a title and a hairline rule. */
       .msc-subhead { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); margin-top: 4px; }
       .msc-rule { border-top: 0.5px solid var(--dsw-alias-border-l2); margin: 8px 0 4px; }
@@ -607,8 +848,12 @@ window.__ModuleLoader__.load({
       .msc-audit td { padding: 2px 6px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
       .msc-dock { position: relative; }
       .msc-dock-menu { position: absolute; bottom: 110%; right: 0; min-width: 180px; max-width: 320px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 4px; box-shadow: var(--dsw-elevation-prominent, 0 4px 18px #0002); z-index: 10; }
-      .msc-dock-item { padding: 4px 8px; cursor: pointer; border-radius: 6px; font-size: 12px; }
+      .msc-dock-item { display: flex; align-items: center; min-width: 0; padding: 4px 8px; cursor: pointer; border-radius: 6px; font-size: 12px; white-space: nowrap; }
+      .msc-dock-item .msc-marquee { flex: 1; }
       .msc-dock-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+      /* Second level: opens beside the "更多 >>" row on hover, same material. */
+      .msc-dock-more { display: flex; align-items: center; justify-content: space-between; color: var(--dsw-alias-label-secondary); }
+      .msc-dock-submenu { position: absolute; right: calc(100% + 6px); bottom: 0; min-width: 200px; max-width: 320px; max-height: 320px; overflow: auto; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 4px; box-shadow: var(--dsw-elevation-prominent, 0 4px 18px #0002); z-index: 11; }
       .msc-dock-sep { border-top: 1px solid var(--dsw-alias-border-l2); margin: 4px 0; }
       .msc-dock-title { padding: 2px 8px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
       .msc-modal-body { font-size: 13px; line-height: 1.6; color: var(--dsw-alias-label-primary); }
@@ -647,20 +892,77 @@ window.__ModuleLoader__.load({
      * band, a presentation body (name / id / description) and a bottom action
      * row. Selection never lives here — it goes to the open-set strip.
      */
-    function entryCard({ key, name, id, desc, actions }) {
+    function entryCard({ key, name, id, desc, type, actions = [] }) {
       return h('li', { key, className: 'msc-entry' },
         h('div', { className: 'msc-entry-body' },
+          // Two rows: the title owns the first line, the type/key labels the second,
+          // so a long name is never squeezed out by its own metadata.
           h('div', { className: 'msc-entry-head' },
-            h('span', { className: 'msc-entry-name', title: name }, name),
-            id ? h('code', { className: 'msc-entry-id', title: id }, id) : null),
+            h('div', { className: 'msc-entry-title-row' },
+              h(Marquee, { text: name, className: 'msc-entry-name' }),
+              id ? h('code', { className: 'msc-entry-id', title: id }, id) : null),
+            type ? h('div', { className: 'msc-entry-tags' }, h('span', { className: 'msc-entry-type' }, type)) : null),
           desc ? h('p', { className: 'msc-entry-desc', title: desc }, desc) : null),
-        h('div', { className: 'msc-entry-foot' }, actions))
+        actions.length > 0 ? h('div', { className: 'msc-entry-foot' }, ...actions) : null)
     }
 
-    function entryList(entries) {
+    /** Type badge of one library record. */
+    function typeLabel(record) {
+      if (record.command === 'off-command-for-a-while') return t('typeOff')
+      if (record.command === 'mesh-grant-no-credit') return t('typeUntrust')
+      return t('typeResponse')
+    }
+
+    /** Presentation text: usage documentation for functional commands. */
+    function descOf(record) {
+      if (record.command === 'off-command-for-a-while') return t('usageOff')
+      if (record.command === 'mesh-grant-no-credit') return t('usageUntrust')
+      return record.text ?? ''
+    }
+
+    function entryList(entries, className) {
       return entries.length === 0
         ? h('div', { className: 'msc-empty' }, t('empty'))
-        : h('ul', { className: 'msc-cards' }, entries)
+        : h('ul', { className: className ? 'msc-cards ' + className : 'msc-cards' }, entries)
+    }
+
+    /** Client mirror of the host's 03 §2 validation; returns reason message keys. */
+    function validateEntry({ title, text }) {
+      const reasons = []
+      const tt = (title ?? '').trim()
+      const xx = (text ?? '').trim()
+      if (tt === '') reasons.push('reasonTitleEmpty')
+      else if (tt.length > 60) reasons.push('reasonTitleTooLong')
+      if (xx === '') reasons.push('reasonTextEmpty')
+      else if (xx.length > 2000) reasons.push('reasonTextTooLong')
+      // eslint-disable-next-line no-control-regex -- control characters are what we refuse.
+      if (/[\u0000-\u001f\u007f]/.test(xx)) reasons.push('reasonTextControl')
+      return reasons
+    }
+
+    /**
+     * An entry card in EDIT state: the same card shape, with the title band
+     * replaced by a title input and the presentation body by a 3-line content
+     * editor. Validation reasons render in red under the fields, inside the card.
+     */
+    function editableCard({ key, value, onChange, reasons, onCancel, onDraft, onCommit, commitLabel }) {
+      return h('li', { key, className: 'msc-entry msc-entry-editing' },
+        h('div', { className: 'msc-entry-body' },
+          h('input', {
+            className: 'msc-input', value: value.title ?? '', placeholder: t('titlePlaceholder'),
+            onChange: e => onChange({ ...value, title: e.target.value }),
+          }),
+          h('textarea', {
+            className: 'msc-input msc-textarea', value: value.text ?? '', placeholder: t('contentPlaceholder'),
+            onChange: e => onChange({ ...value, text: e.target.value }),
+          }),
+          reasons.length > 0
+            ? h('div', { className: 'msc-errors', role: 'alert' }, reasons.map(k => h('div', { key: k }, t(k))))
+            : null),
+        h('div', { className: 'msc-entry-foot' },
+          btn(t('cancel'), onCancel, { key: 'cancel' }),
+          btn(t('saveDraft'), onDraft, { key: 'draft' }),
+          btnPrimary(commitLabel, onCommit, { key: 'commit' })))
     }
 
     /**
@@ -692,6 +994,43 @@ window.__ModuleLoader__.load({
       return h('input', { className: 'msc-input', type: 'text', value, placeholder, onChange: e => onChange(e.target.value) })
     }
 
+    /**
+     * Single-line tab title. On hover it scrolls the overflow like a marquee;
+     * the travel distance is measured so a title that fits never moves.
+     */
+    /**
+     * One-line text that marquees when it does not fit. The travel distance is
+     * measured on hover/focus, so a title that fits never moves. Used by the
+     * session tab, the entry cards (editor + drafts) and the composer menu.
+     */
+    function Marquee({ text, className }) {
+      const ref = React.useRef(null)
+      const measure = () => {
+        const el = ref.current
+        if (!el) return
+        const overflow = el.scrollWidth - el.clientWidth
+        if (overflow > 1) {
+          el.setAttribute('data-overflow', '')
+          el.style.setProperty('--msc-marquee-travel', `${overflow}px`)
+          el.style.setProperty('--msc-marquee-duration', `${Math.max(1.6, overflow / 30).toFixed(2)}s`)
+        } else {
+          el.removeAttribute('data-overflow')
+        }
+      }
+      const reset = () => { ref.current?.removeAttribute('data-overflow') }
+      return h('span', {
+        ref,
+        className: className ? 'msc-marquee ' + className : 'msc-marquee',
+        title: text,
+        tabIndex: -1,
+        onMouseEnter: measure,
+        onFocus: measure,
+        onMouseLeave: reset,
+        onBlur: reset,
+      }, text)
+    }
+    const TabTitle = ({ text }) => h(Marquee, { text, className: 'msc-tab-text' })
+
     function qrNorm(raw, i) {
       return raw && typeof raw === 'object'
         ? { id: raw.id ?? ('qr_' + String(raw.title ?? i).slice(0, 6)), title: raw.title ?? '', content: raw.content ?? '' }
@@ -713,13 +1052,18 @@ window.__ModuleLoader__.load({
     }
 
     // ---------------------------------------------------------------- session editor
-    function SessionEditor({ sessionId, library: libraryProp, onDone }) {
+    function SessionEditor({ sessionId, sessionTitle, library: libraryProp, onDone, onUnbind }) {
       const [lib, setLib] = React.useState(libraryProp ?? null)
       const [binding, setBinding] = React.useState(null)
       const [sessionDrafts, setSessionDrafts] = React.useState([])
       const [qrEdit, setQrEdit] = React.useState(null)
-      const [newQrTitle, setNewQrTitle] = React.useState('')
-      const [newQrContent, setNewQrContent] = React.useState('')
+      const [qrReasons, setQrReasons] = React.useState([])
+      const [pickDraft, setPickDraft] = React.useState(false)
+      const restored = React.useRef(false)
+      // Snapshot of the values the edit started from: a draft is written only
+      // when the current values actually differ from it.
+      const qrBase = React.useRef({ title: '', text: '' })
+      const qrDirty = React.useRef(false)
       const reload = React.useCallback(async () => {
         const [b, d] = await Promise.all([api('/binding', { sessionId }), api('/drafts/session', { sessionId })])
         setBinding(b ?? null)
@@ -727,131 +1071,241 @@ window.__ModuleLoader__.load({
       }, [sessionId])
       React.useEffect(() => { reload() }, [reload])
       React.useEffect(() => { if (!lib) api('/library').then(setLib).catch(() => {}) }, [lib])
-      if (!binding) {
-        return h('div', null, h(StyleTag, null),
-          h('p', { className: 'msc-hint' }, t('noBinding')))
-      }
-      const selected = new Set(binding.sessionSelected ?? [])
-      const cmds = (lib ?? []).filter(r => r.hasTextOutput && !r.deleted)
-      const quickReplies = (binding.quickReplies ?? []).map(qrNorm)
-      // Session universe = global text commands + this session's quick replies.
-      // Both groups live in one card and share the switch's follow rules.
+      const cmds = (lib ?? []).filter(r => r.hasTextOutput && !r.deleted && r.command === 'response')
+      const quickReplies = [...(binding?.quickReplies ?? []).map(qrNorm)].reverse()
+      // Enable state used by the default-selection follow: an untouched binding
+      // follows the global switch.
+      const enabledEff = binding ? (binding.sessionEnabledEffective ?? binding.sessionEnabled === true) : false
       const universe = [...new Set([...cmds.map(r => r.id), ...quickReplies.map(q => q.id)])]
-      const saveSelection = async next => {
-        await api('/binding/save', { sessionId, sessionSelected: [...next] }); reload(); onDone?.()
+      const selected = new Set((binding?.sessionSelected ?? []).filter(id => universe.includes(id)))
+      const qrKey = qrEdit ? (qrEdit.id ? 'qr:' + qrEdit.id : 'new:qr:' + sessionId) : null
+      // Switching tabs (or closing this one) unmounts the editor: an open edit is
+      // resolved immediately as a draft, never left half-rendered in the background.
+      const editRef = React.useRef(null)
+      editRef.current = { edit: qrEdit, base: qrBase.current, key: qrKey }
+      React.useEffect(() => () => {
+        const snap = editRef.current
+        if (!snap?.edit || !snap.key) return
+        const changed = (snap.edit.title ?? '') !== snap.base.title || (snap.edit.text ?? '') !== snap.base.text
+        if (!changed) return
+        // Resolved on the way out: settled, so the card renders as a card again.
+        void api('/draft/save', {
+          key: snap.key, kind: 'quick-reply', sourceId: snap.edit.id ?? null, sourceSessionId: sessionId,
+          boundSessionId: sessionId, settled: true, title: snap.edit.title ?? '', text: snap.edit.text ?? '',
+        }).catch(() => {})
+      }, [])
+      const drafts = (sessionDrafts ?? []).filter(d => !d.deleted && (String(d.title ?? '').trim() !== '' || String(d.text ?? '').trim() !== ''))
+
+      /** Enter the edit state, remembering the values the diff is measured against. */
+      const beginQr = value => {
+        qrBase.current = { title: value.title ?? '', text: value.text ?? '' }
+        qrDirty.current = false
+        setQrReasons([])
+        setQrEdit(value)
       }
-      /**
-       * One checkbox change, with the four switch <-> selection follow rules
-       * (04 §3.3.1) applied atomically in the same request:
-       *  1. the last unselected entry gets selected -> session switch ON;
-       *  2. the last selected entry gets cleared     -> session switch OFF;
-       *  3. switch ON  while nothing is selected     -> every entry selected;
-       *  4. switch OFF while everything is selected  -> every entry cleared.
-       * Rules 1/2 fire on each checkbox toggle, 3/4 on the switch itself.
-       */
-      const toggleSession = async (id, checked) => {
+
+      /** Restore the edit state of a quick reply from its draft, once. */
+      React.useEffect(() => {
+        if (restored.current) return
+        const qrDrafts = drafts.filter(d => d.kind === 'quick-reply')
+        const open = qrDrafts.filter(d => d.settled === false)
+        const draft = open.find(d => d.sourceId && (binding?.quickReplies ?? []).map(qrNorm).some(q => q.id === d.sourceId))
+          ?? open.find(d => !d.sourceId)
+        if (!draft) return
+        restored.current = true
+        beginQr({ id: draft.sourceId ?? null, title: draft.title ?? '', text: draft.text ?? '' })
+      }, [drafts])
+
+      /** Every edit overwrites the SAME draft: drafts are an edit-state backup. */
+      React.useEffect(() => {
+        if (!qrEdit || !qrKey) return
+        const base = qrBase.current
+        const changed = (qrEdit.title ?? '') !== base.title || (qrEdit.text ?? '') !== base.text
+        if (!changed) {
+          // Back to the initial state: no draft is kept for an unchanged edit.
+          if (qrDirty.current) { qrDirty.current = false; void api('/draft/delete-key', { key: qrKey }) }
+          return
+        }
+        const timer = setTimeout(() => {
+          qrDirty.current = true
+          void api('/draft/save', {
+            key: qrKey, kind: 'quick-reply', sourceId: qrEdit.id ?? null, sourceSessionId: sessionId,
+            boundSessionId: sessionId, settled: false, title: qrEdit.title ?? '', text: qrEdit.text ?? '',
+          }).then(() => reload()).catch(() => {})
+        }, 400)
+        return () => clearTimeout(timer)
+      }, [qrEdit, qrKey])
+
+      if (!binding) {
+        return h('div', null, h(StyleTag, null), h('p', { className: 'msc-hint' }, t('noBinding')))
+      }
+
+      const commitSelection = async (selIds, extra = {}) => {
+        const next = [...new Set(selIds)].filter(id => universe.includes(id))
+        const patch = { sessionId, sessionSelected: next, ...extra }
+        if (next.length === 0) patch.sessionEnabled = false
+        else if (universe.length > 0 && next.length === universe.length) patch.sessionEnabled = true
+        await api('/binding/save', patch)
+        reload(); onDone?.()
+      }
+      const toggleSession = (id, checked) => {
         const next = new Set(selected)
         if (checked) next.add(id); else next.delete(id)
-        const total = universe.length
-        let sessionEnabled
-        if (total > 0 && next.size === total) sessionEnabled = true   // rule 1
-        else if (next.size === 0) sessionEnabled = false              // rule 2
-        await api('/binding/save', { sessionId, sessionSelected: [...next], sessionEnabled })
-        reload(); onDone?.()
+        return commitSelection([...next])
       }
       const toggleSessionSwitch = async () => {
-        const want = binding.sessionEnabled !== true
-        const patch = { sessionEnabled: want }
-        if (want && selected.size === 0) patch.sessionSelected = universe      // rule 3
-        if (!want && universe.length > 0 && selected.size === universe.length) patch.sessionSelected = []  // rule 4
-        await api('/binding/save', { sessionId, ...patch })
+        const want = !enabledEff
+        if (want && selected.size === 0) return commitSelection(universe, { sessionEnabled: true })
+        if (!want && universe.length > 0 && selected.size === universe.length) return commitSelection([], { sessionEnabled: false })
+        await api('/binding/save', { sessionId, sessionEnabled: want })
         reload(); onDone?.()
       }
+
+      const saveQuickReplies = async (nextQR, { addedId } = {}) => {
+        const ids = nextQR.map(q => q.id)
+        const nextSel = [...selected].filter(id => ids.includes(id))
+        // A new entry follows the switch: enabled -> selected on creation.
+        if (addedId && enabledEff) nextSel.push(addedId)
+        const allIds = [...new Set([...cmds.map(r => r.id), ...ids])]
+        const patch = { sessionId, quickReplies: nextQR, sessionSelected: nextSel }
+        if (nextSel.length === 0) patch.sessionEnabled = false
+        else if (allIds.length > 0 && nextSel.length === allIds.length) patch.sessionEnabled = true
+        await api('/binding/save', patch)
+        reload(); onDone?.()
+      }
+
+      const clearDraft = async key => { if (key) await api('/draft/delete-key', { key }) }
+      // Same filter as the global editor: drafts whose title is not already a card
+      // in this editor, so picking one cannot duplicate an existing entry.
+      const qrTitles = new Set(quickReplies.map(q => q.title))
+      const pickableQr = drafts.filter(d => d.kind === 'quick-reply' && !qrTitles.has(d.title))
+      const pickQrFromDraft = async draft => {
+        setPickDraft(false)
+        await api('/draft/delete-key', { key: draft.key })
+        beginQr({ id: draft.sourceId ?? null, title: draft.title ?? '', text: draft.text ?? '' })
+        reload()
+      }
+      const commitQr = async () => {
+        const reasons = validateEntry({ title: qrEdit.title, text: qrEdit.text })
+        if (reasons.length > 0) { setQrReasons(reasons); return }
+        setQrReasons([])
+        const editingExisting = qrEdit.id != null
+        const nextQR = editingExisting
+          ? quickReplies.map(q => q.id === qrEdit.id ? { id: q.id, title: qrEdit.title.trim(), content: qrEdit.text.trim() } : q)
+          : [...quickReplies, { id: 'qr_' + Math.random().toString(36).slice(2, 8), title: qrEdit.title.trim(), content: qrEdit.text.trim() }]
+        const addedId = editingExisting ? undefined : nextQR[nextQR.length - 1].id
+        await clearDraft(qrKey)
+        setQrEdit(null)
+        await saveQuickReplies(nextQR, { addedId })
+      }
+      const draftQr = async () => {
+        if (!qrEdit) return
+        await api('/draft/save', {
+          key: qrKey, kind: 'quick-reply', sourceId: qrEdit.id ?? null, sourceSessionId: sessionId,
+          boundSessionId: sessionId, settled: true, title: qrEdit.title ?? '', text: qrEdit.text ?? '',
+        })
+        setQrReasons([]); setQrEdit(null); reload(); onDone?.()
+      }
+      /** Cancelling drops the edit-state backup as well as the edit. */
+      const cancelQr = async () => {
+        await clearDraft(qrKey)
+        setQrReasons([]); setQrEdit(null); reload(); onDone?.()
+      }
+      const removeQr = async id => { await saveQuickReplies(quickReplies.filter(q => q.id !== id)) }
+
+      const heading = sessionTitle || sessionId
       return h(React.Fragment, null,
         h(StyleTag, null),
         h('div', { className: 'msc-grid' },
-          section(t('cardEnable'), sessionId, h(React.Fragment, null,
+          section(t('cardEnable'), heading, h(React.Fragment, null,
             h('div', { className: 'msc-row' },
               h('button', {
-                type: 'button',
-                className: 'msc-button',
-                onClick: () => { void toggleSessionSwitch() },
-              }, binding.sessionEnabled === true ? t('disabled') : t('sessionEnabled')),
-              h(Tag, { key: 'tag', tone: binding.sessionEnabled === true ? 'success' : 'outline' },
-                binding.sessionEnabled === true ? t('enabled') : t('disabled'))),
+                type: 'button', className: 'msc-button', onClick: () => { void toggleSessionSwitch() },
+              }, enabledEff ? t('disabled') : t('sessionEnabled')),
+              h(Tag, { key: 'tag', tone: enabledEff ? 'success' : 'outline' },
+                enabledEff ? t('enabled') : t('disabled'))),
             h('p', { className: 'msc-hint' }, t('sessionEnableHint')))),
-          /* One card holds both selection groups (commands + quick replies),
-             split by a title and a hairline rule. Every checkbox here takes part
-             in the session switch's four follow rules below. */
           section(t('sessionSelectCard'), `${selected.size}/${universe.length} ${t('selectedCount')}`, h(React.Fragment, null,
             h('div', { className: 'msc-subhead' }, t('sessionSelectCommands')),
             cmds.length === 0
               ? h('div', { className: 'msc-empty' }, t('empty'))
               : h('div', { className: 'msc-list' },
-                  cmds.map(r => h('span', { key: r.id }, check(r.title, selected.has(r.id), checked => {
-                    void toggleSession(r.id, checked)
-                  })))),
+                  cmds.map(r => h('span', { key: r.id }, check(r.title, selected.has(r.id), checked => { void toggleSession(r.id, checked) })))),
             h('div', { className: 'msc-rule' }),
             h('div', { className: 'msc-subhead' }, t('sessionSelectQuickReplies')),
             quickReplies.length === 0
               ? h('div', { className: 'msc-empty' }, t('empty'))
               : h('div', { className: 'msc-list' },
-                  quickReplies.map(q => h('span', { key: q.id }, check(q.title, selected.has(q.id), checked => {
-                    void toggleSession(q.id, checked)
-                  }))))),
-          section(t('sessionQuickReplyEditor'), null, h(React.Fragment, null,
-            entryList(quickReplies.map((q, i) => qrEdit && qrEdit.index === i
-              ? entryCard({
-                  key: q.id, name: qrEdit.title || q.title, id: q.id, desc: qrEdit.content || q.content,
+                  quickReplies.map(q => h('span', { key: q.id }, check(q.title, selected.has(q.id), checked => { void toggleSession(q.id, checked) })))))),
+          section(t('sessionQuickReplyEditor'), `${quickReplies.length}`, h(React.Fragment, null,
+            h('div', { className: 'msc-editor-bar' },
+              btn(t('addQuickReply'), () => beginQr({ id: null, title: '', text: '' }), { key: 'add-qr' }),
+              h('div', { className: 'msc-pick' },
+                btn(t('fromDraft'), () => setPickDraft(v => !v), { key: 'pick-qr-draft' }),
+                pickDraft && h('div', { className: 'msc-pick-menu', role: 'menu' },
+                  pickableQr.length === 0
+                    ? h('div', { className: 'msc-pick-item' }, t('empty'))
+                    : pickableQr.map(d => h('div', {
+                        key: d.id, className: 'msc-pick-item', role: 'menuitem',
+                        title: d.text, onClick: () => { void pickQrFromDraft(d) },
+                      }, d.title || t('empty')))))),
+            entryList([
+              // Edit state always sits first; display cards are newest-first.
+              qrEdit && (qrEdit.id == null || !quickReplies.some(q => q.id === qrEdit.id))
+                ? editableCard({
+                    key: 'new-qr', value: qrEdit, reasons: qrReasons,
+                    onChange: setQrEdit, onCancel: () => { void cancelQr() },
+                    onDraft: () => { void draftQr() }, onCommit: () => { void commitQr() },
+                    commitLabel: t('create'),
+                  })
+                : null,
+              ...quickReplies.map(q => qrEdit && qrEdit.id === q.id
+                ? editableCard({
+                    key: q.id, value: qrEdit, reasons: qrReasons,
+                    onChange: setQrEdit, onCancel: () => { void cancelQr() },
+                    onDraft: () => { void draftQr() }, onCommit: () => { void commitQr() },
+                    commitLabel: t('saveChanges'),
+                  })
+                : entryCard({
+                    key: q.id, name: q.title, id: q.id, desc: q.content, type: t('typeResponse'),
+                    actions: [
+                      btn(t('delete'), () => { void removeQr(q.id) }, { className: 'msc-button msc-button-danger' }),
+                      btn(t('edit'), () => beginQr({ id: q.id, title: q.title, text: q.content })),
+                    ],
+                  })),
+            ].filter(Boolean)))),
+          section(t('draftsTitle2'), `${drafts.length}`, drafts.length === 0
+            ? h('div', { className: 'msc-empty' }, t('empty'))
+            : entryList(drafts.map(d => {
+                const valid = validateEntry({ title: d.title, text: d.text }).length === 0
+                return entryCard({
+                  key: d.id, name: d.title || t('empty'), id: d.id, desc: d.text, type: t('draftSession'),
                   actions: [
-                    btn(t('cancel'), () => setQrEdit(null)),
-                    btnPrimary(t('save'), async () => {
-                      const next = quickReplies.map((x, j) => j === i ? { id: x.id, title: qrEdit.title, content: qrEdit.content } : x)
-                      await api('/binding/save', { sessionId, quickReplies: next }); setQrEdit(null); reload(); onDone?.()
-                    }),
+                    btn(t('delete'), () => { void api('/draft/delete', { id: d.id }).then(() => { reload(); onDone?.() }) }, { className: 'msc-button msc-button-danger' }),
+                    valid
+                      ? btnPrimary(t('apply'), () => { void api('/draft/apply', { draftId: d.id }).then(() => { reload(); onDone?.() }) })
+                      : btn(t('restoreEdit'), () => beginQr({ id: d.sourceId ?? null, title: d.title ?? '', text: d.text ?? '' })),
                   ],
                 })
-              : entryCard({
-                  key: q.id, name: q.title, id: q.id, desc: q.content,
-                  actions: [
-                    btn(t('delete'), async () => {
-                      const next = quickReplies.filter((_, j) => j !== i)
-                      await api('/binding/save', { sessionId, quickReplies: next }); reload(); onDone?.()
-                    }, { className: 'msc-button msc-button-danger' }),
-                    btn(t('edit'), () => setQrEdit({ index: i, title: q.title, content: q.content })),
-                  ],
-                }))),
-            row(null, [
-              h('span', { key: 'qr-title' }, textInput(newQrTitle, setNewQrTitle, t('titlePlaceholder'))),
-              h('span', { key: 'qr-content' }, textInput(newQrContent, setNewQrContent, t('contentPlaceholder'))),
-              btn(t('add'), async () => {
-                if (!newQrContent.trim()) return
-                const title = newQrTitle.trim() || newQrContent.trim().slice(0, 20)
-                const id = 'qr_' + Math.random().toString(36).slice(2, 8)
-                await api('/binding/save', { sessionId, quickReplies: [...quickReplies, { id, title, content: newQrContent.trim() }] })
-                setNewQrTitle(''); setNewQrContent(''); reload(); onDone?.()
-              }),
-            ]))),
-          section(t('sessionDrafts'), null,
-            sessionDrafts.filter(d => !d.deleted).length === 0
-              ? h('div', { className: 'msc-empty' }, t('empty'))
-              : h('div', { className: 'msc-list msc-list-wrap' },
-                  sessionDrafts.filter(d => !d.deleted).map(d => h('div', { key: d.id, className: 'msc-item msc-item-chip' },
-                    h('span', { key: 'title', className: 'msc-item-title' }, d.title),
-                    btn(t('apply'), async () => { await api('/draft/apply', { draftId: d.id }); reload(); onDone?.() }))))),
-          section(t('cardSession'), null,
-            btn(t('unbind'), async () => { await api('/binding/delete', { sessionId }); onDone?.() }, { className: 'msc-button msc-button-danger' })))))
+              }), 'msc-cards-2')),
+          section(t('cardSession'), null, h(React.Fragment, null,
+            btn(t('unbind'), () => { void api('/binding/delete', { sessionId }).then(() => { onUnbind?.() }) }, { className: 'msc-button msc-button-danger' }),
+            h('p', { className: 'msc-hint' }, t('unbindHint'))))))
     }
 
     // ---------------------------------------------------------------- global panel
-    function Panel({ onOpenTab, version }) {
+    function Panel({ onOpenTab, titleOf }) {
       const [snap, setSnap] = React.useState({ state: null, library: [], drafts: [], audit: [], bindings: [] })
-      const [openEditor, setOpenEditor] = React.useState(null)
       const [auditFilter, setAuditFilter] = React.useState('all')
-      const [cmdForm, setCmdForm] = React.useState(null)
+      const [cmdEdit, setCmdEdit] = React.useState(null)
+      const [cmdReasons, setCmdReasons] = React.useState([])
       const [confirming, setConfirming] = React.useState(false)
+      const [pickDraft, setPickDraft] = React.useState(false)
+      const restored = React.useRef(false)
+      // Values the edit started from: an unchanged edit never writes a draft.
+      const cmdBase = React.useRef({ title: '', text: '' })
+      const cmdDirty = React.useRef(false)
       const refresh = React.useCallback(async () => {
-        // allSettled: one failing sub-fetch must not block the re-render.
         const [state, library, drafts, audit, bindings] = await Promise.allSettled([
           api('/state'), api('/library'), api('/drafts'), api('/audit'), api('/bindings'),
         ])
@@ -867,8 +1321,71 @@ window.__ModuleLoader__.load({
       }, [])
       React.useEffect(() => { refresh() }, [refresh])
       const state = snap.state ?? {}
-      const selected = new Set(state.remoteSelected ?? [])
       const enabled = state.enabled === true
+      const libraryList = snap.library ?? []
+      const textCommands = libraryList.filter(r => r.hasTextOutput && !r.deleted && r.command === 'response')
+      const liveIds = new Set(textCommands.map(r => r.id))
+      const selected = new Set((state.remoteSelected ?? []).filter(id => liveIds.has(id)))
+      const drafts = (snap.drafts ?? []).filter(d => !d.deleted && (String(d.title ?? '').trim() !== '' || String(d.text ?? '').trim() !== ''))
+      const cmdKey = cmdEdit ? (cmdEdit.id ? 'cmd:' + cmdEdit.id : 'new:command') : null
+      // Tab switches unmount this panel: an open edit resolves as a draft at once
+      // instead of staying in edit state off-screen.
+      const editRef = React.useRef(null)
+      editRef.current = { edit: cmdEdit, base: cmdBase.current, key: cmdKey }
+      React.useEffect(() => () => {
+        const snap = editRef.current
+        if (!snap?.edit || !snap.key) return
+        const changed = (snap.edit.title ?? '') !== snap.base.title || (snap.edit.text ?? '') !== snap.base.text
+        if (!changed) return
+        // Resolved on the way out: settled, so the card renders as a card again.
+        void api('/draft/save', {
+          key: snap.key, kind: 'command', sourceId: snap.edit.id ?? null, settled: true,
+          title: snap.edit.title ?? '', text: snap.edit.text ?? '',
+        }).catch(() => {})
+      }, [])
+
+      /** Enter the edit state, remembering the values the diff is measured against. */
+      const beginCmd = value => {
+        cmdBase.current = { title: value.title ?? '', text: value.text ?? '' }
+        cmdDirty.current = false
+        setCmdReasons([])
+        setCmdEdit(value)
+      }
+
+      // An edit that was left unconfirmed comes back as an edit state.
+      React.useEffect(() => {
+        if (restored.current) return
+        const cmdDrafts = drafts.filter(d => d.kind === 'command')
+        // Prefer a draft that backs up a card we still have; otherwise the
+        // unconfirmed new card.
+        const open = cmdDrafts.filter(d => d.settled === false)
+        const draft = open.find(d => d.sourceId && libraryList.some(r => r.id === d.sourceId))
+          ?? open.find(d => !d.sourceId)
+        if (!draft) return
+        restored.current = true
+        beginCmd({ id: draft.sourceId ?? null, title: draft.title ?? '', text: draft.text ?? '' })
+      }, [drafts])
+
+      // Every edit overwrites the same draft: the draft IS the edit state.
+      React.useEffect(() => {
+        if (!cmdEdit || !cmdKey) return
+        const base = cmdBase.current
+        const changed = (cmdEdit.title ?? '') !== base.title || (cmdEdit.text ?? '') !== base.text
+        if (!changed) {
+          if (cmdDirty.current) { cmdDirty.current = false; void api('/draft/delete-key', { key: cmdKey }) }
+          return
+        }
+        const timer = setTimeout(() => {
+          cmdDirty.current = true
+          void api('/draft/save', {
+            key: cmdKey, kind: 'command', sourceId: cmdEdit.id ?? null, settled: false,
+            title: cmdEdit.title ?? '', text: cmdEdit.text ?? '',
+          }).then(() => refresh()).catch(() => {})
+        }, 400)
+        return () => clearTimeout(timer)
+      }, [cmdEdit, cmdKey])
+
+      const auditFilters = ['all', 'ok', 'denied', 'error']
       const setEnabled = async want => {
         setSnap(prev => ({ ...prev, state: { ...(prev.state ?? {}), enabled: want } }))
         try { await api('/enable', { enabled: want }) } catch { /* converge via refresh */ }
@@ -882,8 +1399,45 @@ window.__ModuleLoader__.load({
         try { await api('/remote-selected', { ids }) } catch { /* converge via refresh */ }
         refresh()
       }
-      const textCommands = (snap.library ?? []).filter(r => r.hasTextOutput && !r.deleted)
-      const auditFilters = ['all', 'ok', 'denied', 'error']
+      const clearDraft = async key => { if (key) await api('/draft/delete-key', { key }) }
+      const commitCommand = async () => {
+        const reasons = validateEntry({ title: cmdEdit.title, text: cmdEdit.text })
+        if (reasons.length > 0) { setCmdReasons(reasons); return }
+        setCmdReasons([])
+        const res = await api('/library/save', cmdEdit.id
+          ? { id: cmdEdit.id, title: cmdEdit.title.trim(), text: cmdEdit.text.trim() }
+          : { title: cmdEdit.title.trim(), text: cmdEdit.text.trim(), command: 'response', hasTextOutput: true })
+        if (res?.error) {
+          setCmdReasons((res.reasons ?? []).length > 0 ? res.reasons.map(r => 'reason' + r[0].toUpperCase() + r.slice(1).replace(/-(\w)/g, (_, c) => c.toUpperCase())) : ['reasonTitleEmpty'])
+          return
+        }
+        await clearDraft(cmdKey)
+        setCmdEdit(null); refresh()
+      }
+      const draftCommand = async () => {
+        if (!cmdEdit) return
+        await api('/draft/save', { key: cmdKey, kind: 'command', sourceId: cmdEdit.id ?? null, settled: true, title: cmdEdit.title ?? '', text: cmdEdit.text ?? '' })
+        setCmdReasons([]); setCmdEdit(null); refresh()
+      }
+      /** Cancelling drops the draft too, unlike confirming which keeps the card. */
+      const cancelCommand = async () => {
+        await clearDraft(cmdKey)
+        setCmdReasons([]); setCmdEdit(null); refresh()
+      }
+      const pickFromDraft = async draft => {
+        setPickDraft(false)
+        await api('/draft/delete-key', { key: draft.key })
+        beginCmd({ id: draft.sourceId ?? null, title: draft.title ?? '', text: draft.text ?? '' })
+        refresh()
+      }
+      const draftTitles = new Set(libraryList.map(r => r.title))
+      const pickable = drafts.filter(d => d.kind === 'command' && !draftTitles.has(d.title))
+      // The editing area only holds editable text commands; functional commands
+      // (off-command / untrust) are fixed labels and get their own doc area.
+      const editableCards = libraryList.filter(r => r.command === 'response')
+      const functionalCards = libraryList.filter(r => r.command !== 'response')
+      const visibleCards = [...editableCards].reverse()
+
       return h(React.Fragment, null,
         h(StyleTag, null),
         h('div', { className: 'msc-page' },
@@ -891,8 +1445,7 @@ window.__ModuleLoader__.load({
             section(t('cardEnable'), null, h(React.Fragment, null,
               h('div', { className: 'msc-row' },
                 h('button', {
-                  type: 'button',
-                  className: 'msc-button',
+                  type: 'button', className: 'msc-button',
                   onClick: () => { if (enabled) void setEnabled(false); else setConfirming(true) },
                 }, enabled ? t('disabled') : t('enable')),
                 h(Tag, { key: 'tag', tone: enabled ? 'success' : 'outline' }, enabled ? t('enabled') : t('disabled'))),
@@ -902,61 +1455,88 @@ window.__ModuleLoader__.load({
                 ? h('div', { className: 'msc-empty' }, t('empty'))
                 : h('div', { className: 'msc-list' },
                     textCommands.map(r => h('span', { key: r.id }, check(r.title, selected.has(r.id), checked => { void toggleCommand(r.id, checked) }))))),
-            section(t('cardLibraryEditor'), null, h(React.Fragment, null,
-              entryList((snap.library ?? []).map(r => cmdForm && cmdForm.id === r.id
-                ? entryCard({
-                    key: r.id, name: cmdForm.title || r.title, id: r.id, desc: cmdForm.text || r.text,
+            section(t('cardLibraryEditor'), `${editableCards.length}`, h(React.Fragment, null,
+              // The add row sits directly under the section title.
+              h('div', { className: 'msc-editor-bar' },
+                btn(t('addCommand'), () => beginCmd({ id: null, title: '', text: '' }), { key: 'add-cmd' }),
+                h('div', { className: 'msc-pick' },
+                  btn(t('fromDraft'), () => setPickDraft(v => !v), { key: 'pick-draft' }),
+                  pickDraft && h('div', { className: 'msc-pick-menu', role: 'menu' },
+                    pickable.length === 0
+                      ? h('div', { className: 'msc-pick-item' }, t('empty'))
+                      : pickable.map(d => h('div', {
+                          key: d.id, className: 'msc-pick-item', role: 'menuitem',
+                          title: d.text, onClick: () => { void pickFromDraft(d) },
+                        }, d.title || t('empty')))))),
+              entryList([
+                cmdEdit && (cmdEdit.id == null || !libraryList.some(r => r.id === cmdEdit.id))
+                  ? editableCard({
+                      key: 'new-cmd', value: cmdEdit, reasons: cmdReasons,
+                      onChange: setCmdEdit, onCancel: () => { void cancelCommand() },
+                      onDraft: () => { void draftCommand() }, onCommit: () => { void commitCommand() },
+                      commitLabel: t('create'),
+                    })
+                  : null,
+                ...visibleCards.map(r => {
+                  const functional = r.command !== 'response'
+                  if (cmdEdit && cmdEdit.id === r.id) {
+                    return editableCard({
+                      key: r.id, value: cmdEdit, reasons: cmdReasons,
+                      onChange: setCmdEdit, onCancel: () => { void cancelCommand() },
+                      onDraft: () => { void draftCommand() }, onCommit: () => { void commitCommand() },
+                      commitLabel: t('saveChanges'),
+                    })
+                  }
+                  return entryCard({
+                    key: r.id, name: r.title, id: r.id, desc: descOf(r), type: typeLabel(r),
+                    // Functional commands are documentation only: no edit, no draft.
+                    actions: functional
+                      ? []
+                      : [
+                          r.seed || r.locked
+                            ? null
+                            : btn(t('delete'), () => { void api('/library/delete', { id: r.id }).then(refresh) }, { className: 'msc-button msc-button-danger' }),
+                          btn(t('edit'), () => beginCmd({ id: r.id, title: r.title, text: r.text })),
+                        ].filter(Boolean),
+                  })
+                }),
+              ].filter(Boolean)))),
+            section(t('cardFunctionalDocs'), `${functionalCards.length}`, functionalCards.length === 0
+              ? h('div', { className: 'msc-empty' }, t('empty'))
+              : entryList(functionalCards.map(r => entryCard({
+                  key: r.id, name: r.title, id: r.id, desc: descOf(r), type: typeLabel(r),
+                  // Fixed documentation labels: no edit, no delete, no draft.
+                  actions: [],
+                })))),
+            section(t('draftsTitle2'), `${drafts.length}`, drafts.length === 0
+              ? h('div', { className: 'msc-empty' }, t('empty'))
+              : entryList(drafts.map(d => {
+                  const valid = validateEntry({ title: d.title, text: d.text }).length === 0
+                  // A quick-reply draft only applies into a bound session; a command
+                  // draft applies to the library.
+                  const applicable = valid && (d.kind === 'command' || d.boundSessionId != null)
+                  const source = d.boundSessionId ? t('draftSession') : (d.sourceSessionId ? t('draftFrom') : t('draftGlobal'))
+                  return entryCard({
+                    key: d.id, name: d.title || t('empty'), id: d.id, desc: d.text, type: source,
                     actions: [
-                      btn(t('cancel'), () => setCmdForm(null)),
-                      btnPrimary(t('save'), async () => {
-                        await api('/library/save', { id: cmdForm.id, title: cmdForm.title, text: cmdForm.text })
-                        setCmdForm(null); refresh()
-                      }),
+                      btn(t('delete'), () => { void api('/draft/delete', { id: d.id }).then(refresh) }, { className: 'msc-button msc-button-danger' }),
+                      applicable
+                        ? btnPrimary(t('apply'), () => { void api('/draft/apply', { draftId: d.id }).then(refresh) })
+                        : btn(t('restoreEdit'), () => {
+                            if (d.kind === 'command') beginCmd({ id: d.sourceId ?? null, title: d.title ?? '', text: d.text ?? '' })
+                            else if (d.boundSessionId && onOpenTab) onOpenTab(d.boundSessionId)
+                          }),
                     ],
                   })
-                : entryCard({
-                    key: r.id, name: r.title, id: r.id, desc: r.text,
-                    actions: [
-                      btn(t('delete'), async () => { await api('/library/delete', { id: r.id }); refresh() },
-                        { className: 'msc-button msc-button-danger' }),
-                      btn(t('edit'), () => setCmdForm({ id: r.id, title: r.title, text: r.text })),
-                    ],
-                  }))),
-              cmdForm && !cmdForm.id
-                ? row(null, [
-                    h('span', { key: 'cmd-title' }, textInput(cmdForm.title, v => setCmdForm({ ...cmdForm, title: v }), t('titlePlaceholder'))),
-                    h('span', { key: 'cmd-text' }, textInput(cmdForm.text, v => setCmdForm({ ...cmdForm, text: v }), t('contentPlaceholder'))),
-                    btnPrimary(t('add'), async () => {
-                      await api('/library/save', { ...cmdForm, command: 'response', hasTextOutput: true })
-                      setCmdForm(null); refresh()
-                    }),
-                    btn(t('cancel'), () => setCmdForm(null)),
-                  ])
-                : row(null, [btn(t('addCommand'), () => setCmdForm({ id: null, title: '', text: '' }))]))),
-            section(t('cardDrafts'), null,
-              (snap.drafts ?? []).filter(d => !d.deleted).length === 0
-                ? h('div', { className: 'msc-empty' }, t('empty'))
-                : h('div', { className: 'msc-list msc-list-wrap' },
-                    (snap.drafts ?? []).filter(d => !d.deleted).map(d => h('div', { key: d.id, className: 'msc-item msc-item-chip' },
-                      h('span', { key: 'title', className: 'msc-item-title' }, d.title),
-                      h('span', { key: 'bound', className: 'msc-item-text' }, d.boundSessionId ? `→ ${d.boundSessionId}` : t('empty')),
-                      btn(t('apply'), async () => { await api('/draft/apply', { draftId: d.id }); refresh() }),
-                      btn(t('delete'), async () => { await api('/draft/delete', { id: d.id }); refresh() },
-                        { className: 'msc-button msc-button-danger' }))))),
-            section(t('cardBindings'), null,
-              h(React.Fragment, null,
-                (snap.bindings ?? []).length === 0
-                  ? h('div', { className: 'msc-empty' }, t('empty'))
-                  : h('div', { className: 'msc-list msc-list-wrap' },
-                      (snap.bindings ?? []).map(b => h('div', { key: b.sessionId, className: 'msc-item msc-item-chip' },
-                        h('span', { key: 'title', className: 'msc-item-title msc-mono' }, b.sessionId),
-                        h(Tag, { key: 'tag', tone: b.sessionEnabled === true ? 'success' : 'outline' }, b.sessionEnabled === true ? t('enabled') : t('disabled')),
-                        h('span', { key: 'open-set', className: 'msc-item-text' }, `${t('sessionOpenSet')}: ${(b.sessionSelected ?? []).length}`),
-                        onOpenTab ? btn(t('openTab'), () => onOpenTab(b.sessionId)) : null,
-                        btn(openEditor === b.sessionId ? t('collapse') : t('edit'),
-                          () => setOpenEditor(openEditor === b.sessionId ? null : b.sessionId)),
-                        openEditor === b.sessionId && h(SessionEditor, { key: 'editor', sessionId: b.sessionId, library: snap.library, onDone: refresh })))),
-                h('p', { className: 'msc-hint' }, t('enableHint')))),
+                }), 'msc-cards-2')),
+            section(t('cardBindings'), `${(snap.bindings ?? []).length}`, (snap.bindings ?? []).length === 0
+              ? h('div', { className: 'msc-empty' }, t('empty'))
+              : h('div', { className: 'msc-list msc-list-wrap' },
+                  (snap.bindings ?? []).map(b => h('div', { key: b.sessionId, className: 'msc-item msc-item-chip' },
+                    h('span', { key: 'title', className: 'msc-item-title' }, titleOf ? titleOf(b.sessionId) : b.sessionId),
+                    h(Tag, { key: 'tag', tone: b.sessionEnabled === true ? 'success' : 'outline' }, b.sessionEnabled === true ? t('enabled') : t('disabled')),
+                    h('span', { key: 'open-set', className: 'msc-item-text', title: b.sessionId }, `${t('sessionOpenSet')}: ${(b.sessionSelected ?? []).length}`),
+                    onOpenTab ? btn(t('openTab'), () => onOpenTab(b.sessionId)) : null)))),
             section(t('cardPolicy'), null, h(React.Fragment, null,
               ...[
                 ['perPeerDailyCap', 'policyPerPeerDailyCap'],
@@ -966,18 +1546,14 @@ window.__ModuleLoader__.load({
                 ['messageIdTtlMs', 'policyMessageIdTtlMs'],
               ].map(([key, label]) => row(label, [
                 h('input', {
-                  key,
-                  className: 'msc-input',
-                  type: 'number',
+                  key, className: 'msc-input', type: 'number',
                   defaultValue: (state.policy ?? {})[key],
                   onBlur: async e => { await api('/policy/save', { [key]: Number(e.target.value) }); refresh() },
                 }),
               ])),
               row('policyAllowDevices', [
                 h('input', {
-                  key: 'allowDevices',
-                  className: 'msc-input',
-                  type: 'text',
+                  key: 'allowDevices', className: 'msc-input', type: 'text',
                   defaultValue: (state.policy ?? {}).allowDevices == null ? '' : (state.policy.allowDevices).join(','),
                   onBlur: async e => {
                     const v = e.target.value.trim()
@@ -985,12 +1561,9 @@ window.__ModuleLoader__.load({
                   },
                 }),
               ]))),
-            section(t('cardAudit'), null, h(React.Fragment, null,
+            section(t('cardAudit'), `${(snap.audit ?? []).length}`, h(React.Fragment, null,
               row(null, auditFilters.map(f => h('button', {
-                key: f,
-                type: 'button',
-                className: 'msc-button',
-                onClick: () => setAuditFilter(f),
+                key: f, type: 'button', className: 'msc-button', onClick: () => setAuditFilter(f),
                 style: { fontWeight: auditFilter === f ? 700 : 400 },
               }, f === 'all' ? t('filterAll') : f))),
               h('table', { className: 'msc-audit' },
@@ -1012,9 +1585,15 @@ window.__ModuleLoader__.load({
     }
 
     // ---------------------------------------------------------------- settings tabs
-    function SettingsTabs() {
+    const shortId = sid => (sid.length > 14 ? sid.slice(0, 8) + '…' : sid)
+    function SettingsTabs(props) {
       const [tabs, setTabs] = React.useState([])
       const [active, setActive] = React.useState('global')
+      const [version, setVersion] = React.useState(null)
+      // Session titles come from the shell's session list (standard slot prop).
+      const useSessions = props?.useSessions
+      const byId = typeof useSessions === 'function' ? useSessions(s => s.byId) : undefined
+      const titleOf = sid => byId?.[sid]?.displayTitle || shortId(sid)
       React.useEffect(() => {
         if (pendingSessionTab) {
           setTabs(t => (t.includes(pendingSessionTab) ? t : [...t, pendingSessionTab]))
@@ -1032,40 +1611,49 @@ window.__ModuleLoader__.load({
         }).catch(() => {})
         return () => { cancelled = true }
       }, [])
+      React.useEffect(() => {
+        let alive = true
+        const load = () => api('/state').then(res => {
+          const v = typeof res?.version === 'string' ? res.version : (typeof res?.state?.version === 'string' ? res.state.version : null)
+          if (alive && v) setVersion(v)
+        }).catch(() => {})
+        void load()
+        return () => { alive = false }
+      }, [])
       const openTab = sid => { setTabs(t => (t.includes(sid) ? t : [...t, sid])); setActive(sid) }
       const closeTab = sid => { setTabs(t => t.filter(x => x !== sid)); setActive(a => (a === sid ? 'global' : a)) }
       const items = [{ value: 'global', label: t('tabGlobal'), id: 'msc-tab-global', panelId: 'msc-panel-global' }]
         .concat(tabs.map(sid => ({
           value: sid,
-          label: h('span', { className: 'msc-tab-label' },
-            sid,
-            h('button', {
-              type: 'button',
-              className: 'msc-tab-close',
-              title: t('closeTab'),
+          // The tab label is itself a button (SegmentedTabs Pill), so the close
+          // affordance is a role=button span: a nested <button> is invalid HTML.
+          label: h('span', { className: 'msc-tab-label', title: sid },
+            h(TabTitle, { text: titleOf(sid) }),
+            h('span', {
+              role: 'button', tabIndex: 0, className: 'msc-tab-close', title: t('closeTab'),
               onClick: e => { e.stopPropagation(); closeTab(sid) },
+              onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); closeTab(sid) } },
             }, '×')),
           id: 'msc-tab-' + sid,
           panelId: 'msc-panel-' + sid,
         })))
-      const [version, setVersion] = React.useState(null)
-      React.useEffect(() => {
-        api('/state').then(res => {
-          const v = res?.version ?? res?.state?.version
-          if (typeof v === 'string') setVersion(v)
-        }).catch(() => {})
-      }, [])
       return h(React.Fragment, null,
         h(StyleTag, null),
         h('div', { className: 'msc-page' },
           h('h2', { className: 'msc-title' },
             t('title'),
-            version ? h('span', { className: 'msc-title-version' }, `v${version}`) : null),
+            version ? h('span', { className: 'msc-title-version', title: version }, `v${version}`) : null),
           h('div', { className: 'msc-tabs' },
             h(SegmentedTabs, { items, value: active, onChange: v => setActive(v), label: t('tabSessions') })),
           active === 'global'
-            ? h('div', { id: 'msc-panel-global', role: 'tabpanel' }, h(Panel, { onOpenTab: openTab, version }))
-            : h('div', { id: 'msc-panel-' + active, role: 'tabpanel' }, h(SessionEditor, { sessionId: active, onDone: () => {} }))))
+            ? h('div', { id: 'msc-panel-global', role: 'tabpanel' }, h(Panel, { onOpenTab: openTab, titleOf }))
+            : h('div', { id: 'msc-panel-' + active, role: 'tabpanel' },
+                h(SessionEditor, {
+                  sessionId: active,
+                  sessionTitle: titleOf(active),
+                  onDone: () => {},
+                  onUnbind: () => closeTab(active),
+                }))))
     }
 
     // ---------------------------------------------------------------- composer dock
@@ -1074,26 +1662,37 @@ window.__ModuleLoader__.load({
       try {
         const sessionId = props?.sessionId ?? props?.session?.id ?? props?.binding?.sessionId ?? null
         const [open, setOpen] = React.useState(false)
+        const [subOpen, setSubOpen] = React.useState(false)
         const [items, setItems] = React.useState([])
+        // Second level opens once the first level hits this many rows.
+        const MENU_LIMIT = 8
         const ref = React.useRef(null)
+        // Reload on EVERY open: an edited command must take effect immediately,
+        // not after the composer remounts. `open` is a dependency for that reason.
         React.useEffect(() => {
-          if (!sessionId) return
+          if (!sessionId || !open) return
           let cancelled = false
           Promise.all([api('/library'), api('/binding', { sessionId }).catch(() => null)])
             .then(([lib, binding]) => {
               if (cancelled) return
-              const cmds = (lib ?? []).filter(r => r.hasTextOutput && !r.deleted).map(r => ({ id: r.id, text: r.text, title: r.title }))
-              const qrs = (binding?.quickReplies ?? []).map(qrNorm).map((q, i) => ({ id: 'qr' + i, text: q.content, title: q.title }))
-              setItems([...cmds, ...qrs])
+              // Session-private quick replies come FIRST, then global text
+              // commands (functional labels are not quick replies).
+              const qrs = (binding?.quickReplies ?? []).map(qrNorm)
+                .map((q, i) => ({ id: 'qr' + i, scope: 'session', text: q.content, title: q.title }))
+              const cmds = (lib ?? [])
+                .filter(r => r.hasTextOutput && !r.deleted && r.command === 'response')
+                .map(r => ({ id: r.id, scope: 'global', text: r.text, title: r.title }))
+              setItems([...qrs, ...cmds])
             })
             .catch(() => {})
           return () => { cancelled = true }
-        }, [sessionId])
+        }, [sessionId, open])
         // Acceptance: clicking blank area / Escape must dismiss the popup menu.
         React.useEffect(() => {
           if (!open) return
-          const onDown = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-          const onKey = e => { if (e.key === 'Escape') setOpen(false) }
+          // One outside click closes the first level AND its second level.
+          const onDown = e => { if (ref.current && !ref.current.contains(e.target)) { setOpen(false); setSubOpen(false) } }
+          const onKey = e => { if (e.key === 'Escape') { setOpen(false); setSubOpen(false) } }
           document.addEventListener('mousedown', onDown)
           document.addEventListener('keydown', onKey)
           return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
@@ -1122,20 +1721,38 @@ window.__ModuleLoader__.load({
           pendingSessionTab = sessionId
           setOpen(false)
         }
+        // First level is capped; the overflow moves into a hover-opened submenu.
+        const capped = items.length > MENU_LIMIT
+        const visible = capped ? items.slice(0, MENU_LIMIT - 1) : items
+        const overflow = capped ? items.slice(MENU_LIMIT - 1) : []
+        const row = it => h('div', {
+          key: it.id,
+          className: 'msc-dock-item',
+          role: 'menuitem',
+          title: `[${it.scope === 'session' ? t('draftSession') : t('draftGlobal')}] ${it.text ?? it.title}`,
+          onClick: () => { fill(it.text ?? it.title); setOpen(false); setSubOpen(false) },
+        }, h(Marquee, { text: it.title ?? '' }))
         return h(React.Fragment, null,
           h(StyleTag, null),
           h('div', { ref, className: 'msc-dock' },
-            btn('⚡', () => setOpen(o => !o), { title: t('dockTitle') }),
+            btn('⚡', () => { setOpen(o => !o); setSubOpen(false) }, { title: t('dockTitle') }),
             open && h('div', { className: 'msc-dock-menu', role: 'menu' },
               items.length === 0
                 ? h('div', { className: 'msc-dock-item' }, t('empty'))
-                : items.map(it => h('div', {
-                    key: it.id,
-                    className: 'msc-dock-item',
+                : visible.map(row),
+              overflow.length > 0
+                ? h('div', {
+                    className: 'msc-dock-item msc-dock-more',
                     role: 'menuitem',
-                    title: it.text ?? it.title,
-                    onClick: () => { fill(it.text ?? it.title); setOpen(false) },
-                  }, it.title)),
+                    'aria-haspopup': 'menu',
+                    'aria-expanded': subOpen,
+                    onMouseEnter: () => setSubOpen(true),
+                    onClick: () => setSubOpen(v => !v),
+                  }, t('more'))
+                : null,
+              subOpen && overflow.length > 0
+                ? h('div', { className: 'msc-dock-submenu', role: 'menu' }, overflow.map(row))
+                : null,
               h('div', { className: 'msc-dock-sep' }),
               h('div', { className: 'msc-dock-item', role: 'menuitem', onClick: openBind }, '⚙ ' + t('dockBind')))))
       } catch { return null }
