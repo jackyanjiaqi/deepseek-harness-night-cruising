@@ -1,25 +1,23 @@
 /**
  * Caller (initiating) side of the remote-command protocol (06).
  *
- * Until now the plugin was only the **served** host: it registered the four
- * `safe-command/*` ops and answered them, while the initiating peer lived
- * outside this Host (the phone app). This module closes the missing half: a
- * trusted account-mesh peer can now be driven from an agent tool, using the
- * exact wire sequence §6 defines —
+ * Two explicit steps, matching the design: the decider (the user, through the
+ * agent) chooses WHICH command to send, and the sender only transports that
+ * choice. The wire is therefore:
  *
- *   hello (probe caps) → list (lease a one-time messageid) → invoke (with it)
+ *   list  → lease one-time `messageid`s for the peer's current open set
+ *   send  → spend exactly one chosen `messageid`
  *
- * The module is transport-agnostic: it needs only `call(peer, op, params)`,
- * which account-mesh resolves with the peer handler's return value and rejects
- * with a coded error on link/verification failures. Every policy gate stays on
- * the target host; the caller never bypasses or re-implements them.
+ * The caller never sends text and never re-derives the choice: `list` exposes
+ * the target-issued id next to the title, the agent picks the id that matches
+ * what the user asked for, and `send` forwards only that id. The target host
+ * resolves the id to its own stored command and admits that command's text, so
+ * the id — not a title, not a body — is the whole authority of the call.
  */
 import { OP, KIND } from './protocol.js'
 
 /** Agent tool name registered by index.js when an account-mesh peer link exists. */
 export const REMOTE_TOOL = 'mesh_safe_command_remote'
-
-const MAX_CANDIDATES = 8
 
 function noTransport() {
   return {
@@ -37,6 +35,13 @@ function transportFailure(stage, error) {
     code: error?.code ?? 'peer-offline',
     message: error?.message ?? String(error ?? 'transport failed'),
   }
+}
+
+function requireString(value, name) {
+  if (typeof value !== 'string' || !value.trim()) {
+    return { ok: false, stage: 'request', code: 'wrong parameters', message: `${name} is required` }
+  }
+  return null
 }
 
 /** The peer plugin must advertise messageid support, or strict mode refuses (06). */
@@ -64,8 +69,9 @@ async function probePeer(transport, peer) {
 
 /**
  * Lease the peer's current open set: `session/list` for a bound session,
- * `command/list` for the global set. Denials arrive as `{ok:false, err}` from
- * the target gates; they are surfaced verbatim, never retried.
+ * `command/list` for the global set. Each entry carries the target-issued
+ * one-time id next to its title; denials arrive as `{ok:false, err}` and are
+ * surfaced verbatim, never retried.
  */
 async function fetchRemoteItems({ transport, peer, sessionId }) {
   const probe = await probePeer(transport, peer)
@@ -89,45 +95,10 @@ async function fetchRemoteItems({ transport, peer, sessionId }) {
   return { ok: true, items: Array.isArray(resp.result?.items) ? resp.result.items : [] }
 }
 
-/**
- * Pick one issued item by exact title (falling back to a unique substring) or
- * by 1-based list position. Duplicates are refused rather than guessed.
- */
-export function pickRemoteItem(items, { title, index } = {}) {
-  const list = (Array.isArray(items) ? items : []).filter(it => it && typeof it.messageid === 'string')
-  if (index != null) {
-    const n = Number(index)
-    if (!Number.isInteger(n) || n < 1 || n > list.length) {
-      return { ok: false, code: 'no-match', message: `index ${index} is outside 1..${list.length}`, candidates: list.map(it => it.title ?? '') }
-    }
-    return { ok: true, item: list[n - 1] }
-  }
-  const wanted = String(title ?? '').trim()
-  if (!wanted) return { ok: false, code: 'wrong parameters', message: 'title or index is required to choose a remote command' }
-  const exact = list.filter(it => String(it.title ?? '').trim() === wanted)
-  const hits = exact.length ? exact : list.filter(it => String(it.title ?? '').includes(wanted))
-  if (hits.length === 1) return { ok: true, item: hits[0] }
-  if (hits.length === 0) {
-    return {
-      ok: false,
-      code: 'no-match',
-      message: `no remote command titled "${wanted}"`,
-      candidates: list.slice(0, MAX_CANDIDATES).map(it => it.title ?? ''),
-    }
-  }
-  return {
-    ok: false,
-    code: 'ambiguous',
-    message: `"${wanted}" matches ${hits.length} remote commands`,
-    candidates: hits.slice(0, MAX_CANDIDATES).map(it => it.title ?? ''),
-  }
-}
-
-/** Query-only mode: lease and list what the peer currently allows. */
-export async function listRemoteCommands({ transport, peer, sessionId, log = console } = {}) {
-  if (typeof peer !== 'string' || !peer.trim()) {
-    return { ok: false, stage: 'request', code: 'wrong parameters', message: 'peer is required' }
-  }
+/** Query only: hand the agent the peer's command titles with their one-time ids. */
+export async function listRemoteCommands({ transport, peer, sessionId } = {}) {
+  const missingPeer = requireString(peer, 'peer')
+  if (missingPeer) return missingPeer
   if (!transport?.call) return noTransport()
   const fetched = await fetchRemoteItems({ transport, peer, sessionId })
   if (!fetched.ok) return fetched
@@ -138,57 +109,48 @@ export async function listRemoteCommands({ transport, peer, sessionId, log = con
     sessionId: sessionId ?? null,
     items: fetched.items.map(it => ({
       title: it.title ?? '',
-      command: it.command ?? null,
+      messageid: it.messageid,
       expiresAt: it.expiresAt ?? null,
     })),
   }
 }
 
 /**
- * Invoke mode: lease a code and spend it on exactly one `response` command.
- * The messageid is single-use on the peer, so a failed invoke is retried by
- * leasing again (a fresh list), never by replaying the same code.
+ * Invoke exactly the command whose one-time id the decider chose. There is no
+ * title or body parameter on purpose: this step must not re-interpret the
+ * choice. A stale/used/unknown id is refused by the target (`wrong parameters`)
+ * and the caller re-lists instead of replaying it.
  */
-export async function invokeRemoteCommand({ transport, peer, sessionId, title, index, log = console } = {}) {
-  if (typeof peer !== 'string' || !peer.trim()) {
-    return { ok: false, stage: 'request', code: 'wrong parameters', message: 'peer is required' }
-  }
-  if (typeof sessionId !== 'string' || !sessionId.trim()) {
-    return { ok: false, stage: 'request', code: 'wrong parameters', message: 'sessionId is required to invoke a remote command' }
-  }
-  if (index == null && (typeof title !== 'string' || !title.trim())) {
-    return { ok: false, stage: 'request', code: 'wrong parameters', message: 'title or index is required to choose a remote command' }
-  }
+export async function sendRemoteCommand({ transport, peer, sessionId, messageid } = {}) {
+  const missing = requireString(peer, 'peer') ?? requireString(sessionId, 'sessionId') ?? requireString(messageid, 'messageid')
+  if (missing) return missing
   if (!transport?.call) return noTransport()
-  const fetched = await fetchRemoteItems({ transport, peer, sessionId })
-  if (!fetched.ok) return fetched
-  const picked = pickRemoteItem(fetched.items, { title, index })
-  if (!picked.ok) return { ...picked, stage: 'list' }
-  const item = picked.item
+  const probe = await probePeer(transport, peer)
+  if (!probe.ok) return probe
   let resp
   try {
     resp = await transport.call(peer, OP.SESSION_INVOKE, {
       sessionId,
       command: KIND.RESPONSE,
-      messageid: item.messageid,
+      messageid,
     })
   } catch (error) {
-    return transportFailure('invoke', error)
+    return transportFailure('send', error)
   }
   if (resp?.ok !== true) {
     return {
       ok: false,
-      stage: 'invoke',
+      stage: 'send',
       code: resp?.err?.code ?? 'not allowed',
       message: resp?.err?.message ?? 'denied by the peer',
     }
   }
   return {
     ok: true,
-    stage: 'invoke',
+    stage: 'send',
     peer,
     sessionId,
-    title: item.title ?? title ?? null,
+    messageid,
     sent: resp.result?.sent === true,
     commandId: resp.result?.commandId ?? null,
   }

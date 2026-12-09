@@ -23,7 +23,7 @@ import { runGates } from './src/gates.js'
 import { QuickReplyExecutor } from './src/quick-reply.js'
 import { consumeInvoke, noteSuccess, checkOffCommandCap } from './src/throttle.js'
 import { selectAdapter } from './src/transport/index.js'
-import { REMOTE_TOOL, invokeRemoteCommand, listRemoteCommands } from './src/remote-call.js'
+import { REMOTE_TOOL, listRemoteCommands, sendRemoteCommand } from './src/remote-call.js'
 import { registerRoutes } from './src/routes.js'
 import { OP, ERR, KIND, isFunctional, codedError, toWireError } from './src/protocol.js'
 
@@ -493,24 +493,23 @@ export function apply(ctx, config = {}) {
       // Without an outbound transport the call reports peer-offline (08).
       tools?.register?.({
         name: REMOTE_TOOL,
-        description: 'Invoke a command on a trusted account-mesh peer (hello → list → invoke with a one-time messageid). Pass sessionId + title to send a command; pass sessionId only to list what the peer currently allows. The peer\'s own gates decide the outcome; denials come back as { ok:false, stage, code }.',
+        description: 'Send one of a trusted account-mesh peer\'s preset commands. Two explicit steps: action "list" leases the peer\'s current command titles with their one-time messageid; action "send" spends exactly one messageid you chose from that list. The decider picks the id — this tool never matches titles or sends text. A send with a stale or reused id is refused by the peer, so list again instead.',
         parameters: {
           type: 'object',
           properties: {
+            action: { type: 'string', enum: ['list', 'send'], description: '"list" first; "send" with the messageid of the entry you chose.' },
             peer: { type: 'string', description: 'Peer device id or name as shown by mesh_peers.' },
-            sessionId: { type: 'string', description: 'Target session on the peer; required to invoke, optional to list.' },
-            title: { type: 'string', description: 'Remote command title, e.g. 给我结论. Omit (with index) to list instead.' },
-            index: { type: 'number', description: '1-based position from a previous list, for duplicate titles.' },
+            sessionId: { type: 'string', description: 'Target session on the peer; required for "send", optional for "list".' },
+            messageid: { type: 'string', description: 'The one-time id of the chosen command, copied verbatim from a previous "list".' },
           },
-          required: ['peer'],
+          required: ['action', 'peer'],
           additionalProperties: false,
         },
         output: toolOutput,
         execute: async (args) => {
           const live = transport?.name === 'account-mesh' ? transport : selectAdapter(ctx)
-          const request = { transport: live, peer: args.peer, sessionId: args.sessionId, title: args.title, index: args.index, log }
-          const wantsInvoke = args.index != null || (typeof args.title === 'string' && args.title.trim() !== '')
-          return wantsInvoke ? invokeRemoteCommand(request) : listRemoteCommands(request)
+          const request = { transport: live, peer: args.peer, sessionId: args.sessionId, messageid: args.messageid }
+          return args.action === 'send' ? sendRemoteCommand(request) : listRemoteCommands(request)
         },
       })
     }, 'mesh-safe-command: agent tools')

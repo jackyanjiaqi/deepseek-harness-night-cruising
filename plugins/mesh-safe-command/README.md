@@ -41,12 +41,12 @@ npm test
 
 ### Call a peer (caller side)
 
-With the account-mesh adapter active the plugin registers `mesh_safe_command_remote`:
+With the account-mesh adapter active the plugin registers `mesh_safe_command_remote`, deliberately split into two steps:
 
-- `{ peer, sessionId }` — query only: `session/list` returns the peer's current open set.
-- `{ peer, sessionId, title }` (or `index`) — invoke: `hello → list → session/invoke` with the leased one-time `messageid`.
+- `{ action: 'list', peer, sessionId }` — leases the peer's current command titles together with their one-time `messageid`s. Nothing is sent.
+- `{ action: 'send', peer, sessionId, messageid }` — spends exactly the id the user/agent chose. There is no title or body field on this step.
 
-The target host's own gates decide the result; a denial comes back as `{ ok:false, stage, code }` and is never retried with the same code (a retry leases a fresh one). The phone adapter is inbound-only, so the tool is not registered on phone-only setups (08).
+The decider chooses the id; the sender never re-interprets text. The target resolves the id to its own stored command and admits that command's text, so a stray title cannot change it. Ids are single-use and expire (default 300s): a replay is refused and the caller lists again. The target host's own gates decide the result; a denial comes back as `{ ok:false, stage, code }`. The phone adapter is inbound-only, so without account-mesh a send reports `peer-offline` (08).
 
 ### Config (cordis.patch.yml `config`, all optional)
 
