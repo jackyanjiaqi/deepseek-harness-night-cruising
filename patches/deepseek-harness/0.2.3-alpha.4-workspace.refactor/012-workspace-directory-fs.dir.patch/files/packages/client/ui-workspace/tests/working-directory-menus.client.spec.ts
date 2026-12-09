@@ -125,6 +125,19 @@ describe('working directory menus', () => {
     expect(await b.resolve('nc-wd.chain', directoryValue)).toEqual([])
   })
 
+  it('serves the directory rules through the workspace target for a registered path', async () => {
+    // A path that is BOTH a Workspace and a working directory keeps the official
+    // Workspace row, so its directory rules are registered under the workspace
+    // target too and resolve only for registered paths.
+    const both = harness([node('/srv/games', 'real', [node('/srv/games/levels', 'virtual')])], ['/srv/games'])
+    const registered = await both.resolve('nc-wd.expand:workspace', { path: '/srv/games', displayTitle: 'games' })
+    expect(registered.map(action => action.id)).toEqual(['nc-wd.expand-all', 'nc-wd.expand-dirs'])
+
+    // A plain Workspace (not registered) gets no directory rules.
+    const plain = harness([], [])
+    expect(await plain.resolve('nc-wd.expand:workspace', { path: '/projects/alpha', displayTitle: 'alpha' })).toEqual([])
+  })
+
   it('offers the conversion only for a Workspace that is not already a working directory', async () => {
     const plain = harness([], [])
     const offered = await plain.resolve('nc-wd.convert', { path: '/projects/alpha', displayTitle: 'alpha' })

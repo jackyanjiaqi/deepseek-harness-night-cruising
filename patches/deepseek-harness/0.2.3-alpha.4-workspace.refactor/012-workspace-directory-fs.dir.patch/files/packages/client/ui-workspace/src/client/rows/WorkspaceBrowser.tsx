@@ -45,6 +45,7 @@ import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import { deriveUnifiedTree, nearestWorkingDirectoryRoot, type UnifiedFileEntry, type UnifiedTreeNode } from '../unified-tree.ts'
+import { normalizedDirectoryPath } from '../working-directories.ts'
 import { createWorkspaceFsBridge } from '../workspace-fs.ts'
 import type { FileOpenerTarget } from '../file-openers.ts'
 import { extensionOf } from '../file-openers-hooks.ts'
@@ -1123,7 +1124,12 @@ export function WorkspaceBrowser({
   const requestedFsPathsRef = useRef(new Set<string>())
   const loadChildren = useCallback(async (path: string): Promise<void> => {
     if (requestedFsPathsRef.current.has(path)) return
-    const root = nearestWorkingDirectoryRoot(path, workingDirectoryRoots)
+    // A registered root lists ITSELF; `nearestWorkingDirectoryRoot` answers the
+    // enclosing root for a descendant and returns undefined for the root path,
+    // so the self case is resolved first.
+    const wanted = normalizedDirectoryPath(path)
+    const root = workingDirectoryRoots.find(candidate => normalizedDirectoryPath(candidate) === wanted)
+      ?? nearestWorkingDirectoryRoot(path, workingDirectoryRoots)
     if (root === undefined) return
     requestedFsPathsRef.current.add(path)
     try {

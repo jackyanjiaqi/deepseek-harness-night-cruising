@@ -107,8 +107,33 @@ export function registerWorkingDirectoryMenus(
     remember(directoriesOnly ? 'nc-wd.expand-dirs' : 'nc-wd.expand-all')
   }
   const disposers: (() => void)[] = []
+  /**
+   * Register one directory contribution. A path that is BOTH a Workspace and a
+   * registered working directory reaches the menu through the `workspace`
+   * target (its row keeps the official Workspace header), so the same rules
+   * are registered there too and resolve only for registered paths.
+   */
   const register = (contribution: MenuContribution<'workingDirectory'>): void => {
     disposers.push(ctx.effect(() => ctx.contextMenus.register(contribution), `working-directory: ${contribution.id}`))
+    // Spread the optional fields explicitly: exactOptionalPropertyTypes rejects
+    // an explicit undefined on `observe`.
+    const workspaceContribution: MenuContribution<'workspace'> = {
+      id: `${contribution.id}:workspace`,
+      target: 'workspace',
+      order: contribution.order,
+      resolve: (target, signal) => {
+        if (!host.roots().some(root => normalizedDirectoryPath(root) === normalizedDirectoryPath(target.path))) return []
+        // A Workspace target carries no directory facts; derive them from the
+        // registry so the same rules resolve unchanged.
+        const ruleKind = 'real' as const
+        const root = host.roots().find(candidate => normalizedDirectoryPath(candidate) === normalizedDirectoryPath(target.path))
+        return contribution.resolve({
+          path: target.path, displayTitle: target.displayTitle, kind: ruleKind,
+          root, hasHigherRoot: false,
+        }, signal)
+      },
+    }
+    disposers.push(ctx.effect(() => ctx.contextMenus.register(workspaceContribution), `working-directory: ${workspaceContribution.id}`))
   }
   // A Workspace row offers the conversion that layers the directory attribute
   // onto its own path; once registered the node renders its filesystem.
