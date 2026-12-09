@@ -297,9 +297,16 @@ export function deriveUnifiedTree(input: UnifiedTreeInput): UnifiedTreeNode[] {
     // The chain's LAST level is the row: it owns the path, kind, expansion, and
     // children. Every earlier level only contributes its name to the label.
     const head = tail.at(-1) ?? node
+    // Sibling order: Sessions first, then directories, then files, each group
+    // in path order (design doc 07 §3 rule 1). Sessions are not tree nodes, so
+    // this only orders the filesystem rows that follow them.
     const kids = (childrenOf.get(head.path) ?? [])
       .map(child => build(child, depth + 1))
-      .sort((a, b) => (a.path < b.path ? -1 : 1))
+      .sort((a, b) => {
+        const rank = (node: UnifiedTreeNode): number => node.isFile ? 2 : node.isWorkspace ? 0 : 1
+        const byRank = rank(a) - rank(b)
+        return byRank !== 0 ? byRank : (a.path < b.path ? -1 : 1)
+      })
     // The chain's selected level is the row's action target; the default is the
     // last level. The row still renders the whole chain as one label.
     const selected = input.chainTargets[head.path]

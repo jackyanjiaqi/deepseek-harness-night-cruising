@@ -169,7 +169,7 @@ describe('deriveUnifiedTree — filesystem filter', () => {
     ])
     const shown = deriveUnifiedTree(input({ workspaces: [], registry: registry(['/srv']), entriesByPath: entries }))
     // /srv branches (`.env`, `.git`, `src`), so it keeps its own row.
-    expect(paths(shown)).toEqual(['/srv', '/srv/.env', '/srv/.git', '/srv/src', '/srv/src/main.ts'])
+    expect(paths(shown)).toEqual(['/srv', '/srv/.git', '/srv/src', '/srv/src/main.ts', '/srv/.env'])
     const filtered = deriveUnifiedTree(input({
       workspaces: [], registry: registry(['/srv']), entriesByPath: entries,
       filter: { hideHidden: true, hideEmptyDirectories: false },
@@ -256,7 +256,8 @@ describe('deriveUnifiedTree — workspace that is also a working directory', () 
     expect(node.isDirectory).toBe(true)
     expect(node.rendersFS).toBe(true)
     expect(node.sessionCount).toBe(2)
-    expect(paths(node.children)).toEqual(['/srv/file.txt', '/srv/sub'])
+    // Directories lead files at the same level (design doc 07 §3 rule 1).
+    expect(paths(node.children)).toEqual(['/srv/sub', '/srv/file.txt'])
   })
 })
 
