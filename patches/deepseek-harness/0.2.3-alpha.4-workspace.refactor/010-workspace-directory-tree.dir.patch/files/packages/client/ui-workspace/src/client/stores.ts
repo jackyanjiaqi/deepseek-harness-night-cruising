@@ -44,6 +44,8 @@ type WorkspaceViewState = {
    * normalized path. Absent means the chain's last level (the default).
    */
   chainTargets?: Record<string, string>
+  /** Filesystem visibility choices for the directory tree; omitted means show everything. */
+  directoryFilter?: { hideHidden?: boolean; hideEmptyDirectories?: boolean }
 }
 
 type SessionOrderSource = {
@@ -101,6 +103,8 @@ type WorkspaceViewActions = {
   setDirectoryExpandedPaths: (draft: WorkspaceViewState, entries: Readonly<Record<string, boolean>>) => void
   /** Retarget one collapsed row at a chain level; the last level clears the override. */
   setChainTarget: (draft: WorkspaceViewState, rowPath: string, levelPath: string | undefined) => void
+  /** Set one filesystem visibility choice for the directory tree. */
+  setDirectoryFilter: (draft: WorkspaceViewState, key: 'hideHidden' | 'hideEmptyDirectories', value: boolean) => void
 }
 
 /** Copy read-only projections into the persisted mutable store representation. */
@@ -199,6 +203,9 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
       },
       setDirectoryExpandedPaths: (d, entries) => {
         d.directoryExpansion = { ...(d.directoryExpansion ?? {}), ...entries }
+      },
+      setDirectoryFilter: (d, key, value) => {
+        d.directoryFilter = { ...(d.directoryFilter ?? {}), [key]: value }
       },
       setChainTarget: (d, rowPath, levelPath) => {
         const key = normalizedDirectoryPath(rowPath)

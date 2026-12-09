@@ -161,6 +161,39 @@ describe('deriveUnifiedTree — single-line chain collapse', () => {
   })
 })
 
+describe('deriveUnifiedTree — filesystem filter', () => {
+  it('hides dotfiles and dot-directories when requested', () => {
+    const entries = new Map([
+      ['/srv', [entry('/srv/.git'), entry('/srv/.env', 'file'), entry('/srv/src')]],
+      ['/srv/src', [entry('/srv/src/main.ts', 'file')]],
+    ])
+    const shown = deriveUnifiedTree(input({ workspaces: [], registry: registry(['/srv']), entriesByPath: entries }))
+    // /srv branches (`.env`, `.git`, `src`), so it keeps its own row.
+    expect(paths(shown)).toEqual(['/srv', '/srv/.env', '/srv/.git', '/srv/src', '/srv/src/main.ts'])
+    const filtered = deriveUnifiedTree(input({
+      workspaces: [], registry: registry(['/srv']), entriesByPath: entries,
+      filter: { hideHidden: true, hideEmptyDirectories: false },
+    }))
+    // Only `src` survives, so the branchless chain folds it into the row.
+    expect(paths(filtered)).toEqual(['/srv/src', '/srv/src/main.ts'])
+    expect(filtered[0]!.chain.map(level => level.name)).toEqual(['srv', 'src'])
+  })
+
+  it('hides a directory only once its listing has loaded and holds nothing', () => {
+    const entries = new Map([
+      ['/srv', [entry('/srv/empty'), entry('/srv/unloaded'), entry('/srv/full')]],
+      ['/srv/empty', []],
+      ['/srv/full', [entry('/srv/full/x.txt', 'file')]],
+    ])
+    const filtered = deriveUnifiedTree(input({
+      workspaces: [], registry: registry(['/srv']), entriesByPath: entries,
+      filter: { hideHidden: false, hideEmptyDirectories: true },
+    }))
+    // `unloaded` has no listing yet, so it is unknown rather than empty.
+    expect(paths(filtered)).toEqual(['/srv', '/srv/full', '/srv/full/x.txt', '/srv/unloaded'])
+  })
+})
+
 describe('deriveUnifiedTree — chain level selection', () => {
   it('reports the selected level as the row action target and keeps the chain label intact', () => {
     const entries = new Map([

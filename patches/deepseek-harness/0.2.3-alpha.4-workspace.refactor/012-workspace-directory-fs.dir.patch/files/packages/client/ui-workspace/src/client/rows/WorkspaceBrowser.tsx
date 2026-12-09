@@ -22,7 +22,7 @@ import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
 import { DirectoryDialogs } from './DirectoryDialogs.tsx'
 import {
   AnimatedRows, HoverCardGroup, IconArchiveCheckOutlineRegular, IconArchiveOffOutlineRegular, IconArchiveOutlineRegular,
-  IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular,
+  IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular, IconEyeOffOutlineRegular,
   IconFlatListOutlineRegular, IconFolderCloseRegular, IconProjectAddOutlineRegular,
   IconQueueOutlineRegular, IconSearchOutlineRegular, IconSlidersTwoOutlineRegular,
   IconTreeCornerRegular, IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
@@ -149,17 +149,19 @@ function useNativeDragAcceptance(active: boolean): void {
 
 /** Grouping, ordering, and archived-filter menu; own open state so it resets with the wide chrome. */
 function ViewOptionsMenu({
-  groupBy, orderBy, archivedFilter, sessionFilters, onGroupPick, onOrderPick, onArchivedFilterPick,
-  onSessionFilterToggle, renderFilterIcon, t,
+  groupBy, orderBy, archivedFilter, sessionFilters, directoryFilter, onGroupPick, onOrderPick, onArchivedFilterPick,
+  onSessionFilterToggle, onDirectoryFilterToggle, renderFilterIcon, t,
 }: {
   groupBy: SessionGroupBy
   orderBy: SessionOrderBy
   archivedFilter: ArchivedFilter
   sessionFilters: readonly SessionFilterContribution[]
+  directoryFilter: { hideHidden?: boolean; hideEmptyDirectories?: boolean }
   onGroupPick: (mode: SessionGroupBy) => void
   onOrderPick: (mode: SessionOrderBy) => void
   onArchivedFilterPick: (filter: ArchivedFilter) => void
   onSessionFilterToggle: (id: string) => void
+  onDirectoryFilterToggle: (key: 'hideHidden' | 'hideEmptyDirectories', value: boolean) => void
   renderFilterIcon: (key: string) => ReactNode
   t: WorkspaceBrowserProps['t']
 }) {
@@ -178,8 +180,10 @@ function ViewOptionsMenu({
     else if (id === 'show-archived') onArchivedFilterPick('show')
     else if (id === 'only-archived') onArchivedFilterPick('only')
     else if (id.startsWith('session-filter:')) onSessionFilterToggle(id.slice('session-filter:'.length))
+    else if (id === 'hide-hidden-files') onDirectoryFilterToggle('hideHidden', !directoryFilter.hideHidden)
+    else if (id === 'hide-empty-directories') onDirectoryFilterToggle('hideEmptyDirectories', !directoryFilter.hideEmptyDirectories)
     setOpen(false)
-  }, [onArchivedFilterPick, onGroupPick, onOrderPick, onSessionFilterToggle])
+  }, [directoryFilter, onArchivedFilterPick, onDirectoryFilterToggle, onGroupPick, onOrderPick, onSessionFilterToggle])
   return (
     <Menu
       open={open}
@@ -205,12 +209,22 @@ function ViewOptionsMenu({
         { id: 'hide-archived', label: t('viewOptions.hideArchived'), icon: <IconArchiveOffOutlineRegular /> },
         { id: 'show-archived', label: t('viewOptions.showArchived'), icon: <IconQueueOutlineRegular /> },
         { id: 'only-archived', label: t('viewOptions.onlyArchived'), icon: <IconArchiveCheckOutlineRegular /> },
+        // Filesystem visibility applies to the directory tree only; the other
+        // groupings have no filesystem rows to hide.
+        ...(groupBy !== 'workspace-directory-tree' ? [] : [
+          { type: 'separator' as const, id: 'directory-filter-separator' },
+          { type: 'label' as const, id: 'directory-filter', text: t('viewOptions.directoryFilter') },
+          { id: 'hide-hidden-files', label: t('viewOptions.hideHiddenFiles'), icon: <IconEyeOffOutlineRegular /> },
+          { id: 'hide-empty-directories', label: t('viewOptions.hideEmptyDirectories'), icon: <IconFolderCloseRegular /> },
+        ]),
       ]}
       selectedIds={[
         groupBy,
         orderBy,
         { default: 'hide-archived', show: 'show-archived', only: 'only-archived' }[archivedFilter],
         ...activeFilterIds,
+        ...(directoryFilter.hideHidden === true ? ['hide-hidden-files'] : []),
+        ...(directoryFilter.hideEmptyDirectories === true ? ['hide-empty-directories'] : []),
       ]}
       onSelect={selectOption}
       align="end"
@@ -1120,10 +1134,12 @@ export function WorkspaceBrowser({
     }
   }, [fsBridge, workingDirectoryRoots])
   const chainTargets = useStore(s => s.chainTargets ?? {})
+  const directoryFilter = useStore(s => s.directoryFilter ?? {})
   const unifiedNodes = useMemo(() => deriveUnifiedTree({
     workspaces, registry: directoryRegistry, entriesByPath, chainTargets,
+    filter: { hideHidden: directoryFilter.hideHidden === true, hideEmptyDirectories: directoryFilter.hideEmptyDirectories === true },
     sessionCountByWorkspace, currentSessionId: currentRowId, currentWorkspaceId,
-  }), [workspaces, directoryRegistry, entriesByPath, chainTargets, sessionCountByWorkspace, currentRowId, currentWorkspaceId])
+  }), [workspaces, directoryRegistry, entriesByPath, chainTargets, directoryFilter, sessionCountByWorkspace, currentRowId, currentWorkspaceId])
   const toggleDirectory = useCallback((path: string, expanded: boolean): void => {
     actions.setDirectoryExpanded(path, expanded)
     if (expanded) void loadChildren(path)
@@ -1480,10 +1496,12 @@ export function WorkspaceBrowser({
               orderBy={orderBy}
               archivedFilter={archivedFilter}
               sessionFilters={availableSessionFilters}
+              directoryFilter={directoryFilter}
               onGroupPick={actions.setGroupBy}
               onOrderPick={pickOrder}
               onArchivedFilterPick={actions.setArchivedFilter}
               onSessionFilterToggle={toggleSessionFilter}
+              onDirectoryFilterToggle={actions.setDirectoryFilter}
               renderFilterIcon={key => renderSlot('sidebar.workspaces.filterIcon', { key }, { entryKey: key })}
               t={t}
             />

@@ -98,6 +98,17 @@ export interface UnifiedTreeNode {
   readonly children: readonly UnifiedTreeNode[]
 }
 
+/**
+ * Which filesystem entries survive the current filter (design doc 07 §3 rule 4).
+ * The data layer stays complete; the filter decides what the rendered tree shows.
+ */
+export interface UnifiedTreeFilter {
+  /** Hide dotfiles and dot-directories. */
+  readonly hideHidden: boolean
+  /** Hide directories with no children at all (not merely none loaded yet). */
+  readonly hideEmptyDirectories: boolean
+}
+
 /** Everything the derivation needs. Filesystem entries arrive lazily from the rendering layer. */
 export interface UnifiedTreeInput {
   readonly workspaces: readonly WorkspaceView[]
@@ -113,6 +124,8 @@ export interface UnifiedTreeInput {
    * an absent key means "not loaded yet" (the node stays collapsed).
    */
   readonly entriesByPath: ReadonlyMap<string, readonly UnifiedFileEntry[]>
+  /** What the rendered tree hides; omitted means show everything. */
+  readonly filter?: UnifiedTreeFilter
   readonly sessionCountByWorkspace: ReadonlyMap<WorkspaceId, number>
   readonly currentSessionId: SessionId | undefined
   readonly currentWorkspaceId: WorkspaceId | undefined
@@ -187,9 +200,21 @@ export function deriveUnifiedTree(input: UnifiedTreeInput): UnifiedTreeNode[] {
   // 2. Filesystem entries the rendering layer has loaded for expanded nodes.
   //    The parent level is ensured so entries attach even when it is a pure path
   //    level; rendersFS inheritance flows from ancestors, nothing real is marked.
+  const filter = input.filter ?? { hideHidden: false, hideEmptyDirectories: false }
+  const hidden = (path: string): boolean => filter.hideHidden && baseName(path).startsWith('.')
+  // A directory counts as empty only once its own listing has loaded and holds
+  // nothing; an unloaded directory is not empty, it is unknown.
+  const emptyDirectory = (path: string): boolean => {
+    const loaded = input.entriesByPath.get(path)
+    return filter.hideEmptyDirectories && loaded !== undefined && loaded.length === 0
+  }
   for (const [parentPathKey, entries] of input.entriesByPath) {
-    ensure(raw, parentPathKey)
+    // An empty directory's own listing must not resurrect it: the filter hides
+    // the directory, so its parent level is only ensured when it survives.
+    if (!hidden(parentPathKey) && !emptyDirectory(parentPathKey)) ensure(raw, parentPathKey)
     for (const entry of entries) {
+      if (hidden(entry.path)) continue
+      if (entry.type === 'directory' && emptyDirectory(entry.path)) continue
       const node = ensure(raw, entry.path)
       node.isFile = entry.type === 'file'
     }
