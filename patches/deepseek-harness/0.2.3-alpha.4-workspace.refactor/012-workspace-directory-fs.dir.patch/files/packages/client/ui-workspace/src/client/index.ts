@@ -430,6 +430,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     setExpandedPaths: entries => { viewInstance.actions.setDirectoryExpandedPaths(entries) },
     removeWorkingDirectory: path => { viewInstance.actions.removeWorkingDirectory(path) },
     addWorkingDirectory: (path, title) => { viewInstance.actions.addWorkingDirectory(path, title) },
+    notify,
     setPierce: (path, pierce) => { viewInstance.actions.setWorkingDirectoryPierce(path, pierce) },
     filesystem: workspaceFs,
     requestDirectoryAction,

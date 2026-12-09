@@ -5,6 +5,7 @@ import { QUICK_ACTION_STORE_KEY, registerWorkingDirectoryMenus, type WorkingDire
 import type { DirectoryNode } from '../src/client/directory-tree.ts'
 import type { WorkingDirectoryRecord } from '../src/client/working-directories.ts'
 import type { WorkspaceFsBridge } from '../src/client/workspace-fs.ts'
+import type { RowToast } from '../src/client/contract/slots.ts'
 
 const node = (path: string, kind: DirectoryNode['kind'], children: DirectoryNode[] = []): DirectoryNode => ({
   kind, path, label: path.split('/').at(-1) ?? path, chain: [{ path, name: path.split('/').at(-1) ?? path }],
@@ -36,6 +37,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
   const pierced: [string, boolean][] = []
   const removed: string[] = []
   const added: [string, string][] = []
+  const notices: RowToast[] = []
   const requests: { action: 'mkdir' | 'remove'; path: string; root: string; displayTitle: string }[] = []
   // The menu reads expansion through the node list, so project the recorded
   // expansion onto a copy the way the live browser does.
@@ -49,6 +51,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
     setExpandedPaths: entries => { Object.assign(expanded, entries) },
     removeWorkingDirectory: path => { removed.push(path) },
     addWorkingDirectory: (path, title) => { added.push([path, title]) },
+    notify: toast => { notices.push(toast) },
     setPierce: (path, value) => { pierced.push([path, value]) },
     filesystem,
     requestDirectoryAction: (action, path, root, displayTitle) => { requests.push({ action, path, root, displayTitle }) },
@@ -66,7 +69,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
   registerWorkingDirectoryMenus(ctx, host)
   const resolve = async (id: string, value: TargetValue): Promise<readonly Resolved[]> =>
     (await contributions.get(id)?.resolve(value, new AbortController().signal)) as readonly Resolved[]
-  return { contributions, host, expanded, pierced, removed, added, requests, resolve }
+  return { contributions, host, expanded, pierced, removed, added, notices, requests, resolve }
 }
 
 const directoryValue = { path: '/srv/games', displayTitle: 'games', kind: 'real' as const, root: '/srv/games', hasHigherRoot: true }
@@ -79,6 +82,7 @@ describe('working directory menus', () => {
     expect(offered.map(action => action.id)).toEqual(['nc-wd.convert-to-working-directory'])
     offered[0]!.run?.()
     expect(plain.added).toEqual([['/projects/alpha', 'alpha']])
+    expect(plain.notices).toEqual([{ kind: 'workingDirectoryAdded', path: '/projects/alpha', converted: true }])
 
     // A path that is already registered has nothing left to convert.
     const registered = harness([], ['/projects/alpha'])

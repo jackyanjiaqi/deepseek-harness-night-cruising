@@ -12,6 +12,7 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { relativePathUnder } from '@deepseek-ai/dsh-util-workspace-path'
 import type { DirectoryNode } from './directory-tree.ts'
+import type { RowToast } from './contract/slots.ts'
 import { normalizedDirectoryPath, type WorkingDirectoryRegistry } from './working-directories.ts'
 import type { WorkspaceFsBridge } from './workspace-fs.ts'
 
@@ -39,6 +40,8 @@ export interface WorkingDirectoryMenuHost {
   readonly removeWorkingDirectory: (path: string) => void
   /** Register one Workspace's path as a working directory (the "convert" action). */
   readonly addWorkingDirectory: (path: string, title: string) => void
+  /** Raise one transient notice through the shared overlay toast. */
+  readonly notify: (toast: RowToast) => void
   readonly setPierce: (path: string, pierce: boolean) => void
   /** Optional filesystem bridge; its absence hides the two plugin-backed actions. */
   readonly filesystem: WorkspaceFsBridge
@@ -101,7 +104,10 @@ export function registerWorkingDirectoryMenus(ctx: Context, host: WorkingDirecto
       return [{
         id: 'nc-wd.convert-to-working-directory', label: t('menu.wd.convertToWorkingDirectory'),
         icon: { key: 'workspace.copy' },
-        run: () => { host.addWorkingDirectory(path, displayTitle) },
+        run: () => {
+          host.addWorkingDirectory(path, displayTitle)
+          host.notify({ kind: 'workingDirectoryAdded', path, converted: true })
+        },
       }]
     },
   }), 'working-directory: nc-wd.convert'))
