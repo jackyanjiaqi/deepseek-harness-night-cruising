@@ -10,12 +10,17 @@ import { OP, ERR, KIND } from '../src/protocol.js'
 
 function tmpdir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'msc-host-')) }
 
-function fakeCtx({ accountMesh = null } = {}) {
+function fakeCtx({ accountMesh = null, withSessionController = true, sessionController = null } = {}) {
   const services = new Map()
   const effects = []
   const tools = []
   const ops = {}
+  const prompts = []
   if (accountMesh) services.set('accountMesh', accountMesh)
+  if (sessionController) services.set('sessionController', sessionController)
+  else if (withSessionController) services.set('sessionController', {
+    async prompt(request) { prompts.push(request); return { accepted: true } },
+  })
   services.set('tools', { register(def) { tools.push(def); return () => {} } })
   const ctx = {
     logger: { info() {}, warn() {}, error() {} },
@@ -26,6 +31,7 @@ function fakeCtx({ accountMesh = null } = {}) {
   }
   ctx.__tools = tools
   ctx.__ops = ops
+  ctx.__prompts = prompts
   return ctx
 }
 
@@ -40,8 +46,8 @@ function fakeAccountMesh() {
   }
 }
 
-function setup({ accountMesh = fakeAccountMesh() } = {}) {
-  const ctx = fakeCtx({ accountMesh })
+function setup({ accountMesh = fakeAccountMesh(), withSessionController = true } = {}) {
+  const ctx = fakeCtx({ accountMesh, withSessionController })
   const dir = tmpdir()
   const host = apply(ctx, { dataDir: dir, encryptAtRest: false })
   return { ctx, host, dir, accountMesh, service: ctx.get('meshSafeCommand') }
@@ -55,8 +61,8 @@ test('host: seeds + service surface', () => {
   assert.ok(service.policy().perPeerDailyCap > 0)
 })
 
-test('host: session/list issues messageid only for open set; invoke sends', () => {
-  const { service, accountMesh, host } = setup()
+test('host: session/list issues messageid only for open set; invoke sends', async () => {
+  const { ctx, service, accountMesh, host } = setup()
   service.setEnabled(true)
   const cmd = service.library().find(r => r.command === KIND.RESPONSE)
   service.setRemoteSelected([cmd.id])
@@ -64,12 +70,18 @@ test('host: session/list issues messageid only for open set; invoke sends', () =
   assert.equal(listResult.ok, true)
   assert.equal(listResult.result.items.length, 1)
   const messageid = listResult.result.items[0].messageid
-  const invoke = accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid }, { peer: { deviceId: 'd1' } })
+  const invoke = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid }, { peer: { deviceId: 'd1' } })
   assert.equal(invoke.ok, true)
   assert.equal(host.outbox.length, 1)
   assert.equal(host.outbox[0].text, cmd.text)
+  // The seam admits a real user message into the target Session.
+  assert.equal(ctx.__prompts.length, 1)
+  assert.equal(ctx.__prompts[0].sessionId, 's1')
+  assert.equal(ctx.__prompts[0].mode, 'queue')
+  assert.deepEqual(ctx.__prompts[0].content, [{ type: 'text', text: cmd.text }])
+  assert.equal(typeof ctx.__prompts[0].requestId, 'string')
   // replay same messageid -> wrong parameters
-  const again = accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid }, { peer: { deviceId: 'd1' } })
+  const again = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid }, { peer: { deviceId: 'd1' } })
   assert.equal(again.ok, false)
   assert.equal(again.err.code, ERR.WRONG_PARAMETERS)
 })
@@ -118,13 +130,13 @@ test('host: agent tools registered and gated', async () => {
   assert.equal(res.ok, false) // global off -> not allowed for local tool too
 })
 
-test('host: audit records invoke + denial', () => {
+test('host: audit records invoke + denial', async () => {
   const { service, accountMesh, host } = setup()
   service.setEnabled(true)
   const cmd = service.library().find(r => r.command === KIND.RESPONSE)
   service.setRemoteSelected([cmd.id])
   const listResult = accountMesh.ops[OP.SESSION_LIST]({ sessionId: 's1' }, { peer: { deviceId: 'd1' } })
-  accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid: listResult.result.items[0].messageid }, { peer: { deviceId: 'd1' } })
+  await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid: listResult.result.items[0].messageid }, { peer: { deviceId: 'd1' } })
   service.setEnabled(false)
   accountMesh.ops[OP.SESSION_LIST]({ sessionId: 's2' }, { peer: { deviceId: 'd1' } })
   const rows = host.store.readAudit()
@@ -158,28 +170,28 @@ test('host: hello + command/list ops registered and gated', () => {
   assert.equal(denied.err.code, ERR.NOT_ALLOWED)
 })
 
-test('host: remote off-command invoke locks session and enforces per-device cap', () => {
+test('host: remote off-command invoke locks session and enforces per-device cap', async () => {
   const { service, accountMesh, host } = setup()
   service.setEnabled(true)
   service.state().policy.allowKinds = [KIND.OFF_COMMAND]
   service.savePolicy({ allowKinds: [KIND.OFF_COMMAND] })
   service.savePolicy({ offCommandCapWindowMs: 60000, offCommandCapCount: 1 })
-  const first = accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.OFF_COMMAND }, { peer: { deviceId: 'd1' } })
+  const first = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.OFF_COMMAND }, { peer: { deviceId: 'd1' } })
   assert.equal(first.ok, true)
   assert.ok(host.state.get().locks.s1)
-  const second = accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's2', command: KIND.OFF_COMMAND }, { peer: { deviceId: 'd1' } })
+  const second = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's2', command: KIND.OFF_COMMAND }, { peer: { deviceId: 'd1' } })
   assert.equal(second.ok, false)
   assert.equal(second.err.code, ERR.SAFE_STRATEGY)
 })
 
-test('host: response messageid cannot invoke a functional kind', () => {
+test('host: response messageid cannot invoke a functional kind', async () => {
   const { service, accountMesh } = setup()
   service.setEnabled(true)
   const cmd = service.library().find(r => r.command === KIND.RESPONSE)
   service.setRemoteSelected([cmd.id])
   const list = accountMesh.ops[OP.SESSION_LIST]({ sessionId: 's1' }, { peer: { deviceId: 'd1' } })
   const messageid = list.result.items[0].messageid
-  const r = accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.OFF_COMMAND, messageid }, { peer: { deviceId: 'd1' } })
+  const r = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.OFF_COMMAND, messageid }, { peer: { deviceId: 'd1' } })
   assert.equal(r.ok, false)
   assert.equal(r.err.code, ERR.WRONG_PARAMETERS)
 })
@@ -255,7 +267,7 @@ test('host: encryptAtRest hides confidential stores but keeps audit greppable', 
   assert.equal(service.state().enabled, true)
 })
 
-test('host: untrust invoke calls accountMesh.revokeTrust seam', () => {
+test('host: untrust invoke calls accountMesh.revokeTrust seam', async () => {
   const revoked = []
   const accountMesh = fakeAccountMesh()
   accountMesh.revokeTrust = id => { revoked.push(id); return true }
@@ -265,7 +277,7 @@ test('host: untrust invoke calls accountMesh.revokeTrust seam', () => {
   const service = ctx.get('meshSafeCommand')
   service.setEnabled(true)
   service.savePolicy({ allowKinds: [KIND.UNTRUST], allowUntrustFromSameDomain: false })
-  const r = accountMesh.ops[OP.SESSION_INVOKE]({ command: KIND.UNTRUST, accountid: 'a1', deviceid: 'dX' }, { peer: { deviceId: 'd1' } })
+  const r = await accountMesh.ops[OP.SESSION_INVOKE]({ command: KIND.UNTRUST, accountid: 'a1', deviceid: 'dX' }, { peer: { deviceId: 'd1' } })
   assert.equal(r.ok, true)
   assert.deepEqual(revoked, ['dX'])
 })
@@ -602,4 +614,38 @@ test('remote invoke sends the CURRENT text, so an edit between calls changes the
   const replay = await accountMesh.ops['safe-command/session/invoke']({ sessionId: 's-remote', command: 'response', messageid: first.messageid }, peer)
   assert.equal(replay.ok, false)
   assert.equal(replay.err.code, ERR.WRONG_PARAMETERS)
+})
+
+
+test('host: response invoke fails honestly when no session prompt seam exists', async () => {
+  const { service, accountMesh, host } = setup({ withSessionController: false })
+  service.setEnabled(true)
+  const cmd = service.library().find(r => r.command === KIND.RESPONSE)
+  service.setRemoteSelected([cmd.id])
+  const list = accountMesh.ops[OP.SESSION_LIST]({ sessionId: 's1' }, { peer: { deviceId: 'd1' } })
+  const r = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid: list.result.items[0].messageid }, { peer: { deviceId: 'd1' } })
+  assert.equal(r.ok, false)
+  assert.equal(r.err.code, ERR.NOT_ALLOWED)
+  assert.match(r.err.message, /prompt seam unavailable/)
+  assert.equal(host.outbox.length, 0)
+  assert.ok(host.store.readAudit().some(row => row.outcome === 'error' && row.code === ERR.NOT_ALLOWED))
+})
+
+test('host: a rejected prompt is reported instead of a fake success', async () => {
+  const accountMesh = fakeAccountMesh()
+  const ctx = fakeCtx({
+    accountMesh,
+    sessionController: { async prompt() { throw Object.assign(new Error('no such session'), { code: 'session/not-found' }) } },
+  })
+  const host = apply(ctx, { dataDir: tmpdir(), encryptAtRest: false })
+  const service = ctx.get('meshSafeCommand')
+  service.setEnabled(true)
+  const cmd = service.library().find(r => r.command === KIND.RESPONSE)
+  service.setRemoteSelected([cmd.id])
+  const list = accountMesh.ops[OP.SESSION_LIST]({ sessionId: 's1' }, { peer: { deviceId: 'd1' } })
+  const r = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid: list.result.items[0].messageid }, { peer: { deviceId: 'd1' } })
+  assert.equal(r.ok, false)
+  assert.equal(r.err.code, 'session/not-found')
+  assert.equal(host.outbox.length, 0)
+  assert.ok(host.store.readAudit().some(row => row.outcome === 'error' && row.code === 'session/not-found'))
 })

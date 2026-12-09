@@ -10,6 +10,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Store, makeKeychainKeyProvider, defaultDataDir } from './src/store.js'
 import { StateStore, defaultState } from './src/state.js'
@@ -52,8 +53,29 @@ export function apply(ctx, config = {}) {
 
   const outbox = []
   const seams = config.seams ?? {}
+  // Real admission seam (05 §6): a remote `response` command must land in the
+  // target Session as a user message and start a turn — not sit in an outbox.
+  // The session controller may be mounted after this row, so it is adopted by
+  // injection and resolved at call time.
+  let promptSession = null
+  const submitToSession = async (sessionId, text) => {
+    const prompt = promptSession
+    if (typeof prompt !== 'function') {
+      throw codedError(ERR.NOT_ALLOWED, 'session prompt seam unavailable')
+    }
+    await prompt({
+      requestId: randomUUID(),
+      sessionId,
+      mode: 'queue',
+      content: [{ type: 'text', text }],
+    })
+    outbox.push({ sessionId, text, at: Date.now() })
+  }
   const executor = new QuickReplyExecutor({
-    submit: seams.submit ?? ((sessionId, text) => { outbox.push({ sessionId, text, at: Date.now() }); log.info?.(`mesh-safe-command: submit(outbox) ${sessionId}`) }),
+    submit: seams.submit ?? ((sessionId, text) => {
+      log.info?.(`mesh-safe-command: submit ${sessionId}`)
+      return submitToSession(sessionId, text)
+    }),
     setLock: (sessionId, lock) => state.mutate(s => { s.locks[sessionId] = lock }),
     revokeTrust: seams.revokeTrust ?? ((accountid, deviceid) => {
       const accountMesh = ctx.get?.('accountMesh')
@@ -63,6 +85,18 @@ export function apply(ctx, config = {}) {
   })
 
   library.ensureSeeds()
+
+  // Adopt the Session prompt entry point whenever it appears, regardless of row
+  // order; a missing controller makes remote `response` invokes fail honestly
+  // instead of reporting an outbox write as success.
+  ctx.inject?.(['sessionController'], child => {
+    child.effect?.(() => {
+      const controller = child.get?.('sessionController')
+      promptSession = typeof controller?.prompt === 'function' ? controller.prompt.bind(controller) : null
+      return () => { promptSession = null }
+    }, 'mesh-safe-command: session prompt seam')
+  })
+
 
   // ---- owner-plane service (client UI); never exposes raw text to agent tools ----
   // Universe for the enable <-> selection rules: TEXT commands only. Functional
@@ -312,7 +346,7 @@ export function apply(ctx, config = {}) {
     return { ok: true, result: { issuedAt: new Date().toISOString(), items: issued, quickReplies: (binding?.quickReplies ?? []).map(qrNorm) } }
   }
 
-  function handleSessionInvoke(params, entry) {
+  async function handleSessionInvoke(params, entry) {
     const peer = peerOf(entry)
     const st = state.get()
     const binding = bindings.get(params.sessionId)
@@ -338,7 +372,7 @@ export function apply(ctx, config = {}) {
       if (params.command === KIND.RESPONSE) {
         const text = command?.text ?? qrTextOf(params.sessionId, check.entry?.subject)
         if (text == null) return { ok: false, err: { code: ERR.NOT_ALLOWED, message: 'subject not found' } }
-        void executor.sendResponse({ sessionId: params.sessionId, text })
+        await executor.sendResponse({ sessionId: params.sessionId, text })
       } else if (params.command === KIND.OFF_COMMAND) {
         const cap = checkOffCommandCap(st, peer.deviceId, Date.now(), st.offHistory?.[peer.deviceId] ?? [])
         if (!cap.ok) { recordAudit(store, { outcome: 'denied', code: ERR.SAFE_STRATEGY, gate: 'offcap', op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId }); return { ok: false, err: { code: ERR.SAFE_STRATEGY, message: 'off-command cap' } } }

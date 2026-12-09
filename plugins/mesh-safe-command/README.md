@@ -27,7 +27,8 @@ npm test
 ## Known gaps (v1)
 
 - Session composer top-right quick-reply dropdown: needs the composer-header/dock slot + composer insert API pinned; tracked as follow-up (client.js notes it).
-- `submit` / `revokeTrust` seams are injectable; defaults log to an outbox instead of faking success. Wiring to the real DSH session-send and account-mesh trust-revoke seams is a follow-up.
+- `response` commands reach the target Session through `sessionController.prompt` (`mode: 'queue'`), adopted by injection; when that seam is absent an invoke fails with `not allowed` instead of pretending success.
+- `revokeTrust` stays injectable; its default uses `accountMesh.revokeTrust` and logs when absent.
 - Eight-language locale: zh/en/ja/es/fr/de/ru/pt present; copy is minimal.
 
 ## Runbook
@@ -63,6 +64,6 @@ npm test
 
 ### Follow-ups (need DSH runtime)
 
-- `submit` / `revokeTrust` real seams (currently injectable + outbox default).
+- `revokeTrust` end-to-end verification across both mesh transports.
 - Real-network joint debug (account-mesh dual-host, phone).
 - Styled Modal for the enable confirm (v1 uses blocking `confirm`).

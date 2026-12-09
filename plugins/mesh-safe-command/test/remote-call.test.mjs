@@ -14,8 +14,10 @@ function fakeCtx({ accountMesh = null, phoneMeshCommands = null } = {}) {
   const services = new Map()
   const tools = []
   const pending = []
+  const prompts = []
   if (accountMesh) services.set('accountMesh', accountMesh)
   if (phoneMeshCommands) services.set('phoneMeshCommands', phoneMeshCommands)
+  services.set('sessionController', { async prompt(request) { prompts.push(request); return { accepted: true } } })
   services.set('tools', { register(def) { tools.push(def); return () => {} } })
   const ctx = {
     logger: { info() {}, warn() {}, error() {} },
@@ -39,6 +41,7 @@ function fakeCtx({ accountMesh = null, phoneMeshCommands = null } = {}) {
     }
   }
   ctx.__tools = tools
+  ctx.__prompts = prompts
   return ctx
 }
 
