@@ -1137,6 +1137,12 @@ export function WorkspaceBrowser({
       requestedFsPathsRef.current.delete(path)
     }
   }, [fsBridge, workingDirectoryRoots])
+  // The compound create action adopts the new directory as a Workspace and
+  // starts a Session there; the registration keeps the tree row in place.
+  const startSessionInDirectory = useCallback((path: string): void => {
+    actions.addWorkingDirectory(path, path.split(/[/\\]/).filter(Boolean).at(-1) ?? path)
+    void createWorkspace({ path }).then(workspace => { startSession(workspace.workspaceId) }).catch(() => {})
+  }, [actions, createWorkspace, startSession])
   const chainTargets = useStore(s => s.chainTargets ?? {})
   // A restored expansion (persisted before this page load) must fetch its
   // children the same way an interactive expand does; without this the row
@@ -1737,7 +1743,8 @@ export function WorkspaceBrowser({
 
       {directoryActionRequest !== null && <DirectoryDialogs key={`${directoryActionRequest.action}/${directoryActionRequest.path}`}
         request={directoryActionRequest} mkdirDirectory={mkdirDirectory} removeDirectory={removeDirectory}
-        settleDirectoryAction={settleDirectoryAction} t={t} />}
+        settleDirectoryAction={settleDirectoryAction}
+        startSessionInDirectory={startSessionInDirectory} t={t} />}
 
       {/* Plugin-raised picking request (ctx.uiWorkspace.requestDirectoryPick):
           the same mounted occupant runs it here, so a plugin outside the

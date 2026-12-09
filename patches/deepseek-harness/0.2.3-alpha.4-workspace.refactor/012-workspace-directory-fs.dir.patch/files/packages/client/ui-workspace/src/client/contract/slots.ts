@@ -119,7 +119,11 @@ export type WorkspaceActionRequest = {
  * `path` is the row the user acted on.
  */
 export type DirectoryActionRequest = {
-  readonly action: 'mkdir' | 'remove'
+  /**
+   * `mkdir` creates one subdirectory; `mkdir-session` creates it and starts a
+   * Session inside it; `remove` deletes it after the bridge's challenge.
+   */
+  readonly action: 'mkdir' | 'mkdir-session' | 'remove'
   readonly path: string
   readonly root: string
   readonly displayTitle: string

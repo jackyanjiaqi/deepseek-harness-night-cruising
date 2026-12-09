@@ -39,7 +39,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
   const added: [string, string][] = []
   const notices: RowToast[] = []
   const chainTargets: [string, string | undefined][] = []
-  const requests: { action: 'mkdir' | 'remove'; path: string; root: string; displayTitle: string }[] = []
+  const requests: { action: 'mkdir' | 'mkdir-session' | 'remove'; path: string; root: string; displayTitle: string }[] = []
   // The menu reads expansion through the node list, so project the recorded
   // expansion onto a copy the way the live browser does.
   const project = (list: readonly DirectoryNode[]): DirectoryNode[] => list.map(item => ({
@@ -57,6 +57,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
     setPierce: (path, value) => { pierced.push([path, value]) },
     filesystem,
     requestDirectoryAction: (action, path, root, displayTitle) => { requests.push({ action, path, root, displayTitle }) },
+    requestDirectorySession: (path, root, displayTitle) => { requests.push({ action: 'mkdir-session', path, root, displayTitle }) },
     localize: key => key,
   }
   const ctx = {
@@ -78,6 +79,22 @@ const directoryValue = { path: '/srv/games', displayTitle: 'games', kind: 'real'
 const nestedValue = { path: '/srv/games/levels', displayTitle: 'levels', kind: 'virtual' as const, root: '/srv/games', hasHigherRoot: true }
 
 describe('working directory menus', () => {
+  it('offers the compound create action and keeps it out of the quick memory', async () => {
+    const present: WorkspaceFsBridge = {
+      available: () => true,
+      list: async () => [],
+      mkdir: async () => '/created',
+      remove: async () => ({ removed: '/removed' }),
+    }
+    const b = harness([node('/srv/games', 'real')], ['/srv/games'], [], present)
+    const actions = await b.resolve('nc-wd.create', directoryValue)
+    expect(actions.map(action => action.id)).toEqual(['nc-wd.new-subdir', 'nc-wd.new-subdir-session'])
+    actions[1]!.run?.()
+    expect(b.requests).toEqual([{ action: 'mkdir-session', path: '/srv/games', root: '/srv/games', displayTitle: 'games' }])
+    // The compound action never becomes the remembered quick action.
+    expect(b.quickAction.getSnapshot()).toBeNull()
+  })
+
   it('records the remembered quick action for the tail icon to read', async () => {
     const b = harness([node('/srv/games', 'real', [node('/srv/games/levels', 'virtual')])], ['/srv/games'])
     expect(b.quickAction.getSnapshot()).toBeNull()
@@ -188,7 +205,8 @@ describe('working directory menus', () => {
       remove: async () => ({ removed: '/removed' }),
     }
     const branch = harness([node('/srv/games', 'virtual', [node('/srv/games/levels', 'virtual')])], ['/srv/games'], [], present)
-    expect((await branch.resolve('nc-wd.create', directoryValue)).map(action => action.id)).toEqual(['nc-wd.new-subdir'])
+    expect((await branch.resolve('nc-wd.create', directoryValue)).map(action => action.id))
+      .toEqual(['nc-wd.new-subdir', 'nc-wd.new-subdir-session'])
     // A row that holds Sessions keeps its directory; only a session-free row is offered.
     expect(await branch.resolve('nc-wd.delete', directoryValue)).toEqual([])
     const empty = harness([node('/srv/games', 'virtual', [node('/srv/games/levels', 'virtual')])], ['/srv/games'], [], present)

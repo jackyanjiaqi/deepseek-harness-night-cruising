@@ -49,6 +49,8 @@ export interface WorkingDirectoryMenuHost {
   readonly filesystem: WorkspaceFsBridge
   /** Open the dialog for one directory operation. */
   readonly requestDirectoryAction: (action: 'mkdir' | 'remove', path: string, root: string, displayTitle: string) => void
+  /** Open the dialog that creates a subdirectory and starts a Session in it. */
+  readonly requestDirectorySession: (path: string, root: string, displayTitle: string) => void
   readonly localize: (key: string, params?: Record<string, string>) => string
 }
 
@@ -172,10 +174,19 @@ export function registerWorkingDirectoryMenus(
     resolve: ({ path, root, displayTitle }) => {
       if (!host.filesystem.available()) return []
       const marked = memory.getSnapshot()
-      return [{
-        id: 'nc-wd.new-subdir', label: t('menu.wd.newSubdir'), marked: marked === 'nc-wd.new-subdir',
-        run: () => { host.requestDirectoryAction('mkdir', path, root ?? path, displayTitle) },
-      }]
+      return [
+        {
+          id: 'nc-wd.new-subdir', label: t('menu.wd.newSubdir'), marked: marked === 'nc-wd.new-subdir',
+          run: () => { host.requestDirectoryAction('mkdir', path, root ?? path, displayTitle) },
+        },
+        // A compound action: create the directory, then start a Session in it.
+        // It never enters the quick-action memory, since one click cannot
+        // express the two-step outcome.
+        {
+          id: 'nc-wd.new-subdir-session', label: t('menu.wd.newSubdirSession'),
+          run: () => { host.requestDirectorySession(path, root ?? path, displayTitle) },
+        },
+      ]
     },
   })
   register({

@@ -7,6 +7,8 @@ import css from './WorkspaceBrowser.module.css'
 
 type Props = Pick<WorkspaceBrowserProps, 'settleDirectoryAction' | 't' | 'mkdirDirectory' | 'removeDirectory'> & {
   request: DirectoryActionRequest
+  /** Start a Session inside a freshly created directory (the compound action). */
+  startSessionInDirectory: (path: string) => void
 }
 
 /**
@@ -16,7 +18,7 @@ type Props = Pick<WorkspaceBrowserProps, 'settleDirectoryAction' | 't' | 'mkdirD
  * @param props - captured request, the bridge, and the dismissal callback.
  * @returns the active dialog, or null when no request is pending.
  */
-export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, settleDirectoryAction, t }: Props) {
+export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, settleDirectoryAction, startSessionInDirectory, t }: Props) {
   const composingRef = useRef(false)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -39,10 +41,16 @@ export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, set
       setBusy(false)
       setError(reason instanceof Error ? reason.message : String(reason))
     }
-    if (request.action === 'mkdir') {
+    if (request.action === 'mkdir' || request.action === 'mkdir-session') {
       if (trimmed === '') return
       void mkdirDirectory(request.root, request.path, trimmed)
-        .then(() => { settleDirectoryAction(); setDraft('') })
+        .then((created) => {
+          settleDirectoryAction()
+          setDraft('')
+          // The compound action starts a Session inside the directory it just
+          // created; the caller owns that second step.
+          if (request.action === 'mkdir-session') startSessionInDirectory(created)
+        })
         .catch(failure)
       return
     }
@@ -56,7 +64,7 @@ export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, set
         settleDirectoryAction()
       })
       .catch(failure)
-  }, [busy, challenge, mkdirDirectory, removeDirectory, request.action, request.path, request.root, settleDirectoryAction, trimmed])
+  }, [busy, challenge, mkdirDirectory, removeDirectory, request.action, request.path, request.root, settleDirectoryAction, startSessionInDirectory, trimmed])
 
   const blocked = busy || (request.action === 'mkdir' && trimmed === '')
   return (

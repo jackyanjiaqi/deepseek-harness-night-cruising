@@ -437,6 +437,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       addWorkingDirectory: (path, title) => { viewInstance.actions.addWorkingDirectory(path, title) },
       notify,
       requestDirectoryAction,
+      requestDirectorySession: (path, root, displayTitle) => { directoryActionRequest.set({ action: 'mkdir-session', path, root, displayTitle }) },
       setChainTarget: (rowPath, levelPath) => { viewInstance.actions.setChainTarget(rowPath, levelPath) },
       setPierce: (path, pierce) => { viewInstance.actions.setWorkingDirectoryPierce(path, pierce) },
       filesystem: workspaceFs,
