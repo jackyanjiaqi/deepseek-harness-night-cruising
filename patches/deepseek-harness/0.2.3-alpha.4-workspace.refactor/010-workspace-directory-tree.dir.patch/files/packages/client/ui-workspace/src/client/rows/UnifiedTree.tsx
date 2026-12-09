@@ -15,7 +15,7 @@
  * the lazily loaded `entriesByPath`); this renderer only displays what it is
  * given and toggles expansion. Filtering presets are applied upstream.
  */
-import { useMemo, useId } from 'react'
+import { Fragment, useMemo, useId } from 'react'
 import clsx from 'clsx'
 import { IconFolderCloseRegular, IconFolderOpenRegular, IconTriangleRightFillRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
@@ -189,7 +189,16 @@ function UnifiedTreeNodeRow({ node, depth, onToggle, roots, groupsByWorkspace, s
           <IconTriangleRightFillRegular className={clsx(css.arrow, node.expanded && css.arrowOpen)} />
         </span>
         <span className={css.projectText}>
-          <span className={css.title}>{node.name}</span>
+          <span className={css.title}>
+            {node.chain.length === 1
+              ? node.name
+              : node.chain.map((level, index) => (
+                <Fragment key={level.path}>
+                  {index > 0 && <span className={css.chainSeparator}>/</span>}
+                  <span className={clsx(index === node.chain.length - 1 && css.chainActive)}>{level.name}</span>
+                </Fragment>
+              ))}
+          </span>
         </span>
       </div>
       {hasChildren && node.expanded && node.children.map(child => (

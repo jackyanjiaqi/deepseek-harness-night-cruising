@@ -52,6 +52,14 @@ export type UnifiedNodeKind =
   | 'virtual-directory'    // pure path level (ancestor or filesystem directory)
   | 'file'                 // file leaf
 
+/** One level of a collapsed single-line chain (design doc 07 §3 rule 5). */
+export interface UnifiedChainLevel {
+  /** Normalized absolute path of this level. */
+  readonly path: string
+  /** Basename shown in the chain label. */
+  readonly name: string
+}
+
 /** One derived tree node. Pure data; product copy stays in the locale dictionaries. */
 export interface UnifiedTreeNode {
   /** Normalized absolute path (Host spelling, no trailing separator). */
@@ -75,6 +83,13 @@ export interface UnifiedTreeNode {
   readonly containsCurrent: boolean
   /** Distance from the tree root; indentation only. */
   readonly depth: number
+  /**
+   * The single-line chain this row stands for. One entry for an ordinary node;
+   * several when a branchless directory chain collapsed into this row, in which
+   * case `path` is the chain's LAST level (the default action target) and the
+   * intermediate levels are rendered as one label.
+   */
+  readonly chain: readonly UnifiedChainLevel[]
   readonly children: readonly UnifiedTreeNode[]
 }
 
@@ -222,28 +237,60 @@ export function deriveUnifiedTree(input: UnifiedTreeInput): UnifiedTreeNode[] {
     return input.workspaces.some(workspace => workspace.workspaceId === input.currentWorkspaceId
       && normalizedDirectoryPath(workspace.path).startsWith(prefix))
   }
+  /**
+   * A branchless directory chain below `node` collapses into one row: every
+   * level that is a plain virtual directory holding exactly one child, and that
+   * child is itself a directory, folds in. A real node (Workspace or registered
+   * working directory) or a branch ends the chain, so it keeps its own row.
+   */
+  const chainTail = (node: RawNode): RawNode[] => {
+    const levels: RawNode[] = []
+    let cursor = node
+    for (;;) {
+      const kids = childrenOf.get(cursor.path) ?? []
+      if (kids.length !== 1) break
+      const only = kids[0]!
+      if (only.isFile || only.isWorkspace || only.isDirectory) break
+      if (rendersFS.get(only.path) !== true) break
+      levels.push(only)
+      cursor = only
+    }
+    return levels
+  }
   const build = (node: RawNode, depth: number): UnifiedTreeNode => {
-    const kids = (childrenOf.get(node.path) ?? [])
+    const tail = chainTail(node)
+    // The chain's LAST level is the row: it owns the path, kind, expansion, and
+    // children. Every earlier level only contributes its name to the label.
+    const head = tail.at(-1) ?? node
+    const kids = (childrenOf.get(head.path) ?? [])
       .map(child => build(child, depth + 1))
       .sort((a, b) => (a.path < b.path ? -1 : 1))
     return {
-      path: node.path,
-      name: baseName(node.path),
-      kind: kindOf(node),
-      isWorkspace: node.isWorkspace,
-      workspaceId: node.workspaceId,
-      isDirectory: node.isDirectory,
-      rendersFS: rendersFS.get(node.path) === true,
-      isFile: node.isFile,
-      isReal: node.isWorkspace || node.isDirectory,
-      sessionCount: node.sessionCount,
-      expanded: input.registry.expansion[node.path] === true,
-      containsCurrent: containsCurrent(node),
+      path: head.path,
+      name: baseName(head.path),
+      kind: kindOf(head),
+      isWorkspace: head.isWorkspace,
+      workspaceId: head.workspaceId,
+      isDirectory: head.isDirectory,
+      rendersFS: rendersFS.get(head.path) === true,
+      isFile: head.isFile,
+      isReal: head.isWorkspace || head.isDirectory,
+      sessionCount: head.sessionCount,
+      expanded: input.registry.expansion[head.path] === true,
+      containsCurrent: containsCurrent(head),
       depth,
+      chain: [
+        { path: node.path, name: baseName(node.path) },
+        ...tail.map(level => ({ path: level.path, name: baseName(level.path) })),
+      ],
       children: kids,
     }
   }
-  return roots.map(node => build(node, 0)).sort((a, b) => (a.path < b.path ? -1 : 1))
+  // A node absorbed by a chain is rendered by that chain's head, never as its
+  // own root: emitting both would duplicate the subtree.
+  const absorbed = new Set<string>()
+  for (const node of roots) for (const level of chainTail(node)) absorbed.add(level.path)
+  return roots.filter(node => !absorbed.has(node.path)).map(node => build(node, 0)).sort((a, b) => (a.path < b.path ? -1 : 1))
 }
 
 function kindOf(node: RawNode): UnifiedNodeKind {

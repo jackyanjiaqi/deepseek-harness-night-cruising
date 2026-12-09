@@ -75,7 +75,11 @@ describe('deriveUnifiedTree — working directory expansion', () => {
     expect(tree).toHaveLength(1)
     expect(tree[0]!.kind).toBe('working-directory')
     expect(tree[0]!.rendersFS).toBe(true)
-    expect(paths(tree)).toEqual(['/srv', '/srv/a', '/srv/a/b', '/srv/a/b/deep.txt', '/srv/readme.md'])
+    // `/srv/a` and `/srv/a/b` are a branchless chain, so they collapse into one
+    // row whose path is the chain's last level (design doc 07 §3 rule 5).
+    expect(paths(tree)).toEqual(['/srv', '/srv/a/b', '/srv/a/b/deep.txt', '/srv/readme.md'])
+    const collapsed = tree[0]!.children.find(child => child.path === '/srv/a/b')!
+    expect(collapsed.chain.map(level => level.name)).toEqual(['a', 'b'])
   })
 
   it('marks file leaves and keeps directories collapsible', () => {
@@ -113,6 +117,46 @@ describe('deriveUnifiedTree — rendersFS inheritance (overlapping inner workspa
     expect(inner.rendersFS).toBe(true) // inherited, not explicit
     expect(inner.kind).toBe('workspace')
     expect(paths(inner.children)).toEqual(['/srv/games/level1.txt'])
+  })
+})
+
+describe('deriveUnifiedTree — single-line chain collapse', () => {
+  it('collapses a branchless directory chain into one row ending at its last level', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [],
+      registry: registry(['/srv']),
+      entriesByPath: new Map([
+        ['/srv', [entry('/srv/a')]],
+        ['/srv/a', [entry('/srv/a/b')]],
+        ['/srv/a/b', [entry('/srv/a/b/c')]],
+        ['/srv/a/b/c', [entry('/srv/a/b/c/deep.txt', 'file')]],
+      ]),
+    }))
+    // /srv → /srv/a → /srv/a/b → /srv/a/b/c is one line; the file below it stays its own row.
+    expect(paths(tree)).toEqual(['/srv/a/b/c', '/srv/a/b/c/deep.txt'])
+    expect(tree[0]!.path).toBe('/srv/a/b/c')
+    expect(tree[0]!.chain.map(level => level.name)).toEqual(['srv', 'a', 'b', 'c'])
+  })
+
+  it('stops the chain at a branch, a file, or a real node', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [workspace('wInner', '/srv/a/b')],
+      registry: registry(['/srv']),
+      entriesByPath: new Map([
+        ['/srv', [entry('/srv/a'), entry('/srv/sibling')]],
+        ['/srv/a', [entry('/srv/a/b')]],
+        ['/srv/a/b', [entry('/srv/a/b/deep.txt', 'file')]],
+      ]),
+    }))
+    // /srv branches (a + sibling), so it keeps its own row; the Workspace at
+    // /srv/a/b ends the chain and renders as a Workspace row under /srv/a.
+    expect(tree[0]!.path).toBe('/srv')
+    expect(tree[0]!.chain.map(level => level.name)).toEqual(['srv'])
+    const a = tree[0]!.children.find(child => child.path === '/srv/a')!
+    expect(a.chain.map(level => level.name)).toEqual(['a'])
+    const inner = a.children.find(child => child.path === '/srv/a/b')!
+    expect(inner.isWorkspace).toBe(true)
+    expect(inner.chain.map(level => level.name)).toEqual(['b'])
   })
 })
 
