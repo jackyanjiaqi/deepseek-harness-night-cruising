@@ -42,6 +42,8 @@ export interface WorkingDirectoryMenuHost {
   readonly addWorkingDirectory: (path: string, title: string) => void
   /** Raise one transient notice through the shared overlay toast. */
   readonly notify: (toast: RowToast) => void
+  /** Retarget one collapsed row at a chain level; the last level clears the override. */
+  readonly setChainTarget: (rowPath: string, levelPath: string | undefined) => void
   readonly setPierce: (path: string, pierce: boolean) => void
   /** Optional filesystem bridge; its absence hides the two plugin-backed actions. */
   readonly filesystem: WorkspaceFsBridge
@@ -111,6 +113,20 @@ export function registerWorkingDirectoryMenus(ctx: Context, host: WorkingDirecto
       }]
     },
   }), 'working-directory: nc-wd.convert'))
+  // A collapsed chain row lists its levels so the operator can retarget the row
+  // at any of them; the last level is the default and clears the override.
+  register({
+    id: 'nc-wd.chain', target: 'workingDirectory', order: 90,
+    resolve: ({ path, chain }) => {
+      if (chain === undefined || chain.length < 2) return []
+      return chain.map((level, index) => ({
+        id: `nc-wd.chain-level-${index}`,
+        label: level.name,
+        marked: level.path === path,
+        run: () => { host.setChainTarget(path, index === chain.length - 1 ? undefined : level.path) },
+      }))
+    },
+  })
   register({
     id: 'nc-wd.expand', target: 'workingDirectory', order: 100,
     resolve: ({ path }) => {

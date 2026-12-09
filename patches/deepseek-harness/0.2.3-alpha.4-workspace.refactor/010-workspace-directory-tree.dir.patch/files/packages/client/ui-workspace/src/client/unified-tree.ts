@@ -66,6 +66,11 @@ export interface UnifiedTreeNode {
   readonly path: string
   /** Basename; the chain label for a collapsed single-line node (rendering concern). */
   readonly name: string
+  /**
+   * The path this row's actions target: the chain's selected level, or the
+   * chain's last level when nothing else is selected.
+   */
+  readonly targetPath: string
   readonly kind: UnifiedNodeKind
   readonly isWorkspace: boolean
   readonly workspaceId: WorkspaceId | undefined
@@ -97,6 +102,11 @@ export interface UnifiedTreeNode {
 export interface UnifiedTreeInput {
   readonly workspaces: readonly WorkspaceView[]
   readonly registry: WorkingDirectoryRegistry
+  /**
+   * The chain level each collapsed row acts on, keyed by the row's normalized
+   * path. Absent means the chain's last level (the default action target).
+   */
+  readonly chainTargets: Readonly<Record<string, string>>
   /**
    * Children for expanded `rendersFS` nodes, keyed by normalized parent path.
    * The rendering layer fills this from `/nc-ws-fs/api/list` as nodes expand;
@@ -265,9 +275,14 @@ export function deriveUnifiedTree(input: UnifiedTreeInput): UnifiedTreeNode[] {
     const kids = (childrenOf.get(head.path) ?? [])
       .map(child => build(child, depth + 1))
       .sort((a, b) => (a.path < b.path ? -1 : 1))
+    // The chain's selected level is the row's action target; the default is the
+    // last level. The row still renders the whole chain as one label.
+    const selected = input.chainTargets[head.path]
+    const target = selected !== undefined && tail.some(level => level.path === selected) ? selected : head.path
     return {
       path: head.path,
       name: baseName(head.path),
+      targetPath: target,
       kind: kindOf(head),
       isWorkspace: head.isWorkspace,
       workspaceId: head.workspaceId,

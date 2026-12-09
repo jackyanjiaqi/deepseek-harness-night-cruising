@@ -30,6 +30,7 @@ const entry = (path: string, type: UnifiedFileEntry['type'] = 'directory'): Unif
 function input(partial: Partial<UnifiedTreeInput> & { workspaces: readonly WorkspaceView[] }): UnifiedTreeInput {
   return {
     registry: registry([]),
+    chainTargets: {},
     entriesByPath: new Map(),
     sessionCountByWorkspace: new Map(),
     currentSessionId: undefined,
@@ -157,6 +158,34 @@ describe('deriveUnifiedTree — single-line chain collapse', () => {
     const inner = a.children.find(child => child.path === '/srv/a/b')!
     expect(inner.isWorkspace).toBe(true)
     expect(inner.chain.map(level => level.name)).toEqual(['b'])
+  })
+})
+
+describe('deriveUnifiedTree — chain level selection', () => {
+  it('reports the selected level as the row action target and keeps the chain label intact', () => {
+    const entries = new Map([
+      ['/srv', [entry('/srv/a')]],
+      ['/srv/a', [entry('/srv/a/b')]],
+      ['/srv/a/b', [entry('/srv/a/b/deep.txt', 'file')]],
+    ])
+    const defaultTarget = deriveUnifiedTree(input({ workspaces: [], registry: registry(['/srv']), entriesByPath: entries }))
+    expect(defaultTarget[0]!.path).toBe('/srv/a/b')
+    expect(defaultTarget[0]!.targetPath).toBe('/srv/a/b')
+
+    const retargeted = deriveUnifiedTree(input({
+      workspaces: [], registry: registry(['/srv']), entriesByPath: entries,
+      chainTargets: { '/srv/a/b': '/srv/a' },
+    }))
+    expect(retargeted[0]!.path).toBe('/srv/a/b')
+    expect(retargeted[0]!.targetPath).toBe('/srv/a')
+    expect(retargeted[0]!.chain.map(level => level.name)).toEqual(['srv', 'a', 'b'])
+
+    // A level that is not part of this chain is ignored, so the default stands.
+    const stale = deriveUnifiedTree(input({
+      workspaces: [], registry: registry(['/srv']), entriesByPath: entries,
+      chainTargets: { '/srv/a/b': '/elsewhere' },
+    }))
+    expect(stale[0]!.targetPath).toBe('/srv/a/b')
   })
 })
 

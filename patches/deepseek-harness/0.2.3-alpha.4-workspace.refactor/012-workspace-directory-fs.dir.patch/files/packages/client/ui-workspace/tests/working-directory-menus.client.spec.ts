@@ -38,6 +38,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
   const removed: string[] = []
   const added: [string, string][] = []
   const notices: RowToast[] = []
+  const chainTargets: [string, string | undefined][] = []
   const requests: { action: 'mkdir' | 'remove'; path: string; root: string; displayTitle: string }[] = []
   // The menu reads expansion through the node list, so project the recorded
   // expansion onto a copy the way the live browser does.
@@ -52,6 +53,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
     removeWorkingDirectory: path => { removed.push(path) },
     addWorkingDirectory: (path, title) => { added.push([path, title]) },
     notify: toast => { notices.push(toast) },
+    setChainTarget: (rowPath, levelPath) => { chainTargets.push([rowPath, levelPath]) },
     setPierce: (path, value) => { pierced.push([path, value]) },
     filesystem,
     requestDirectoryAction: (action, path, root, displayTitle) => { requests.push({ action, path, root, displayTitle }) },
@@ -69,13 +71,35 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
   registerWorkingDirectoryMenus(ctx, host)
   const resolve = async (id: string, value: TargetValue): Promise<readonly Resolved[]> =>
     (await contributions.get(id)?.resolve(value, new AbortController().signal)) as readonly Resolved[]
-  return { contributions, host, expanded, pierced, removed, added, notices, requests, resolve }
+  return { contributions, host, expanded, pierced, removed, added, notices, chainTargets, requests, resolve }
 }
 
 const directoryValue = { path: '/srv/games', displayTitle: 'games', kind: 'real' as const, root: '/srv/games', hasHigherRoot: true }
 const nestedValue = { path: '/srv/games/levels', displayTitle: 'levels', kind: 'virtual' as const, root: '/srv/games', hasHigherRoot: true }
 
 describe('working directory menus', () => {
+  it('lists the chain levels and retargets the row, clearing the override on the last level', async () => {
+    const b = harness([node('/srv/a/b', 'virtual')], ['/srv'])
+    const chain = [
+      { path: '/srv', name: 'srv' },
+      { path: '/srv/a', name: 'a' },
+      { path: '/srv/a/b', name: 'b' },
+    ]
+    const value = { ...directoryValue, path: '/srv/a/b', displayTitle: 'b', chain }
+    const actions = await b.resolve('nc-wd.chain', value)
+    expect(actions.map(action => action.id)).toEqual(['nc-wd.chain-level-0', 'nc-wd.chain-level-1', 'nc-wd.chain-level-2'])
+    // The row's current action target is the marked level.
+    expect(actions.map(action => action.marked)).toEqual([false, false, true])
+    actions[1]!.run?.()
+    expect(b.chainTargets).toEqual([['/srv/a/b', '/srv/a']])
+    actions[2]!.run?.()
+    expect(b.chainTargets).toEqual([['/srv/a/b', '/srv/a'], ['/srv/a/b', undefined]])
+
+    // A single-level row has nothing to choose between.
+    expect(await b.resolve('nc-wd.chain', { ...directoryValue, chain: [{ path: '/srv', name: 'srv' }] })).toEqual([])
+    expect(await b.resolve('nc-wd.chain', directoryValue)).toEqual([])
+  })
+
   it('offers the conversion only for a Workspace that is not already a working directory', async () => {
     const plain = harness([], [])
     const offered = await plain.resolve('nc-wd.convert', { path: '/projects/alpha', displayTitle: 'alpha' })

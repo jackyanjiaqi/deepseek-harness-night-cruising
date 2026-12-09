@@ -1119,10 +1119,11 @@ export function WorkspaceBrowser({
       requestedFsPathsRef.current.delete(path)
     }
   }, [fsBridge, workingDirectoryRoots])
+  const chainTargets = useStore(s => s.chainTargets ?? {})
   const unifiedNodes = useMemo(() => deriveUnifiedTree({
-    workspaces, registry: directoryRegistry, entriesByPath,
+    workspaces, registry: directoryRegistry, entriesByPath, chainTargets,
     sessionCountByWorkspace, currentSessionId: currentRowId, currentWorkspaceId,
-  }), [workspaces, directoryRegistry, entriesByPath, sessionCountByWorkspace, currentRowId, currentWorkspaceId])
+  }), [workspaces, directoryRegistry, entriesByPath, chainTargets, sessionCountByWorkspace, currentRowId, currentWorkspaceId])
   const toggleDirectory = useCallback((path: string, expanded: boolean): void => {
     actions.setDirectoryExpanded(path, expanded)
     if (expanded) void loadChildren(path)

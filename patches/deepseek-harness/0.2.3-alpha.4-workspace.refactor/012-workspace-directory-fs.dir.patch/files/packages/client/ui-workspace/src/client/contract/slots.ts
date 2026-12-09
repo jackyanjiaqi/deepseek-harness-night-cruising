@@ -82,6 +82,12 @@ declare module '@deepseek-ai/dsh-client-ui-context-menu/client' {
       readonly root: string | undefined
       /** Whether a registered working directory sits above `root`. */
       readonly hasHigherRoot: boolean
+      /**
+       * The collapsed chain this row stands for, when it spans more than one
+       * level. The menu lists these levels so the operator can retarget the row
+       * at any of them; absent for an ordinary single-level row.
+       */
+      readonly chain?: readonly { readonly path: string; readonly name: string }[]
     }
     /** NC: a file row in the sidebar directory tree; carries no session identity, unlike `file`. */
     ncDirectoryFile: {

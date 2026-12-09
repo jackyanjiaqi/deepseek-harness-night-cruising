@@ -431,6 +431,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     removeWorkingDirectory: path => { viewInstance.actions.removeWorkingDirectory(path) },
     addWorkingDirectory: (path, title) => { viewInstance.actions.addWorkingDirectory(path, title) },
     notify,
+    setChainTarget: (rowPath, levelPath) => { viewInstance.actions.setChainTarget(rowPath, levelPath) },
     setPierce: (path, pierce) => { viewInstance.actions.setWorkingDirectoryPierce(path, pierce) },
     filesystem: workspaceFs,
     requestDirectoryAction,

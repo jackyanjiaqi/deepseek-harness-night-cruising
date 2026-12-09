@@ -179,7 +179,11 @@ function UnifiedTreeNodeRow({ node, depth, onToggle, roots, groupsByWorkspace, s
         onClick={hasChildren ? () => onToggle(node.path, !node.expanded) : undefined}
         {...getTriggerProps({
           kind: 'workingDirectory',
-          value: { path: node.path, displayTitle: node.name, kind: ruleKind, root, hasHigherRoot: root !== undefined && roots.some(candidate => candidate !== root && candidate.length < root.length) },
+          value: {
+            path: node.targetPath, displayTitle: node.name, kind: ruleKind, root,
+            hasHigherRoot: root !== undefined && roots.some(candidate => candidate !== root && candidate.length < root.length),
+            ...(node.chain.length > 1 ? { chain: node.chain } : {}),
+          },
         }, undefined, menuOpener)}
       >
         <span className={clsx(css.slot, node.containsCurrent && css.folderActive)}>
@@ -195,7 +199,7 @@ function UnifiedTreeNodeRow({ node, depth, onToggle, roots, groupsByWorkspace, s
               : node.chain.map((level, index) => (
                 <Fragment key={level.path}>
                   {index > 0 && <span className={css.chainSeparator}>/</span>}
-                  <span className={clsx(index === node.chain.length - 1 && css.chainActive)}>{level.name}</span>
+                  <span className={clsx(level.path === node.targetPath && css.chainActive)}>{level.name}</span>
                 </Fragment>
               ))}
           </span>

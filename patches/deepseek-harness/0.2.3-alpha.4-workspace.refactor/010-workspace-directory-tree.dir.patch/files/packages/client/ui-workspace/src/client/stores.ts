@@ -39,6 +39,11 @@ type WorkspaceViewState = {
   workingDirectories?: WorkingDirectoryRecord[]
   /** Directory-tree expansion keyed by normalized path; omitted means collapsed. */
   directoryExpansion?: Record<string, boolean>
+  /**
+   * The chain level each collapsed row currently acts on, keyed by the row's
+   * normalized path. Absent means the chain's last level (the default).
+   */
+  chainTargets?: Record<string, string>
 }
 
 type SessionOrderSource = {
@@ -94,6 +99,8 @@ type WorkspaceViewActions = {
   setDirectoryExpanded: (draft: WorkspaceViewState, path: string, expanded: boolean) => void
   /** Apply a whole-subtree expansion sweep keyed by normalized path. */
   setDirectoryExpandedPaths: (draft: WorkspaceViewState, entries: Readonly<Record<string, boolean>>) => void
+  /** Retarget one collapsed row at a chain level; the last level clears the override. */
+  setChainTarget: (draft: WorkspaceViewState, rowPath: string, levelPath: string | undefined) => void
 }
 
 /** Copy read-only projections into the persisted mutable store representation. */
@@ -192,6 +199,13 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
       },
       setDirectoryExpandedPaths: (d, entries) => {
         d.directoryExpansion = { ...(d.directoryExpansion ?? {}), ...entries }
+      },
+      setChainTarget: (d, rowPath, levelPath) => {
+        const key = normalizedDirectoryPath(rowPath)
+        const next = { ...(d.chainTargets ?? {}) }
+        if (levelPath === undefined) delete next[key]
+        else next[key] = normalizedDirectoryPath(levelPath)
+        d.chainTargets = next
       },
     },
   })
