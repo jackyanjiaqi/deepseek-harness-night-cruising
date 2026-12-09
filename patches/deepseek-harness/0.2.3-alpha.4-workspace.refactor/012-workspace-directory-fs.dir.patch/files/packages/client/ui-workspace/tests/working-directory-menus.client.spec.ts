@@ -145,7 +145,9 @@ describe('working directory menus', () => {
     const branch = harness([node('/srv/games', 'real', [node('/srv/games/levels', 'virtual')])], ['/srv/games'])
     const actions = await branch.resolve('nc-wd.expand', directoryValue)
     expect(actions.map(action => action.id)).toEqual(['nc-wd.expand-all', 'nc-wd.expand-dirs'])
-    expect(actions.every(action => action.marked === false)).toBe(true)
+    // No row carries the framework's trailing check; the quick marker is the
+    // label suffix instead (design doc 07 §4 rule 2).
+    expect(actions.every(action => action.marked === undefined)).toBe(true)
     actions[0]?.run?.()
     expect(branch.expanded).toEqual({ '/srv/games': true, '/srv/games/levels': true })
   })
@@ -242,8 +244,9 @@ describe('working directory menus', () => {
     const expand = await branch.resolve('nc-wd.expand', directoryValue)
     expand.find(action => action.id === 'nc-wd.expand-dirs')?.run?.()
     const after = await branch.resolve('nc-wd.expand', directoryValue)
-    expect(after.find(action => action.id === 'nc-wd.expand-dirs')?.marked).toBe(true)
-    expect(after.find(action => action.id === 'nc-wd.expand-all')?.marked).toBe(false)
+    // The remembered row carries the "quick" suffix; the other does not.
+    expect(after.find(action => action.id === 'nc-wd.expand-dirs')?.label).toBe('menu.wd.expandDirs menu.wd.quickSuffix')
+    expect(after.find(action => action.id === 'nc-wd.expand-all')?.label).toBe('menu.wd.expandAll')
     const quick = await branch.resolve('nc-wd.quick', directoryValue)
     expect(quick).toHaveLength(1)
     expect(quick[0]?.label).toBe('menu.wd.quick')

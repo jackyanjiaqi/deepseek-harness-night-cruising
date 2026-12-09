@@ -88,6 +88,13 @@ export function registerWorkingDirectoryMenus(
     return walk(host.nodes())
   }
   const remember = (id: QuickActionId): void => { memory.set(id) }
+  /**
+   * Mark one quick-capable row the way the design asks: the hand glyph in the
+   * icon column plus a small "quick" suffix, instead of the framework's trailing
+   * check. `marked` stays false so the framework renders no check of its own.
+   */
+  const quickRow = (id: QuickActionId, label: string): { label: string } =>
+    memory.getSnapshot() === id ? { label: `${label} ${t('menu.wd.quickSuffix')}` } : { label }
   const sweep = (node: DirectoryNode, directoriesOnly: boolean): void => {
     const expand = !fullyExpanded(node)
     const entries: Record<string, boolean> = {}
@@ -138,11 +145,10 @@ export function registerWorkingDirectoryMenus(
     resolve: ({ path }) => {
       const node = find(path)
       if (node === undefined || node.children.length === 0) return []
-      const marked = memory.getSnapshot()
       return [
-        { id: 'nc-wd.expand-all', label: t('menu.wd.expandAll'), marked: marked === 'nc-wd.expand-all',
+        { id: 'nc-wd.expand-all', ...quickRow('nc-wd.expand-all', t('menu.wd.expandAll')),
           run: () => { sweep(node, false) } },
-        { id: 'nc-wd.expand-dirs', label: t('menu.wd.expandDirs'), marked: marked === 'nc-wd.expand-dirs',
+        { id: 'nc-wd.expand-dirs', ...quickRow('nc-wd.expand-dirs', t('menu.wd.expandDirs')),
           run: () => { sweep(node, true) } },
       ]
     },
@@ -150,13 +156,12 @@ export function registerWorkingDirectoryMenus(
   register({
     id: 'nc-wd.paths', target: 'workingDirectory', order: 400,
     resolve: ({ path, root, hasHigherRoot }) => {
-      const marked = memory.getSnapshot()
       const relative = root === undefined ? undefined : relativePathUnder(root, path)
       return [
-        { id: 'nc-wd.copy-absolute', label: t('menu.wd.copyAbsolute'), icon: { key: 'workspace.copy' }, marked: marked === 'nc-wd.copy-absolute',
+        { id: 'nc-wd.copy-absolute', ...quickRow('nc-wd.copy-absolute', t('menu.wd.copyAbsolute')),
           run: () => { void writeClipboard(path).then(() => { remember('nc-wd.copy-absolute') }) } },
         ...(relative === undefined ? [] : [{
-          id: 'nc-wd.copy-relative', label: t('menu.wd.copyRelative'), icon: { key: 'workspace.copy' }, marked: marked === 'nc-wd.copy-relative',
+          id: 'nc-wd.copy-relative', ...quickRow('nc-wd.copy-relative', t('menu.wd.copyRelative')),
           run: () => { void writeClipboard(relative).then(() => { remember('nc-wd.copy-relative') }) },
         }]),
         ...(hasHigherRoot ? [{
@@ -173,10 +178,9 @@ export function registerWorkingDirectoryMenus(
     id: 'nc-wd.create', target: 'workingDirectory', order: 200,
     resolve: ({ path, root, displayTitle }) => {
       if (!host.filesystem.available()) return []
-      const marked = memory.getSnapshot()
       return [
         {
-          id: 'nc-wd.new-subdir', label: t('menu.wd.newSubdir'), marked: marked === 'nc-wd.new-subdir',
+          id: 'nc-wd.new-subdir', ...quickRow('nc-wd.new-subdir', t('menu.wd.newSubdir')),
           run: () => { host.requestDirectoryAction('mkdir', path, root ?? path, displayTitle) },
         },
         // A compound action: create the directory, then start a Session in it.
@@ -197,10 +201,10 @@ export function registerWorkingDirectoryMenus(
       // registered working directory and holds no Session anywhere below it.
       const node = find(path)
       if (kind === 'real' || (node?.sessionCount ?? 0) > 0) return []
-      const marked = memory.getSnapshot()
+      const quick = quickRow('nc-wd.delete-child', t('menu.wd.deleteChild'))
       return [{
-        id: 'nc-wd.delete-child', label: t('menu.wd.deleteChild'), icon: { key: 'workspace.delete' },
-        danger: true, separatorBefore: true, marked: marked === 'nc-wd.delete-child',
+        id: 'nc-wd.delete-child', label: quick.label, icon: { key: 'workspace.delete' },
+        danger: true, separatorBefore: true,
         run: () => { host.requestDirectoryAction('remove', path, root ?? path, displayTitle) },
       }]
     },
