@@ -16,10 +16,21 @@ function fakeCtx({ accountMesh = null, withSessionController = true, sessionCont
   const tools = []
   const ops = {}
   const prompts = []
+  const promptSignals = []
   if (accountMesh) services.set('accountMesh', accountMesh)
   if (sessionController) services.set('sessionController', sessionController)
   else if (withSessionController) services.set('sessionController', {
-    async prompt(request) { prompts.push(request); return { accepted: true } },
+    // The real host calls signal.throwIfAborted() before admitting the prompt,
+    // so the fake rejects a one-argument call exactly like the live failure.
+    async prompt(request, signal) {
+      if (!signal || typeof signal.throwIfAborted !== 'function') {
+        throw new TypeError("Cannot read properties of undefined (reading 'throwIfAborted')")
+      }
+      signal.throwIfAborted()
+      prompts.push(request)
+      promptSignals.push(signal)
+      return { accepted: true }
+    },
   })
   services.set('tools', { register(def) { tools.push(def); return () => {} } })
   const ctx = {
@@ -32,6 +43,7 @@ function fakeCtx({ accountMesh = null, withSessionController = true, sessionCont
   ctx.__tools = tools
   ctx.__ops = ops
   ctx.__prompts = prompts
+  ctx.__promptSignals = promptSignals
   return ctx
 }
 
@@ -80,6 +92,9 @@ test('host: session/list issues messageid only for open set; invoke sends', asyn
   assert.equal(ctx.__prompts[0].mode, 'queue')
   assert.deepEqual(ctx.__prompts[0].content, [{ type: 'text', text: cmd.text }])
   assert.equal(typeof ctx.__prompts[0].requestId, 'string')
+  // SessionController.prompt(request, signal) reads the signal before admitting.
+  assert.equal(typeof ctx.__promptSignals[0]?.throwIfAborted, 'function', 'invoke must pass an AbortSignal to sessionController.prompt')
+  assert.equal(ctx.__promptSignals[0].aborted, false)
   // replay same messageid -> wrong parameters
   const again = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid }, { peer: { deviceId: 'd1' } })
   assert.equal(again.ok, false)

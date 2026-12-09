@@ -17,7 +17,16 @@ function fakeCtx({ accountMesh = null, phoneMeshCommands = null } = {}) {
   const prompts = []
   if (accountMesh) services.set('accountMesh', accountMesh)
   if (phoneMeshCommands) services.set('phoneMeshCommands', phoneMeshCommands)
-  services.set('sessionController', { async prompt(request) { prompts.push(request); return { accepted: true } } })
+  services.set('sessionController', {
+    async prompt(request, signal) {
+      if (!signal || typeof signal.throwIfAborted !== 'function') {
+        throw new TypeError("Cannot read properties of undefined (reading 'throwIfAborted')")
+      }
+      signal.throwIfAborted()
+      prompts.push(request)
+      return { accepted: true }
+    },
+  })
   services.set('tools', { register(def) { tools.push(def); return () => {} } })
   const ctx = {
     logger: { info() {}, warn() {}, error() {} },

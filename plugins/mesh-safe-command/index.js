@@ -58,17 +58,30 @@ export function apply(ctx, config = {}) {
   // The session controller may be mounted after this row, so it is adopted by
   // injection and resolved at call time.
   let promptSession = null
+  // Admission is caller-cancellable: SessionController.prompt(request, signal)
+  // reads the signal synchronously (signal.throwIfAborted()) before admitting.
+  // Passing only the request made the first live remote invoke fail with
+  // "Cannot read properties of undefined (reading 'throwIfAborted')". This is
+  // not a request timeout: the controllers are aborted only when this plugin
+  // unloads.
+  const admissions = new Set()
   const submitToSession = async (sessionId, text) => {
     const prompt = promptSession
     if (typeof prompt !== 'function') {
       throw codedError(ERR.NOT_ALLOWED, 'session prompt seam unavailable')
     }
-    await prompt({
-      requestId: randomUUID(),
-      sessionId,
-      mode: 'queue',
-      content: [{ type: 'text', text }],
-    })
+    const admission = new AbortController()
+    admissions.add(admission)
+    try {
+      await prompt({
+        requestId: randomUUID(),
+        sessionId,
+        mode: 'queue',
+        content: [{ type: 'text', text }],
+      }, admission.signal)
+    } finally {
+      admissions.delete(admission)
+    }
     outbox.push({ sessionId, text, at: Date.now() })
   }
   const executor = new QuickReplyExecutor({
@@ -93,7 +106,11 @@ export function apply(ctx, config = {}) {
     child.effect?.(() => {
       const controller = child.get?.('sessionController')
       promptSession = typeof controller?.prompt === 'function' ? controller.prompt.bind(controller) : null
-      return () => { promptSession = null }
+      return () => {
+        promptSession = null
+        for (const admission of admissions) admission.abort()
+        admissions.clear()
+      }
     }, 'mesh-safe-command: session prompt seam')
   })
 

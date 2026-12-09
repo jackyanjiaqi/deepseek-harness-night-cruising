@@ -43,3 +43,17 @@
 
 - 远端那台仍是旧代码（`index.js` 417 行、版本 `.26`，op 未注册，`hello` 返回 `unknown method`）；需要 `git pull` 到 `312b10d` 并重启。
 - 之后由远端执行 `list → send(messageid)`，本机会话收到对应指令正文并开始回复；这一步即为「实际跑通」的验收点。
+
+## 21:55 首次真实发起：失败 → 根因是 submit seam 少了 AbortSignal（已修）
+
+- 实况：本机（`4852f673…da6`）对 `JIAQIdeMac-mini` 的会话 `5a99299b…` 走 `list → send`（"给我结论"，`msg_yHzbC_AxvNTyE5EZ`），返回
+  `{ ok:false, stage:'send', code:'internal', message:"Cannot read properties of undefined (reading 'throwIfAborted')" }`。
+  目标会话 `nextSeq` 仍为 1473（末项 seq 1472），说明**没有投递**，messageid 也未被消费。
+- 根因：Host 的 `SessionController.prompt(request, signal)` 第一句就是 `signal.throwIfAborted()`
+  （`packages/api/session-controller/src/index.ts:284`）。插件 submit seam 只传了 `request`，
+  第二个位置参数 `signal` 为 `undefined` → TypeError，被协议层归一为 `internal`。
+  这正好解释了为什么 81 项测试全绿：测试里的 fake `prompt(request)` 只有一个参数，把契约缺口掩盖了。
+- 修复：`submitToSession` 每次投递带一个 `AbortController.signal`（**不设任何超时**，仅在本插件卸载时统一 abort，
+  符合「不许给模型请求设超时」）；测试 fake 改为按两参契约校验，单参调用会让 invoke 用例直接失败（已临时回退验证过）。
+- 版本 `0.1.0-20261209.5`，测试 81/81。
+- 远端仍需 `git pull` + 重启（拿到本次修复）后再 `list → send` 重试；在它重启前，本机发起必然还是同一条 TypeError。
