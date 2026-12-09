@@ -48,7 +48,7 @@ import { deriveUnifiedTree, nearestWorkingDirectoryRoot, type UnifiedFileEntry, 
 import { createWorkspaceFsBridge } from '../workspace-fs.ts'
 import type { FileOpenerTarget } from '../file-openers.ts'
 import { extensionOf } from '../file-openers-hooks.ts'
-import { UnifiedTree } from './UnifiedTree.tsx'
+import { UnifiedTree, type QuickActionIcon, type QuickActionRow } from './UnifiedTree.tsx'
 import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { relativePathUnder } from '@deepseek-ai/dsh-util-workspace-path'
 import css from './WorkspaceBrowser.module.css'
@@ -1163,22 +1163,33 @@ export function WorkspaceBrowser({
     }[id]
     return key === undefined ? id : t(key as Parameters<typeof t>[0])
   }, [t])
-  const runQuickAction = useCallback((node: UnifiedTreeNode): void => {
+  // Each remembered action has its own glyph, so the tail states the command.
+  const quickActionIcon = useCallback((id: string): QuickActionIcon => {
+    const glyphs: Record<string, QuickActionIcon> = {
+      'nc-wd.expand-all': 'expand-all', 'nc-wd.expand-dirs': 'expand-dirs',
+      'nc-wd.new-subdir': 'new-subdir', 'nc-wd.delete-child': 'delete-child',
+      'nc-wd.copy-absolute': 'copy-absolute', 'nc-wd.copy-relative': 'copy-relative',
+    }
+    return glyphs[id] ?? 'expand-all'
+  }, [])
+  // The tail icon runs the remembered action against the row's own facts. A
+  // Workspace row carries the same facts, so the same runner serves both.
+  const runQuickAction = useCallback((row: QuickActionRow): void => {
     if (quickAction === null) return
-    const root = nearestWorkingDirectoryRoot(node.path, workingDirectoryRoots)
+    const root = nearestWorkingDirectoryRoot(row.path, workingDirectoryRoots)
     if (quickAction === 'nc-wd.expand-all' || quickAction === 'nc-wd.expand-dirs') {
-      actions.setDirectoryExpanded(node.path, !node.expanded)
-      if (!node.expanded) void loadChildren(node.path)
+      actions.setDirectoryExpanded(row.path, !row.expanded)
+      if (!row.expanded) void loadChildren(row.path)
       return
     }
-    if (quickAction === 'nc-wd.copy-absolute') { void writeClipboard(node.path); return }
+    if (quickAction === 'nc-wd.copy-absolute') { void writeClipboard(row.path); return }
     if (quickAction === 'nc-wd.copy-relative' && root !== undefined) {
-      void writeClipboard(relativePathUnder(root, node.path) ?? node.path)
+      void writeClipboard(relativePathUnder(root, row.path) ?? row.path)
       return
     }
-    if (quickAction === 'nc-wd.new-subdir') requestDirectoryAction('mkdir', node.path, root ?? node.path, node.name)
-    else if (quickAction === 'nc-wd.delete-child' && !node.isDirectory && node.sessionCount === 0) {
-      requestDirectoryAction('remove', node.path, root ?? node.path, node.name)
+    if (quickAction === 'nc-wd.new-subdir') requestDirectoryAction('mkdir', row.path, root ?? row.path, row.name)
+    else if (quickAction === 'nc-wd.delete-child' && !row.isDirectory && row.sessionCount === 0) {
+      requestDirectoryAction('remove', row.path, root ?? row.path, row.name)
     }
   }, [actions, loadChildren, quickAction, requestDirectoryAction, workingDirectoryRoots])
   const directoryFilter = useStore(s => s.directoryFilter ?? {})
@@ -1676,6 +1687,7 @@ export function WorkspaceBrowser({
                 quickAction={quickAction}
                 onQuickRun={runQuickAction}
                 quickActionLabel={quickActionLabel}
+                quickActionIcon={quickActionIcon}
               />
             )
             : groupBy === 'flat'
