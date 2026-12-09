@@ -16,6 +16,19 @@ describe('workspace filesystem bridge', () => {
     await expect(bridge.list('/srv', '/srv')).rejects.toBeInstanceOf(WorkspaceFsUnavailable)
   })
 
+  it('answers probe() on its own, so a renderer can name the missing plugin', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network') }))
+    const bridge = createWorkspaceFsBridge()
+    expect(await bridge.probe()).toBe(false)
+    expect(bridge.available()).toBe(false)
+    vi.unstubAllGlobals()
+
+    vi.stubGlobal('fetch', vi.fn(async () => ok({ ok: true, version: '0.1.0' })))
+    const healthy = createWorkspaceFsBridge()
+    expect(await healthy.probe()).toBe(true)
+    expect(healthy.available()).toBe(true)
+  })
+
   it('caches a successful probe and forwards the envelope', async () => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = String(input)

@@ -46,7 +46,7 @@ import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import { deriveUnifiedTree, nearestWorkingDirectoryRoot, type UnifiedFileEntry, type UnifiedTreeNode } from '../unified-tree.ts'
 import { normalizedDirectoryPath } from '../working-directories.ts'
-import { createWorkspaceFsBridge } from '../workspace-fs.ts'
+import { createWorkspaceFsBridge, WorkspaceFsUnavailable } from '../workspace-fs.ts'
 import type { FileOpenerTarget } from '../file-openers.ts'
 import { extensionOf } from '../file-openers-hooks.ts'
 import { UnifiedTree, type QuickActionIcon, type QuickActionRow } from './UnifiedTree.tsx'
@@ -1121,6 +1121,20 @@ export function WorkspaceBrowser({
   // root is not rendersFS, so it never fetches.
   const fsBridge = useMemo(() => createWorkspaceFsBridge(), [])
   const [entriesByPath, setEntriesByPath] = useState<ReadonlyMap<string, readonly UnifiedFileEntry[]>>(() => new Map())
+  // The bridge lives in a separate plugin. When it is absent the directory half
+  // of the unified tree cannot list anything, and a region showing only
+  // Workspaces reads as "my folder is not rendered" — no error, no hint. Probe
+  // once per load (and again after a failed expansion below) so the region can
+  // name the missing dependency instead of looking broken.
+  const [fsUnavailable, setFsUnavailable] = useState(false)
+  useEffect(() => {
+    if (groupBy !== 'workspace-directory-tree' || workingDirectoryRoots.length === 0) return
+    let cancelled = false
+    void fsBridge.probe()
+      .then(present => { if (!cancelled) setFsUnavailable(!present) })
+      .catch(() => { if (!cancelled) setFsUnavailable(true) })
+    return () => { cancelled = true }
+  }, [fsBridge, groupBy, workingDirectoryRoots.length])
   const requestedFsPathsRef = useRef(new Set<string>())
   const loadChildren = useCallback(async (path: string): Promise<void> => {
     if (requestedFsPathsRef.current.has(path)) return
@@ -1139,8 +1153,9 @@ export function WorkspaceBrowser({
         next.set(path, entries)
         return next
       })
-    } catch {
+    } catch (error) {
       requestedFsPathsRef.current.delete(path)
+      if (error instanceof WorkspaceFsUnavailable) setFsUnavailable(true)
     }
   }, [fsBridge, workingDirectoryRoots])
   // The compound create action adopts the new directory as a Workspace and
@@ -1667,34 +1682,39 @@ export function WorkspaceBrowser({
           )
           : groupBy === 'workspace-directory-tree'
             ? (
-              <UnifiedTree
-                nodes={unifiedNodes}
-                list={list}
-                workspaces={workspaces}
-                rowState={rowState}
-                sessionFilterMatch={sessionFilterMatch}
-                useSessionStatus={useSessionStatus}
-                onToggle={toggleDirectory}
-                roots={workingDirectoryRoots}
-                currentId={currentRowId}
-                now={Date.now()}
-                home={home}
-                t={t}
-                useContextMenu={useContextMenu}
-                useContextMenuOpener={useContextMenuOpener}
-                renderSlot={renderSlot}
-                renderFactorySlot={renderFactorySlot}
-                useSessionAccess={useSessionAccess}
-                useWorkspaceAccess={useWorkspaceAccess}
-                open={guardedOpen}
-                startSession={startSession}
-                onSessionRenameRequest={requestSessionRename}
-                onOpenFile={openFileNode}
-                quickAction={quickAction}
-                onQuickRun={runQuickAction}
-                quickActionLabel={quickActionLabel}
-                quickActionIcon={quickActionIcon}
-              />
+              <>
+                {fsUnavailable && (
+                  <p className={css.fsNotice} data-workspace-fs-unavailable="">{t('tree.fsUnavailable')}</p>
+                )}
+                <UnifiedTree
+                  nodes={unifiedNodes}
+                  list={list}
+                  workspaces={workspaces}
+                  rowState={rowState}
+                  sessionFilterMatch={sessionFilterMatch}
+                  useSessionStatus={useSessionStatus}
+                  onToggle={toggleDirectory}
+                  roots={workingDirectoryRoots}
+                  currentId={currentRowId}
+                  now={Date.now()}
+                  home={home}
+                  t={t}
+                  useContextMenu={useContextMenu}
+                  useContextMenuOpener={useContextMenuOpener}
+                  renderSlot={renderSlot}
+                  renderFactorySlot={renderFactorySlot}
+                  useSessionAccess={useSessionAccess}
+                  useWorkspaceAccess={useWorkspaceAccess}
+                  open={guardedOpen}
+                  startSession={startSession}
+                  onSessionRenameRequest={requestSessionRename}
+                  onOpenFile={openFileNode}
+                  quickAction={quickAction}
+                  onQuickRun={runQuickAction}
+                  quickActionLabel={quickActionLabel}
+                  quickActionIcon={quickActionIcon}
+                />
+              </>
             )
             : groupBy === 'flat'
             ? (

@@ -616,6 +616,23 @@ describe('WorkspaceBrowser', () => {
     expect(screen.queryByText('alpha')).toBeNull()
   })
 
+  it('names the missing directory bridge instead of rendering a silently empty tree', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    try {
+      const b = mount({
+        useSessions: hook(sessionState([summary('alpha-s', 2)])),
+        useWorkspaces: hook(workspaceState([workspace('alpha', ['alpha-s'])])),
+      })
+      act(() => { b.store.actions.addWorkingDirectory('/projects', 'projects') })
+      fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: '按目录-工作区树' }))
+      // The bridge is absent: the region says so instead of reading as a bug.
+      expect(await screen.findByText(/dsh-nc-workspace-fs/)).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('registers a working directory from the header and reports a Workspace conversion', () => {
     const notify = vi.fn()
     const b = mount({

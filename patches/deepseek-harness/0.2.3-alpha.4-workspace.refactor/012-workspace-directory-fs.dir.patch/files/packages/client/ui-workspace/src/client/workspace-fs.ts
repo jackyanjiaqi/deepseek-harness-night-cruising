@@ -62,6 +62,12 @@ async function request(path: string, init: RequestInit = {}): Promise<Record<str
 export interface WorkspaceFsBridge {
   /** Whether the plugin answered a health probe; re-probed after a failure. */
   readonly available: () => boolean
+  /**
+   * Run (or reuse) the health probe.
+   * @returns whether the plugin answered; callers that must decide about
+   *   rendering name the missing dependency instead of guessing.
+   */
+  readonly probe: () => Promise<boolean>
   readonly list: (root: string, path: string) => Promise<readonly WorkspaceFsEntry[]>
   readonly mkdir: (root: string, path: string, name: string) => Promise<string>
   readonly remove: (root: string, path: string, token?: string) => Promise<WorkspaceFsRemoval>
@@ -91,6 +97,7 @@ export function createWorkspaceFsBridge(): WorkspaceFsBridge {
   }
   return {
     available: () => present,
+    probe,
     list: async (root, path) => {
       await guard()
       const query = new URLSearchParams({ root, path })

@@ -545,6 +545,15 @@
   font-size: 13px;
 }
 
+/* The directory bridge is a separate plugin; name it instead of rendering a
+   tree that silently lost its directory half. */
+.fsNotice {
+  margin: 6px 12px 2px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
 .emptyState {
   display: flex;
   flex-direction: column;
