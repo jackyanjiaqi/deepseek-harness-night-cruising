@@ -261,6 +261,45 @@ describe('deriveUnifiedTree — workspace that is also a working directory', () 
   })
 })
 
+describe('deriveUnifiedTree — sibling order and multi-root layout', () => {
+  it('orders siblings as directories then files, each in path order', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [],
+      registry: registry(['/srv']),
+      entriesByPath: new Map([
+        ['/srv', [entry('/srv/z.txt', 'file'), entry('/srv/b'), entry('/srv/a.txt', 'file'), entry('/srv/a')]],
+        ['/srv/a', [entry('/srv/a/x.txt', 'file')]],
+        ['/srv/b', [entry('/srv/b/y.txt', 'file')]],
+      ]),
+    }))
+    expect(tree[0]!.children.map(child => child.path)).toEqual(['/srv/a', '/srv/b', '/srv/a.txt', '/srv/z.txt'])
+  })
+
+  it('keeps several registered roots as separate top-level rows in path order', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [],
+      registry: registry(['/beta', '/alpha']),
+      entriesByPath: new Map([['/beta', [entry('/beta/b.txt', 'file')]], ['/alpha', [entry('/alpha/a.txt', 'file')]]]),
+    }))
+    expect(tree.map(node => node.path)).toEqual(['/alpha', '/beta'])
+    expect(tree.every(node => node.kind === 'working-directory')).toBe(true)
+  })
+
+  it('marks containsCurrent only on the path that holds the selected Workspace', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [workspace('wInner', '/srv/games')],
+      registry: registry(['/srv']),
+      entriesByPath: new Map([['/srv', [entry('/srv/games'), entry('/srv/other')]]]),
+      currentWorkspaceId: 'wInner' as never,
+    }))
+    expect(tree[0]!.containsCurrent).toBe(true)
+    const inner = tree[0]!.children.find(child => child.path === '/srv/games')!
+    expect(inner.containsCurrent).toBe(true)
+    const other = tree[0]!.children.find(child => child.path === '/srv/other')!
+    expect(other.containsCurrent).toBe(false)
+  })
+})
+
 describe('nearestWorkingDirectoryRoot / relativeAddressRoot', () => {
   it('stops at the nearest registered working directory (child blocks higher)', () => {
     const roots = ['/srv', '/srv/games']
