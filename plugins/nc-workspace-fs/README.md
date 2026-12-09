@@ -48,6 +48,29 @@ DSH 0.2.3 现有的浏览器可达能力都差一截：
 dsh plugin add dsh-nc-workspace-fs@next
 ```
 
+## 在「设置 → 插件」里怎么认
+
+本插件是底层通道，没有自己的面板，所以它的「身份」全靠包元数据：
+
+| 位置 | 值 |
+| --- | --- |
+| 标题 | `locale/zh.json` / `locale/en.json` 的 `meta.title`：工作区目录桥 / Workspace Directory Bridge |
+| 一句话描述 | 同文件的 `meta.description` |
+| 详情页 | `meta.detail` → [`docs/DETAIL.md`](docs/DETAIL.md) |
+| 图标 | `icon.svg` |
+
+## 缺了它会怎样（重要）
+
+客户端桥（NC 补丁 012 的 `workspace-fs.ts`）探测失败时**静默降级**：目录菜单隐藏动作、统一树只剩工作区行——**不报错、不提示**。
+
+于是「某个目录在左侧栏看不到」会被误判成渲染 bug、忽略规则、或工作区没登记。正确排查顺序是：
+
+1. 本插件是否已安装并启用；
+2. `GET /nc-ws-fs/api/health` 是否返回 `{ ok: true, version }`；
+3. 该目录是否真的在磁盘上。
+
+**不要从 `.gitignore` 查起**：本桥不读忽略文件，`node_modules` 之类也会照常列出。
+
 ## 测试
 
 ```sh

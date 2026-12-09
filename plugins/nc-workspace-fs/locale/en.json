@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Workspace Directory Bridge",
+    "description": "Filesystem channel behind the sidebar's full directory tree: list a directory including files, create a subdirectory, remove a subdirectory. Loopback same-origin routes; no official package is modified.",
+    "detail": "docs/DETAIL.md"
+  }
+}

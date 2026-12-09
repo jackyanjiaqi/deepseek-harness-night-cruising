@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Workspace directory bridge">
+  <defs>
+    <linearGradient id="ws-fs-folder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4d8bf0"/>
+      <stop offset="1" stop-color="#1f3f77"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#101826"/>
+  <path d="M14 22a4 4 0 0 1 4-4h9l4 4h15a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z" fill="none" stroke="url(#ws-fs-folder)" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M26 33h6M26 39h6" stroke="#9ad0ff" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="40" cy="33" r="2.6" fill="#9ad0ff"/>
+  <circle cx="40" cy="39" r="2.6" fill="#4d8bf0"/>
+</svg>
