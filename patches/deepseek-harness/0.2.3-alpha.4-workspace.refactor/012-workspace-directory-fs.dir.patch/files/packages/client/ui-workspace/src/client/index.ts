@@ -473,13 +473,15 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     requestAddWorkspace: shortcutControls.add,
     closeAddWorkspace: shortcutControls.closeAdd,
     setDirectoryBusy: shortcutControls.directoryBusy,
+    notify,
     toggleSessionFilter: (id) => { sessionFilters.toggle(id) },
     hooks: { workspaceActionRequest, directoryActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
       pluginDirectoryPick: uiWorkspace.pluginDirectoryPick,
       pluginDirectoryFlow: pluginFlowSource,
       workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog,
       sessionFilters: { getSnapshot: () => sessionFilters.getSnapshot(), subscribe: listener => sessionFilters.subscribe(listener) },
-      fileOpeners: { getSnapshot: () => fileOpeners.getSnapshot(), subscribe: listener => fileOpeners.subscribe(listener) } },
+      fileOpeners: { getSnapshot: () => fileOpeners.getSnapshot(), subscribe: listener => fileOpeners.subscribe(listener) },
+      toast: rowToast },
   })
   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
     createWorkspace: input => workspaces.create(input),

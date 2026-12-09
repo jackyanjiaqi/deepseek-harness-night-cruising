@@ -110,8 +110,12 @@ function dragData(): Pick<DataTransfer, 'effectAllowed' | 'dropEffect' | 'setDat
 // open plugin-raised request shows its own marker; the two Session row lists
 // stay empty (their entries have their own spec). A stub satisfies the generic
 // render signature only with an erased owner type.
+let lastDirectoryFlowOwner: DirectoryFlowOwnerProps | null = null
 const renderDirectoryFlowOnly: WorkspaceBrowserProps['renderSlot'] = (name: string, owner: object) => {
   if (name === 'sidebar.workspaces.directoryFlow' && (owner as DirectoryFlowOwnerProps).open) {
+    // Only the OPEN flow is the one a spec drives; the workspace picker renders
+    // the same hole closed on every render, which must not replace it.
+    lastDirectoryFlowOwner = owner as DirectoryFlowOwnerProps
     return <div data-testid="directory-flow" />
   }
   if (name === 'sidebar.workspaces.pluginDirectoryFlow' && (owner as DirectoryFlowOwnerProps).open) {
@@ -140,6 +144,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
   const controls = createWorkspaceShortcutControls()
   const request = createSnapshotStore<WorkspaceActionRequest | null>(null)
   const directoryRequest = createSnapshotStore<DirectoryActionRequest | null>(null)
+  lastDirectoryFlowOwner = null
   const store = createWorkspaceViewStore().create()
   const props: WorkspaceBrowserProps = {
     useWorkspaceActionRequest: bindSnapshotSelector(request),
@@ -187,6 +192,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     useSessionFilters: selector => selector([]),
     toggleSessionFilter: vi.fn(),
     useFileOpeners: selector => selector([]),
+    notify: vi.fn(),
     renderSlot: renderDirectoryFlowOnly,
     renderFactorySlot: renderMenuButton,
     t,
@@ -606,6 +612,32 @@ describe('WorkspaceBrowser', () => {
     fireEvent.click(screen.getByText('projects'))
     expect(b.store.getSnapshot().directoryExpansion?.['/projects']).toBe(false)
     expect(screen.queryByText('alpha')).toBeNull()
+  })
+
+  it('registers a working directory from the header and reports a Workspace conversion', () => {
+    const notify = vi.fn()
+    const b = mount({
+      useWorkspaces: hook(workspaceState([workspace('alpha', [])])),
+      notify,
+    })
+    fireEvent.click(screen.getByRole('button', { name: '添加工作目录' }))
+    expect(screen.getByTestId('directory-flow')).toBeTruthy()
+    // A picked path that already carries a Workspace layers the directory
+    // attribute onto that Workspace instead of adding a separate row.
+    act(() => { lastDirectoryFlowOwner?.onPicked('/projects/alpha') })
+    expect(b.store.getSnapshot().workingDirectories?.map(record => record.path)).toEqual(['/projects/alpha'])
+    expect(notify).toHaveBeenCalledWith({ kind: 'workingDirectoryAdded', path: '/projects/alpha', converted: true })
+    expect(screen.queryByTestId('directory-flow')).toBeNull()
+  })
+
+  it('registers a plain directory without claiming a conversion', () => {
+    const notify = vi.fn()
+    const b = mount({ notify })
+    fireEvent.click(screen.getByRole('button', { name: '添加工作目录' }))
+    expect(screen.getByTestId('directory-flow')).toBeTruthy()
+    act(() => { lastDirectoryFlowOwner?.onPicked('/elsewhere/docs') })
+    expect(b.store.getSnapshot().workingDirectories?.map(record => record.path)).toEqual(['/elsewhere/docs'])
+    expect(notify).toHaveBeenCalledWith({ kind: 'workingDirectoryAdded', path: '/elsewhere/docs', converted: false })
   })
 
   it('offers an available contributed Session filter and toggles it by id', () => {

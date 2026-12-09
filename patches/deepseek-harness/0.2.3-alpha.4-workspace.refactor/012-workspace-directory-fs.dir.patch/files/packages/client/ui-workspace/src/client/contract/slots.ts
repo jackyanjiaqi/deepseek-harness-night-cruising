@@ -396,6 +396,8 @@ export type WorkspaceBrowserInjected = {
     sessionFilters: HostObservable<readonly SessionFilterContribution[]>
     /** Optional file-open behaviours contributed by client plugins. */
     fileOpeners: HostObservable<readonly FileOpenerContribution[]>
+    /** The notice on display, or none; the browsing region raises notices through `notify`. */
+    toast: HostObservable<RowToastState | null>
   }
   /** Toggle one contributed Session filter from the view-options menu. */
   toggleSessionFilter: (id: string) => void
@@ -407,6 +409,8 @@ export type WorkspaceBrowserInjected = {
   closeAddWorkspace: () => void
   /** Publish directory interaction occupancy for command availability. */
   setDirectoryBusy: (busy: boolean) => void
+  /** Raise one transient notice through the shared overlay toast. */
+  notify: (toast: RowToast) => void
   /**
    * Create a fresh Session, or preserve a reusable blank with explicit draft options.
    * Without an explicit Workspace, inherit the current Session Workspace,
@@ -484,6 +488,13 @@ export type RowToast =
    * a report can be searched by it — and any other failure's own message.
    */
   | { kind: 'createFailed'; message: string }
+  /**
+   * A working directory was registered from the sidebar header. `converted`
+   * means the picked path already carried a Workspace, so the registration
+   * layered the directory attribute onto that Workspace instead of adding a
+   * separate row.
+   */
+  | { kind: 'workingDirectoryAdded'; path: string; converted: boolean }
 
 /** The notice on display; `seq` keys remounts so a repeated notice restarts its hold. */
 export type RowToastState = RowToast & { seq: number }

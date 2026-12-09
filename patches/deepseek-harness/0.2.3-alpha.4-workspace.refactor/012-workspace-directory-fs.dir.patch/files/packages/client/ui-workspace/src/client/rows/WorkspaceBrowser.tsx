@@ -983,6 +983,7 @@ export function WorkspaceBrowser({
   open,
   requestSessionRename,
   notifyArchivedNotOpenable,
+  notify,
   renameWorkspace, useWorkspaceActionRequest, useDirectoryActionRequest, settleWorkspaceAction,
   settleDirectoryAction, mkdirDirectory, removeDirectory,
   deleteWorkspace,
@@ -1268,6 +1269,10 @@ export function WorkspaceBrowser({
   // states; the menu anchors on this button).
   const wsPickerOpen = shortcutState.addRequested
   const wsPlusRef = useRef<HTMLButtonElement>(null)
+  // The working-directory pick runs its own directory flow over the same hole
+  // the workspace add flow uses; it never opens the workspace picker menu.
+  const [dirPickerOpen, setDirPickerOpen] = useState(false)
+  const dirPlusRef = useRef<HTMLButtonElement>(null)
   const workspaceActionRequest = useWorkspaceActionRequest(value => value)
   const directoryActionRequest = useDirectoryActionRequest(value => value)
 
@@ -1381,6 +1386,22 @@ export function WorkspaceBrowser({
     (owner: DirectoryFlowOwnerProps) => renderSlot('sidebar.workspaces.directoryFlow', owner),
     [renderSlot],
   )
+  // Adopt a picked directory as a working directory. A path that already
+  // carries a Workspace is the same node gaining the directory attribute, so
+  // the notice names the conversion instead of a separate registration.
+  const adoptWorkingDirectory = useCallback((path: string): void => {
+    const converted = workspaces.some(workspace => workspace.path === path)
+    actions.addWorkingDirectory(path, path.split(/[/\\]/).filter(Boolean).at(-1) ?? path)
+    setDirPickerOpen(false)
+    notify({ kind: 'workingDirectoryAdded', path, converted })
+  }, [actions, notify, workspaces])
+  const dirFlowOwner: DirectoryFlowOwnerProps = {
+    open: dirPickerOpen,
+    busy: false,
+    onPicked: adoptWorkingDirectory,
+    onCancel: () => { setDirPickerOpen(false) },
+    onError: () => { setDirPickerOpen(false) },
+  }
   const pickWorkspace = useCallback((workspaceId: WorkspaceId): void => {
     closeAddWorkspace()
     startSession(workspaceId, { clearPreviousDraft: false })
@@ -1485,7 +1506,26 @@ export function WorkspaceBrowser({
               </button>
             </Tooltip>
           )}
+          {/* The working-directory entry sits beside the workspace entry and
+              runs the same directory flow; a composition without a picking
+              affordance hides it for the same reason. */}
+          {directoryFlowAvailable && (
+            <Tooltip label={t('workspace.addWorkingDirectory')} side="bottom" delayMs={500} portal>
+              <button
+                ref={dirPlusRef}
+                type="button"
+                className={css.iconButton}
+                aria-label={t('workspace.addWorkingDirectory')}
+                onClick={() => { setDirPickerOpen(true) }}
+              >
+                <IconFolderCloseRegular size={wide ? 16 : 18} />
+              </button>
+            </Tooltip>
+          )}
         </div>
+        {/* The working-directory flow renders the same hole the workspace add
+            flow uses, anchored on its own button. */}
+        {directoryFlowAvailable && dirPickerOpen && renderDirectoryFlow(dirFlowOwner)}
         {/* Add flow + its error dialog (same package — direct composition). */}
         <WorkspacePickFlow
           t={t}
