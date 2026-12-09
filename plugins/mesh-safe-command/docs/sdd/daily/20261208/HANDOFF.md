@@ -2,6 +2,8 @@
 
 > 给接手人的最短路径：已做什么、卡在哪、怎么收尾。设计见 `docs/sdd/01…10`，追溯见 `impl-trace.md`，逐轮日志见 `dev-log.md`。
 
+> **2026-12-09 更新**：本文件第 1 项「submit seam」已完成——已接入 Host 的 `sessionController.prompt`（`mode: 'queue'`，注入接管，投递失败如实回传）；同时补上发起侧 `mesh_safe_command_remote`（两步：list 取一次性 id / send 只发 id），op 注册改为 `ctx.inject(['accountMesh'])` 迟到接管，报文不再携带正文。测试 81/81，版本 `0.1.0-20261209.4`。当前状态：**准备阶段完成，等待实际发起远端调用**；详情见 `docs/sdd/daily/20261209/dev-log.md`。
+
 ## 已落地（可运行、已测试、已提交）
 
 - **host**：`index.js` + `src/`（store/state/library/bindings/drafts/messageid/throttle/audit/gates/quick-reply/protocol/routes/transport）。远程 op：`safe-command/hello|command/list|session/list|session/invoke`。agent tools：`mesh_safe_command_off|untrust`。owner-plane HTTP 路由 `/mesh-safe-command/api/*`。
@@ -12,10 +14,7 @@
 
 ## 卡住 / 待办（按优先级）
 
-1. **submit seam（远程 invoke 自动发送）**——唯一功能性缺口。
-   - 现状：`QuickReplyExecutor.submit` 可注入；默认写 outbox + log，**不伪造成功**。
-   - 原因：DSH 无 host 侧「向会话提交用户消息」的插件可调用服务（grep `startTurn/runTurn/submitPrompt/userMessage` 仅 subagent 包命中；composer 的 submit 是 client 内部 SubmitMachine，无对外 RPC）。
-   - 收尾方式（任选）：(a) DSH 暴露 host submit 服务后接 `config.seams.submit`；(b) host→client 推送 + client composer `inputActions.submit()`；(c) 走会话 persistence 追加 + 触发 turn（需 DSH 内部 API）。
+1. ~~**submit seam（远程 invoke 自动发送）**~~ **已完成（2026-12-09）**：`sessionController.prompt` 就是 host 侧入口，`submit` 默认实现已接上（`mode: 'queue'`、注入接管、失败回传）；不再写 outbox 冒充成功。
 2. **真组网联调**（C8 约定后做）：account-mesh 双机 + phone 真机；验证 op 注册/门控/案底/下拉。
 3. **styled Modal**：启用确认现为阻塞 `window.confirm`（满足 04 §2.1 阻塞+知晓语义）；polish 换 DSH Modal（shell.overlay，参考 account-mesh TrustRequestHost）。
 4. **会话级编辑独立面板**：已有 SessionEditor 内联于绑定区；如需独立入口再加。
