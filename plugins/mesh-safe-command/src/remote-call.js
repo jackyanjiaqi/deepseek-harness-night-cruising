@@ -152,6 +152,5 @@ export async function sendRemoteCommand({ transport, peer, sessionId, messageid 
     sessionId,
     messageid,
     sent: resp.result?.sent === true,
-    commandId: resp.result?.commandId ?? null,
   }
 }

@@ -343,7 +343,11 @@ export function apply(ctx, config = {}) {
       ...qrItems.map(q => ({ ...messageIds.issue({ subject: q.id, kind: KIND.RESPONSE, ttlMs: st.policy.messageIdTtlMs }), command: KIND.RESPONSE, title: q.title })),
     ]
     recordAudit(store, { outcome: 'ok', op: OP.SESSION_LIST, peerDeviceId: peer.deviceId, sessionId: params.sessionId })
-    return { ok: true, result: { issuedAt: new Date().toISOString(), items: issued, quickReplies: (binding?.quickReplies ?? []).map(qrNorm) } }
+    // Security invariant: the wire never carries command text. Quick replies are
+    // named by title only; their content stays on this host and is resolved from
+    // the one-time id at invoke time, so a caller can only guess the body.
+    const quickReplyMeta = (binding?.quickReplies ?? []).map(qrNorm).map(q => ({ id: q.id, title: q.title }))
+    return { ok: true, result: { issuedAt: new Date().toISOString(), items: issued, quickReplies: quickReplyMeta } }
   }
 
   async function handleSessionInvoke(params, entry) {
@@ -385,7 +389,9 @@ export function apply(ctx, config = {}) {
       noteSuccess(state.get(), peer.deviceId)
       state.save(state.get())
       recordAudit(store, { outcome: 'ok', op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId, commandId: command?.id ?? null, messageId: params.messageid, sessionId: params.sessionId })
-      return { ok: true, result: { sent: params.command === KIND.RESPONSE, commandId: command?.id ?? null, sessionId: params.sessionId } }
+      // No commandId and no text on the wire: the caller learns what was sent
+      // only by reading the target Session afterwards.
+      return { ok: true, result: { sent: params.command === KIND.RESPONSE, sessionId: params.sessionId } }
     } catch (error) {
       recordAudit(store, { outcome: 'error', code: error.code, op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId, commandId: command?.id ?? null })
       return { ok: false, err: toWireError(error) }
@@ -493,7 +499,7 @@ export function apply(ctx, config = {}) {
       // Without an outbound transport the call reports peer-offline (08).
       tools?.register?.({
         name: REMOTE_TOOL,
-        description: 'Send one of a trusted account-mesh peer\'s preset commands. Two explicit steps: action "list" leases the peer\'s current command titles with their one-time messageid; action "send" spends exactly one messageid you chose from that list. The decider picks the id — this tool never matches titles or sends text. A send with a stale or reused id is refused by the peer, so list again instead.',
+        description: 'Send one of a trusted account-mesh peer\'s preset commands. Two explicit steps: action "list" leases the peer\'s current command titles with their one-time messageid; action "send" spends exactly one messageid you chose from that list. The decider picks the id — this tool never matches titles or sends text. The peer never returns command bodies: titles are hints only, so the actual text can only be confirmed by reading the target session afterwards. A send with a stale or reused id is refused by the peer, so list again instead.',
         parameters: {
           type: 'object',
           properties: {

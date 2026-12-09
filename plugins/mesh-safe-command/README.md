@@ -48,6 +48,8 @@ With the account-mesh adapter active the plugin registers `mesh_safe_command_rem
 
 The decider chooses the id; the sender never re-interprets text. The target resolves the id to its own stored command and admits that command's text, so a stray title cannot change it. Ids are single-use and expire (default 300s): a replay is refused and the caller lists again. The target host's own gates decide the result; a denial comes back as `{ ok:false, stage, code }`. The phone adapter is inbound-only, so without account-mesh a send reports `peer-offline` (08).
 
+Security invariant: the wire carries **titles and one-time ids only** — never a command body. `session/list` returns `quickReplies` as `{ id, title }` (no `content`), `session/invoke` returns `{ sent, sessionId }` (no text, no internal command id), and the body stays on the target host where `session/invoke` resolves it. A caller can only guess the body from the title; what was actually sent is confirmed by reading the target Session afterwards.
+
 ### Config (cordis.patch.yml `config`, all optional)
 
 `dataDir`, `encryptAtRest` (default true for confidential stores), `offCommandMaxMs` (3d), `offCommandCapWindowMs` (30m), `offCommandCapCount` (1), `perPeerDailyCap` (200), `perCommandPerPeerCap` (50), `messageIdTtlMs` (300s), `defaultExposeNewSessions` (false), `requireTrustedOnly` (true), `allowUntrustFromSameDomain` (true).

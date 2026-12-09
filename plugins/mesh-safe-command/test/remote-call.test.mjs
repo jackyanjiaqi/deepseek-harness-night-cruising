@@ -150,7 +150,9 @@ test('remote-call: send spends exactly the chosen id and forwards the target tex
   assert.equal(res.ok, true)
   assert.equal(res.stage, 'send')
   assert.equal(res.sent, true)
-  assert.equal(res.commandId, peer.cmd.id)
+  // The caller learns no body and no internal command id from the reply.
+  assert.equal(res.commandId, undefined)
+  assert.equal(JSON.stringify(res).includes(peer.cmd.text), false)
   assert.equal(peer.host.outbox.length, 1)
   assert.equal(peer.host.outbox[0].text, peer.cmd.text)
 

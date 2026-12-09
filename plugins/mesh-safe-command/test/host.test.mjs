@@ -219,20 +219,48 @@ test('host: applyDraft promotes a session draft into quickReplies', () => {
   assert.equal(service.drafts({ includeDeleted: true }).find(d => d.id === draft.id).applied, true)
 })
 
-test('host: session/list returns bound quickReplies alongside open-set items', () => {
+test('host: session/list returns quick-reply names but never their content', () => {
   const { service, accountMesh } = setup()
   service.setEnabled(true)
   const cmd = service.library().find(r => r.command === KIND.RESPONSE)
   service.setRemoteSelected([cmd.id])
   service.ensureFirstBind('s1')
-  service.saveBinding('s1', { sessionSelected: [cmd.id], quickReplies: ['qr-one'] })
+  service.saveBinding('s1', {
+    sessionSelected: [cmd.id],
+    quickReplies: [{ id: 'qr_one', title: '暗号', content: '机密正文-xyz' }],
+  })
   const r = accountMesh.ops[OP.SESSION_LIST]({ sessionId: 's1' }, { peer: { deviceId: 'd1' } })
   assert.equal(r.ok, true)
-  const qr = r.result.quickReplies.find(q => q.title === 'qr-one')
-  assert.ok(qr && qr.content === 'qr-one')
+  const qr = r.result.quickReplies.find(q => q.id === 'qr_one')
+  assert.deepEqual(Object.keys(qr).sort(), ['id', 'title'])
+  assert.equal(qr.title, '暗号')
+  assert.equal(JSON.stringify(r).includes('机密正文-xyz'), false)
   // session open set is full (only command) -> sessionEnabled follows on -> the
   // new quick reply default-follows and joins the open set, so items = 2.
   assert.equal(r.result.items.length, 2)
+})
+
+test('host: wire payloads never carry command text', async () => {
+  const { service, accountMesh } = setup()
+  service.setEnabled(true)
+  const secret = '内部机密正文-8f3a'
+  const cmd = service.saveCommand({ title: '机密指令', text: secret, command: KIND.RESPONSE, hasTextOutput: true })
+  service.setRemoteSelected([cmd.id])
+  service.ensureFirstBind('s1')
+  service.saveBinding('s1', {
+    sessionSelected: [cmd.id],
+    quickReplies: [{ id: 'qr_x', title: '暗号', content: `${secret}-qr` }],
+  })
+  const peer = { peer: { deviceId: 'd1' } }
+  const list = accountMesh.ops[OP.SESSION_LIST]({ sessionId: 's1' }, peer)
+  assert.equal(list.ok, true)
+  assert.equal(JSON.stringify(list).includes(secret), false, 'list must not leak the body')
+  const item = list.result.items.find(i => i.title === '机密指令')
+  assert.ok(item?.messageid)
+  const invoke = await accountMesh.ops[OP.SESSION_INVOKE]({ sessionId: 's1', command: KIND.RESPONSE, messageid: item.messageid }, peer)
+  assert.equal(invoke.ok, true)
+  assert.equal(JSON.stringify(invoke).includes(secret), false, 'invoke must not echo the body')
+  assert.equal(invoke.result.commandId, undefined, 'internal command id stays host-side')
 })
 
 test('host: degrades to local-only when no mesh transport is present', () => {
