@@ -68,16 +68,24 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
       },
     },
   } as never
-  registerWorkingDirectoryMenus(ctx, host)
+  const handle = registerWorkingDirectoryMenus(ctx, host)
   const resolve = async (id: string, value: TargetValue): Promise<readonly Resolved[]> =>
     (await contributions.get(id)?.resolve(value, new AbortController().signal)) as readonly Resolved[]
-  return { contributions, host, expanded, pierced, removed, added, notices, chainTargets, requests, resolve }
+  return { contributions, host, expanded, pierced, removed, added, notices, chainTargets, requests, resolve, quickAction: handle.quickAction }
 }
 
 const directoryValue = { path: '/srv/games', displayTitle: 'games', kind: 'real' as const, root: '/srv/games', hasHigherRoot: true }
 const nestedValue = { path: '/srv/games/levels', displayTitle: 'levels', kind: 'virtual' as const, root: '/srv/games', hasHigherRoot: true }
 
 describe('working directory menus', () => {
+  it('records the remembered quick action for the tail icon to read', async () => {
+    const b = harness([node('/srv/games', 'real', [node('/srv/games/levels', 'virtual')])], ['/srv/games'])
+    expect(b.quickAction.getSnapshot()).toBeNull()
+    const actions = await b.resolve('nc-wd.expand', directoryValue)
+    actions[0]!.run?.()
+    expect(b.quickAction.getSnapshot()).toBe('nc-wd.expand-all')
+  })
+
   it('lists the chain levels and retargets the row, clearing the override on the last level', async () => {
     const b = harness([node('/srv/a/b', 'virtual')], ['/srv'])
     const chain = [

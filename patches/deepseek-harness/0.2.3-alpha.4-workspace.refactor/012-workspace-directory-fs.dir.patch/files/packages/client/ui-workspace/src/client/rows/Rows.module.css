@@ -498,3 +498,26 @@
 .chainActive {
   font-weight: 600;
 }
+
+/* Tail quick action: a hand glyph on the directory row that runs the
+   remembered action directly (design doc 07 §4 rule 1). */
+.quickAction {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+@media (hover: hover) {
+  .quickAction:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}

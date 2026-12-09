@@ -404,6 +404,8 @@ export type WorkspaceBrowserInjected = {
     fileOpeners: HostObservable<readonly FileOpenerContribution[]>
     /** The notice on display, or none; the browsing region raises notices through `notify`. */
     toast: HostObservable<RowToastState | null>
+    /** The remembered quick action id, or none; directory rows render it as a tail icon. */
+    quickAction: HostObservable<string | null>
   }
   /** Toggle one contributed Session filter from the view-options menu. */
   toggleSessionFilter: (id: string) => void
@@ -417,6 +419,8 @@ export type WorkspaceBrowserInjected = {
   setDirectoryBusy: (busy: boolean) => void
   /** Raise one transient notice through the shared overlay toast. */
   notify: (toast: RowToast) => void
+  /** Open the dialog for one directory operation (the tail quick action's path). */
+  requestDirectoryAction: (action: 'mkdir' | 'remove', path: string, root: string, displayTitle: string) => void
   /**
    * Create a fresh Session, or preserve a reusable blank with explicit draft options.
    * Without an explicit Workspace, inherit the current Session Workspace,

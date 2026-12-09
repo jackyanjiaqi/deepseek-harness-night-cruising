@@ -17,7 +17,7 @@
  */
 import { Fragment, useMemo, useId } from 'react'
 import clsx from 'clsx'
-import { IconFolderCloseRegular, IconFolderOpenRegular, IconTriangleRightFillRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconCursorOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular, IconTriangleRightFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -64,13 +64,19 @@ export interface UnifiedTreeProps {
   readonly onSessionRenameRequest: (id: SessionId, title: string) => void
   /** Resolve and run the default file-open behaviour for a file row click. */
   readonly onOpenFile: (node: UnifiedTreeNode) => void
+  /** The remembered quick action id, or null; directory rows render it as a tail icon. */
+  readonly quickAction: string | null
+  /** Run the remembered quick action against one directory row. */
+  readonly onQuickRun: (node: UnifiedTreeNode) => void
+  /** Localized name of one quick action id, for the tail icon's tooltip. */
+  readonly quickActionLabel: (id: string) => string
 }
 
 /** One rendered row's menu bindings, threaded from the browser root. */
 type Seats = Pick<UnifiedTreeProps,
   'useContextMenu' | 'useContextMenuOpener' | 'renderSlot' | 'renderFactorySlot'
   | 'useSessionAccess' | 'useWorkspaceAccess' | 'open' | 'startSession' | 'onSessionRenameRequest'
-  | 'currentId' | 'now' | 'home' | 't' | 'onOpenFile'>
+  | 'currentId' | 'now' | 'home' | 't' | 'onOpenFile' | 'quickAction' | 'onQuickRun' | 'quickActionLabel'>
 
 /**
  * Render one unified-tree node and, when expanded, its children.
@@ -204,6 +210,23 @@ function UnifiedTreeNodeRow({ node, depth, onToggle, roots, groupsByWorkspace, s
               ))}
           </span>
         </span>
+        {/* The remembered quick action rides the row's tail as a hand glyph: a
+            click runs it directly, and the tooltip names what it will do. */}
+        {seats.quickAction !== null && (
+          <Tooltip label={seats.quickActionLabel(seats.quickAction)} side="top" delayMs={400} portal>
+            <button
+              type="button"
+              className={css.quickAction}
+              aria-label={seats.quickActionLabel(seats.quickAction)}
+              onClick={(event) => {
+                event.stopPropagation()
+                seats.onQuickRun(node)
+              }}
+            >
+              <IconCursorOutlineRegular />
+            </button>
+          </Tooltip>
+        )}
       </div>
       {hasChildren && node.expanded && node.children.map(child => (
         <UnifiedTreeNodeRow
@@ -264,6 +287,7 @@ export function UnifiedTree(props: UnifiedTreeProps) {
     useSessionAccess: props.useSessionAccess, useWorkspaceAccess: props.useWorkspaceAccess,
     open: props.open, startSession: props.startSession, onSessionRenameRequest: props.onSessionRenameRequest,
     currentId: props.currentId, now: props.now, home: props.home, t: props.t, onOpenFile: props.onOpenFile,
+    quickAction: props.quickAction, onQuickRun: props.onQuickRun, quickActionLabel: props.quickActionLabel,
   }
   if (props.nodes.length === 0) return null
   return (

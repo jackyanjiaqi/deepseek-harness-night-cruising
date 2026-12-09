@@ -31,7 +31,7 @@ import type {
   IWorkspaces, SessionActivity, WorkspaceArchiveError, WorkspaceId, WorkspaceSnapshot,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { RemoteEndpoint } from '@deepseek-ai/dsh-api-remote-access/client'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -423,20 +423,32 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const requestDirectoryAction = (action: 'mkdir' | 'remove', path: string, root: string, displayTitle: string): void => {
     directoryActionRequest.set({ action, path, root, displayTitle })
   }
-  ctx.effect(() => registerWorkingDirectoryMenus(ctx, {
-    nodes: directoryMenuNodes,
-    roots: () => (viewInstance.getSnapshot().workingDirectories ?? []).map(record => record.path),
-    registry: () => ({ version: 1, directories: viewInstance.getSnapshot().workingDirectories ?? [], expansion: viewInstance.getSnapshot().directoryExpansion ?? {} }),
-    setExpandedPaths: entries => { viewInstance.actions.setDirectoryExpandedPaths(entries) },
-    removeWorkingDirectory: path => { viewInstance.actions.removeWorkingDirectory(path) },
-    addWorkingDirectory: (path, title) => { viewInstance.actions.addWorkingDirectory(path, title) },
-    notify,
-    setChainTarget: (rowPath, levelPath) => { viewInstance.actions.setChainTarget(rowPath, levelPath) },
-    setPierce: (path, pierce) => { viewInstance.actions.setWorkingDirectoryPierce(path, pierce) },
-    filesystem: workspaceFs,
-    requestDirectoryAction,
-    localize: (key, params) => ctx.locale.bind(NS)(key as WorkspaceKey, params),
-  }), 'working-directory: menu contributions')
+  // The registration handle carries the quick-action memory, which the browser
+  // renders as the tail icon on directory rows. The handle is captured once the
+  // effect runs, so the hook reads it lazily.
+  let quickActionStore: SnapshotStore<string | null> | undefined
+  ctx.effect(() => {
+    const handle = registerWorkingDirectoryMenus(ctx, {
+      nodes: directoryMenuNodes,
+      roots: () => (viewInstance.getSnapshot().workingDirectories ?? []).map(record => record.path),
+      registry: () => ({ version: 1, directories: viewInstance.getSnapshot().workingDirectories ?? [], expansion: viewInstance.getSnapshot().directoryExpansion ?? {} }),
+      setExpandedPaths: entries => { viewInstance.actions.setDirectoryExpandedPaths(entries) },
+      removeWorkingDirectory: path => { viewInstance.actions.removeWorkingDirectory(path) },
+      addWorkingDirectory: (path, title) => { viewInstance.actions.addWorkingDirectory(path, title) },
+      notify,
+      requestDirectoryAction,
+      setChainTarget: (rowPath, levelPath) => { viewInstance.actions.setChainTarget(rowPath, levelPath) },
+      setPierce: (path, pierce) => { viewInstance.actions.setWorkingDirectoryPierce(path, pierce) },
+      filesystem: workspaceFs,
+      localize: (key, params) => ctx.locale.bind(NS)(key as WorkspaceKey, params),
+    })
+    quickActionStore = handle.quickAction
+    return handle.dispose
+  }, 'working-directory: menu contributions')
+  const quickActionSource = {
+    getSnapshot: () => quickActionStore?.getSnapshot() ?? null,
+    subscribe: (listener: () => void) => quickActionStore?.subscribe(listener) ?? (() => {}),
+  }
   // The six built-in file-open behaviours. They resolve through the same
   // registry the sidebar file row and the file menu read, so a plugin that
   // owns an extension simply appears in both.
@@ -477,6 +489,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     closeAddWorkspace: shortcutControls.closeAdd,
     setDirectoryBusy: shortcutControls.directoryBusy,
     notify,
+    requestDirectoryAction: (action, path, root, displayTitle) => { directoryActionRequest.set({ action, path, root, displayTitle }) },
     toggleSessionFilter: (id) => { sessionFilters.toggle(id) },
     hooks: { workspaceActionRequest, directoryActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
       pluginDirectoryPick: uiWorkspace.pluginDirectoryPick,
@@ -484,7 +497,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog,
       sessionFilters: { getSnapshot: () => sessionFilters.getSnapshot(), subscribe: listener => sessionFilters.subscribe(listener) },
       fileOpeners: { getSnapshot: () => fileOpeners.getSnapshot(), subscribe: listener => fileOpeners.subscribe(listener) },
-      toast: rowToast },
+      toast: rowToast, quickAction: quickActionSource },
   })
   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
     createWorkspace: input => workspaces.create(input),

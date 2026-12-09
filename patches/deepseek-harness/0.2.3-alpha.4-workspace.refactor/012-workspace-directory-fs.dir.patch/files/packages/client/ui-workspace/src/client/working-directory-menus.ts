@@ -8,7 +8,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { MenuContribution } from '@deepseek-ai/dsh-client-ui-context-menu/client'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { relativePathUnder } from '@deepseek-ai/dsh-util-workspace-path'
 import type { DirectoryNode } from './directory-tree.ts'
@@ -64,9 +64,13 @@ function fullyExpanded(node: DirectoryNode): boolean {
  * Register the working-directory menu contributions and the quick-action memory.
  * @param ctx - owning Client context.
  * @param host - browser-provided data and writers.
- * @returns disposal of every registration.
+ * @returns the disposal of every registration plus the quick-action memory the
+ * browser renders its tail icon from.
  */
-export function registerWorkingDirectoryMenus(ctx: Context, host: WorkingDirectoryMenuHost): () => void {
+export function registerWorkingDirectoryMenus(
+  ctx: Context,
+  host: WorkingDirectoryMenuHost,
+): { dispose: () => void; quickAction: SnapshotStore<QuickActionId | null> } {
   const memory = createSnapshotStore<QuickActionId | null>(null, { persist: { name: QUICK_ACTION_STORE_KEY } })
   const t = (key: string, params?: Record<string, string>): string => host.localize(key, params)
   const find = (path: string): DirectoryNode | undefined => {
@@ -223,5 +227,5 @@ export function registerWorkingDirectoryMenus(ctx: Context, host: WorkingDirecto
       return [{ id: 'nc-wd.quick', label: t('menu.wd.quick', { action: label }), separatorBefore: true, run }]
     },
   })
-  return () => { for (const dispose of disposers) dispose() }
+  return { dispose: () => { for (const dispose of disposers) dispose() }, quickAction: memory }
 }

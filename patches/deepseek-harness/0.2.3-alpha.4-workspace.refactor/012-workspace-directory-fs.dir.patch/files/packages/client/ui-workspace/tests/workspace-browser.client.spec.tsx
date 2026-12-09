@@ -193,6 +193,8 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     toggleSessionFilter: vi.fn(),
     useFileOpeners: selector => selector([]),
     notify: vi.fn(),
+    requestDirectoryAction: vi.fn(),
+    useQuickAction: selector => selector(null),
     renderSlot: renderDirectoryFlowOnly,
     renderFactorySlot: renderMenuButton,
     t,

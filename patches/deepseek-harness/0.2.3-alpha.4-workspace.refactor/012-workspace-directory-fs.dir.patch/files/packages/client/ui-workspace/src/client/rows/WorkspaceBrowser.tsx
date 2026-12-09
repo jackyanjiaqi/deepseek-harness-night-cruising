@@ -49,6 +49,8 @@ import { createWorkspaceFsBridge } from '../workspace-fs.ts'
 import type { FileOpenerTarget } from '../file-openers.ts'
 import { extensionOf } from '../file-openers-hooks.ts'
 import { UnifiedTree } from './UnifiedTree.tsx'
+import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { relativePathUnder } from '@deepseek-ai/dsh-util-workspace-path'
 import css from './WorkspaceBrowser.module.css'
 
 /**
@@ -998,6 +1000,8 @@ export function WorkspaceBrowser({
   requestSessionRename,
   notifyArchivedNotOpenable,
   notify,
+  requestDirectoryAction,
+  useQuickAction,
   renameWorkspace, useWorkspaceActionRequest, useDirectoryActionRequest, settleWorkspaceAction,
   settleDirectoryAction, mkdirDirectory, removeDirectory,
   deleteWorkspace,
@@ -1134,6 +1138,35 @@ export function WorkspaceBrowser({
     }
   }, [fsBridge, workingDirectoryRoots])
   const chainTargets = useStore(s => s.chainTargets ?? {})
+  const quickAction = useQuickAction(id => id)
+  // The tail icon's tooltip names the remembered action; the runner reuses the
+  // menu's own contributions so the quick path and the menu path stay one.
+  const quickActionLabel = useCallback((id: string): string => {
+    const key = {
+      'nc-wd.expand-all': 'menu.wd.expandAll', 'nc-wd.expand-dirs': 'menu.wd.expandDirs',
+      'nc-wd.new-subdir': 'menu.wd.newSubdir', 'nc-wd.delete-child': 'menu.wd.deleteChild',
+      'nc-wd.copy-absolute': 'menu.wd.copyAbsolute', 'nc-wd.copy-relative': 'menu.wd.copyRelative',
+    }[id]
+    return key === undefined ? id : t(key as Parameters<typeof t>[0])
+  }, [t])
+  const runQuickAction = useCallback((node: UnifiedTreeNode): void => {
+    if (quickAction === null) return
+    const root = nearestWorkingDirectoryRoot(node.path, workingDirectoryRoots)
+    if (quickAction === 'nc-wd.expand-all' || quickAction === 'nc-wd.expand-dirs') {
+      actions.setDirectoryExpanded(node.path, !node.expanded)
+      if (!node.expanded) void loadChildren(node.path)
+      return
+    }
+    if (quickAction === 'nc-wd.copy-absolute') { void writeClipboard(node.path); return }
+    if (quickAction === 'nc-wd.copy-relative' && root !== undefined) {
+      void writeClipboard(relativePathUnder(root, node.path) ?? node.path)
+      return
+    }
+    if (quickAction === 'nc-wd.new-subdir') requestDirectoryAction('mkdir', node.path, root ?? node.path, node.name)
+    else if (quickAction === 'nc-wd.delete-child' && !node.isDirectory && node.sessionCount === 0) {
+      requestDirectoryAction('remove', node.path, root ?? node.path, node.name)
+    }
+  }, [actions, loadChildren, quickAction, requestDirectoryAction, workingDirectoryRoots])
   const directoryFilter = useStore(s => s.directoryFilter ?? {})
   const unifiedNodes = useMemo(() => deriveUnifiedTree({
     workspaces, registry: directoryRegistry, entriesByPath, chainTargets,
@@ -1626,6 +1659,9 @@ export function WorkspaceBrowser({
                 startSession={startSession}
                 onSessionRenameRequest={requestSessionRename}
                 onOpenFile={openFileNode}
+                quickAction={quickAction}
+                onQuickRun={runQuickAction}
+                quickActionLabel={quickActionLabel}
               />
             )
             : groupBy === 'flat'
