@@ -65,29 +65,49 @@ export function apply(ctx, config = {}) {
   // not a request timeout: the controllers are aborted only when this plugin
   // unloads.
   const admissions = new Set()
-  const submitToSession = async (sessionId, text) => {
+  // A remote command enters the target Session as an ordinary user message. The
+  // Host records no caller for in-process prompts (`principal` is written only
+  // for a non-owner Remote caller), so the durable transcript cannot tell a
+  // remote delivery from the owner typing the same words — the first live
+  // invoke was mistaken for a human instruction for exactly that reason. The
+  // body therefore carries a single-line provenance marker naming the sending
+  // device; the command text still never crosses the wire, and the marker is
+  // built from the mesh identity only (sanitized, capped, no body).
+  const ORIGIN_LABEL_MAX = 48
+  const originLabel = (value) => String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')   // no newlines or control chars: one line only
+    .replace(/[[\]]/g, ' ')                   // the marker itself cannot be forged closed
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, ORIGIN_LABEL_MAX)
+  const remoteMarker = origin => `[远端指令 · ${originLabel(origin?.peerName) || originLabel(origin?.peerDeviceId) || 'unknown peer'}]`
+  const submitToSession = async (sessionId, text, origin) => {
     const prompt = promptSession
     if (typeof prompt !== 'function') {
       throw codedError(ERR.NOT_ALLOWED, 'session prompt seam unavailable')
     }
     const admission = new AbortController()
     admissions.add(admission)
+    const requestId = randomUUID()
     try {
       await prompt({
-        requestId: randomUUID(),
+        requestId,
         sessionId,
         mode: 'queue',
-        content: [{ type: 'text', text }],
+        content: [{ type: 'text', text: `${remoteMarker(origin)}\n${text}` }],
       }, admission.signal)
     } finally {
       admissions.delete(admission)
     }
     outbox.push({ sessionId, text, at: Date.now() })
+    // The transcript echoes this id as `source.rpcId`; returning it lets the
+    // audit row link a durable user message back to the peer that caused it.
+    return { requestId }
   }
   const executor = new QuickReplyExecutor({
-    submit: seams.submit ?? ((sessionId, text) => {
+    submit: seams.submit ?? ((sessionId, text, origin) => {
       log.info?.(`mesh-safe-command: submit ${sessionId}`)
-      return submitToSession(sessionId, text)
+      return submitToSession(sessionId, text, origin)
     }),
     setLock: (sessionId, lock) => state.mutate(s => { s.locks[sessionId] = lock }),
     revokeTrust: seams.revokeTrust ?? ((accountid, deviceid) => {
@@ -344,7 +364,12 @@ export function apply(ctx, config = {}) {
   registerRoutes(ctx, service, log)
 
   // ---- remote ops (registered on the mesh transport) ----
-  const peerOf = (entry) => ({ deviceId: entry?.peer?.deviceId ?? entry?.deviceId ?? 'local', trusted: true, accountDomain: entry?.peer?.accountDomain ?? null })
+  const peerOf = (entry) => ({
+    deviceId: entry?.peer?.deviceId ?? entry?.deviceId ?? 'local',
+    name: entry?.peer?.name ?? entry?.peer?.displayName ?? null,
+    trusted: true,
+    accountDomain: entry?.peer?.accountDomain ?? null,
+  })
 
   function handleSessionList(params, entry) {
     const peer = peerOf(entry)
@@ -389,11 +414,16 @@ export function apply(ctx, config = {}) {
     if (!verdict.ok) { recordAudit(store, { outcome: 'denied', code: verdict.code, gate: verdict.gate, op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId, commandId: command?.id ?? null, messageId: params.messageid, sessionId: params.sessionId }); return { ok: false, err: { code: verdict.code, message: verdict.gate } } }
     const throttle = consumeInvoke(st, peer.deviceId)
     if (!throttle.ok) { state.save(st); recordAudit(store, { outcome: 'denied', code: ERR.FREQUENT, gate: 'throttle', op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId }); return { ok: false, err: { code: ERR.FREQUENT, message: 'throttled' } } }
+    let delivery = null
     try {
       if (params.command === KIND.RESPONSE) {
         const text = command?.text ?? qrTextOf(params.sessionId, check.entry?.subject)
         if (text == null) return { ok: false, err: { code: ERR.NOT_ALLOWED, message: 'subject not found' } }
-        await executor.sendResponse({ sessionId: params.sessionId, text })
+        delivery = await executor.sendResponse({
+          sessionId: params.sessionId,
+          text,
+          origin: { peerDeviceId: peer.deviceId, peerName: peer.name, commandId: command?.id ?? null },
+        })
       } else if (params.command === KIND.OFF_COMMAND) {
         const cap = checkOffCommandCap(st, peer.deviceId, Date.now(), st.offHistory?.[peer.deviceId] ?? [])
         if (!cap.ok) { recordAudit(store, { outcome: 'denied', code: ERR.SAFE_STRATEGY, gate: 'offcap', op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId }); return { ok: false, err: { code: ERR.SAFE_STRATEGY, message: 'off-command cap' } } }
@@ -405,7 +435,7 @@ export function apply(ctx, config = {}) {
       messageIds.consume(params.messageid)
       noteSuccess(state.get(), peer.deviceId)
       state.save(state.get())
-      recordAudit(store, { outcome: 'ok', op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId, commandId: command?.id ?? null, messageId: params.messageid, sessionId: params.sessionId })
+      recordAudit(store, { outcome: 'ok', op: OP.SESSION_INVOKE, peerDeviceId: peer.deviceId, commandId: command?.id ?? null, messageId: params.messageid, sessionId: params.sessionId, requestId: delivery?.requestId ?? null })
       // No commandId and no text on the wire: the caller learns what was sent
       // only by reading the target Session afterwards.
       return { ok: true, result: { sent: params.command === KIND.RESPONSE, sessionId: params.sessionId } }

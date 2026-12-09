@@ -57,3 +57,33 @@
   符合「不许给模型请求设超时」）；测试 fake 改为按两参契约校验，单参调用会让 invoke 用例直接失败（已临时回退验证过）。
 - 版本 `0.1.0-20261209.5`，测试 81/81。
 - 远端仍需 `git pull` + 重启（拿到本次修复）后再 `list → send` 重试；在它重启前，本机发起必然还是同一条 TypeError。
+
+## 22:55 远端对话区分（来源标记 + 审计可回溯）
+
+事故：admin-jysg-2301-SER 的远程指令成功投进本会话后，那条 `user` 消息与我本人输入**形态完全一致**，
+我把它当成了人给的选项（「最后一项」），还差点按它去执行四项判断里的最后一项。
+
+根因（Host 侧契约）：`SessionController.prompt` 的 `source` 由 Host 自己算——
+`principal` **只**在「非 owner 的 Remote 调用方」时写入，而插件是进程内调用，`ctx.invocation` 为空，
+所以 principal 缺省 = 「owner 本人」。`SessionPromptRequest` 也没有 source/principal 字段，
+`PrincipalMap` 目前只有 `owner` 一种。结论：不改 Host 核心，就没法在 source 上做区分。
+
+因此这轮做两件事（都不碰 Host 只读白名单、不改 DSH 核心）：
+
+1. **正文首行来源标记**：投递时正文变成
+   `[远端指令 · <peerName 或 deviceId>]\n<命令正文>`。
+   - 只取 mesh 身份，**不含正文**；单行、去控制字符、去方括号、48 字符封顶，防止对端用设备名注入第二行或伪造标记；
+   - 目标会话里人、agent、转录三方都能一眼看出「这不是本人打的字」；
+   - 正文在标记之后逐字保留（测试断言 `rest.join('\n') === cmd.text`）。
+2. **审计可回溯**：`submitToSession` 自己生成 `requestId` 并返回，invoke 成功行写入
+   `requestId`；转录里 `user/message.source.rpcId` 就是同一个 id —— 于是「这条消息是谁发起的」
+   可以从会话反查到审计行（peer/commandId/时间）。
+   顺带修了一个真 bug：`recordAudit` 读的是 `entry.messageid`，而调用方传的是 `messageId`，
+   所以**案底里的 messageId 一直是 null**（现在两种写法都认）。
+
+为什么不用 source 打标（记录取舍）：principal 只能由 Host 的 Remote 网关写入；
+插件要么自造 principal kind（Host 序列化/校验不认），要么改核心 —— 两者都越界。
+
+- 版本 `0.1.0-20261209.6`；测试 **83/83**（新增：标记命中 + 正文完整、恶意设备名不可伪造/不可换行、
+  审计 requestId 与 prompt requestId 一致）。
+- 未提交（等人工验收）。

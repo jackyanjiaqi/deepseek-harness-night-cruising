@@ -29,8 +29,12 @@ export function recordAudit(store, entry) {
     peerAccount: maskAccount(entry.peerAccount),
     op: entry.op ?? null,
     commandId: entry.commandId ?? null,
-    messageId: maskMessageId(entry.messageid),
+    messageId: maskMessageId(entry.messageId ?? entry.messageid),
     sessionId: entry.sessionId ?? null,
+    // The durable `user/message` echoes this id as `source.rpcId`, so the row
+    // joins a transcript message back to its sending peer. A random request id
+    // is an identifier, not content; it is kept whole on purpose.
+    requestId: entry.requestId ?? null,
     elapsedMs: entry.elapsedMs ?? null,
   }
   store.appendAudit(row)
