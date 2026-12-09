@@ -22,6 +22,7 @@ import { runGates } from './src/gates.js'
 import { QuickReplyExecutor } from './src/quick-reply.js'
 import { consumeInvoke, noteSuccess, checkOffCommandCap } from './src/throttle.js'
 import { selectAdapter } from './src/transport/index.js'
+import { REMOTE_TOOL, invokeRemoteCommand, listRemoteCommands } from './src/remote-call.js'
 import { registerRoutes } from './src/routes.js'
 import { OP, ERR, KIND, isFunctional, codedError, toWireError } from './src/protocol.js'
 
@@ -47,7 +48,7 @@ export function apply(ctx, config = {}) {
   const bindings = new Bindings(store)
   const drafts = new Drafts(store)
   const messageIds = new MessageIdRegistry({ ttlMs: state.get().policy.messageIdTtlMs })
-  const transport = selectAdapter(ctx)
+  let transport = selectAdapter(ctx)
 
   const outbox = []
   const seams = config.seams ?? {}
@@ -374,19 +375,57 @@ export function apply(ctx, config = {}) {
     [OP.SESSION_LIST]: handleSessionList,
     [OP.SESSION_INVOKE]: handleSessionInvoke,
   }
-  for (const [op, handler] of Object.entries(ops)) {
-    ctx.effect?.(() => transport.registerOps(op, handler), `mesh-safe-command: op ${op}`)
+
+  // The mesh row may be mounted after this one (row order is not guaranteed), so
+  // a one-shot selectAdapter() at apply time legitimately returns the Null
+  // adapter. Adopt the account-mesh seam through injection instead: whenever it
+  // appears, its ops are mounted and it becomes the outbound transport.
+  let opsMountedOn = null
+  function mountTransportOps(adapter) {
+    if (!adapter || opsMountedOn === adapter) return () => {}
+    // A second adapter for the same mesh must not double-register its ops.
+    if (opsMountedOn && opsMountedOn.name === adapter.name && adapter.name !== 'null') return () => {}
+    opsMountedOn = adapter
+    const disposers = []
+    for (const [op, handler] of Object.entries(ops)) {
+      const dispose = adapter.registerOps(op, handler)
+      if (typeof dispose === 'function') disposers.push(dispose)
+    }
+    return () => {
+      for (const dispose of disposers) dispose()
+      if (opsMountedOn === adapter) opsMountedOn = null
+    }
   }
 
+  ctx.effect?.(() => mountTransportOps(transport), 'mesh-safe-command: mesh ops')
+  ctx.inject?.(['accountMesh'], child => {
+    child.effect?.(() => {
+      transport = selectAdapter(child)
+      return mountTransportOps(transport)
+    }, 'mesh-safe-command: account-mesh transport')
+  })
+
   // ---- agent-plane tools (functional commands + local query); never return raw confidential text ----
+  // Tool definitions follow the Host contract (`parameters` is the JSON Schema,
+  // `output` describes the rendered result); the earlier bare `properties`
+  // shape was not a valid definition, so the registry never published them.
+  const toolOutput = {
+    schema: { type: 'object', additionalProperties: true },
+    render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+  }
   ctx.inject?.(['tools'], child => {
     child.effect?.(() => {
       const tools = child.get?.('tools')
       tools?.register?.({
         name: 'mesh_safe_command_off',
         description: 'Temporarily lock a local session against remote invocation (off-command-for-a-while).',
-        properties: { sessionId: { type: 'string' } },
-        required: ['sessionId'],
+        parameters: {
+          type: 'object',
+          properties: { sessionId: { type: 'string', description: 'Local session id to lock.' } },
+          required: ['sessionId'],
+          additionalProperties: false,
+        },
+        output: toolOutput,
         execute: async (args) => {
           const st = state.get()
           const verdict = runGates({ state: st, binding: bindings.get(args.sessionId), command: library.list().find(r => r.command === KIND.OFF_COMMAND), kind: KIND.OFF_COMMAND, peer: { deviceId: 'local', trusted: true }, messageId: { ok: true }, now: Date.now(), sessionId: args.sessionId })
@@ -399,8 +438,13 @@ export function apply(ctx, config = {}) {
       tools?.register?.({
         name: 'mesh_safe_command_untrust',
         description: 'Remotely break a device trust chain on this node (mesh-grant-no-credit).',
-        properties: { accountid: { type: 'string' }, deviceid: { type: 'string' } },
-        required: ['accountid', 'deviceid'],
+        parameters: {
+          type: 'object',
+          properties: { accountid: { type: 'string' }, deviceid: { type: 'string' } },
+          required: ['accountid', 'deviceid'],
+          additionalProperties: false,
+        },
+        output: toolOutput,
         execute: async (args) => {
           const st = state.get()
           const verdict = runGates({ state: st, binding: null, command: library.list().find(r => r.command === KIND.UNTRUST), kind: KIND.UNTRUST, peer: { deviceId: 'local', trusted: true }, messageId: { ok: true }, now: Date.now(), accountid: args.accountid })
@@ -408,6 +452,31 @@ export function apply(ctx, config = {}) {
           await executor.untrust(args)
           recordAudit(store, { outcome: 'ok', op: 'local/untrust' })
           return { ok: true }
+        },
+      })
+      // Caller side (06). Registered unconditionally because the account-mesh
+      // seam may mount after this row; the live adapter is resolved per call.
+      // Without an outbound transport the call reports peer-offline (08).
+      tools?.register?.({
+        name: REMOTE_TOOL,
+        description: 'Invoke a command on a trusted account-mesh peer (hello → list → invoke with a one-time messageid). Pass sessionId + title to send a command; pass sessionId only to list what the peer currently allows. The peer\'s own gates decide the outcome; denials come back as { ok:false, stage, code }.',
+        parameters: {
+          type: 'object',
+          properties: {
+            peer: { type: 'string', description: 'Peer device id or name as shown by mesh_peers.' },
+            sessionId: { type: 'string', description: 'Target session on the peer; required to invoke, optional to list.' },
+            title: { type: 'string', description: 'Remote command title, e.g. 给我结论. Omit (with index) to list instead.' },
+            index: { type: 'number', description: '1-based position from a previous list, for duplicate titles.' },
+          },
+          required: ['peer'],
+          additionalProperties: false,
+        },
+        output: toolOutput,
+        execute: async (args) => {
+          const live = transport?.name === 'account-mesh' ? transport : selectAdapter(ctx)
+          const request = { transport: live, peer: args.peer, sessionId: args.sessionId, title: args.title, index: args.index, log }
+          const wantsInvoke = args.index != null || (typeof args.title === 'string' && args.title.trim() !== '')
+          return wantsInvoke ? invokeRemoteCommand(request) : listRemoteCommands(request)
         },
       })
     }, 'mesh-safe-command: agent tools')

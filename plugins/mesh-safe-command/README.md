@@ -15,13 +15,13 @@ Design: `docs/sdd/01…10`. Dev log: `docs/sdd/daily/20261208/dev-log.md`.
 
 - `index.js` — host apply: storage, domain models, gates, remote ops, agent tools, owner-plane service + routes.
 - `client.js` — browser half: settings section + slash discoverability.
-- `src/` — store / state / library / bindings / drafts / messageid / throttle / audit / gates / quick-reply / protocol / routes / transport.
+- `src/` — store / state / library / bindings / drafts / messageid / throttle / audit / gates / quick-reply / protocol / routes / transport / remote-call (caller side).
 - `test/` — node:test suites (core, host, routes).
 
 ## Run tests
 
 ```
-node --test test/
+npm test
 ```
 
 ## Known gaps (v1)
@@ -38,6 +38,15 @@ node --test test/
 2. Settings → 本地指令库 → toggle 全局启用 (blocking confirm restates the safety hint).
 3. Check the commands you want remotely callable (全局开放集).
 
+### Call a peer (caller side)
+
+With the account-mesh adapter active the plugin registers `mesh_safe_command_remote`:
+
+- `{ peer, sessionId }` — query only: `session/list` returns the peer's current open set.
+- `{ peer, sessionId, title }` (or `index`) — invoke: `hello → list → session/invoke` with the leased one-time `messageid`.
+
+The target host's own gates decide the result; a denial comes back as `{ ok:false, stage, code }` and is never retried with the same code (a retry leases a fresh one). The phone adapter is inbound-only, so the tool is not registered on phone-only setups (08).
+
 ### Config (cordis.patch.yml `config`, all optional)
 
 `dataDir`, `encryptAtRest` (default true for confidential stores), `offCommandMaxMs` (3d), `offCommandCapWindowMs` (30m), `offCommandCapCount` (1), `perPeerDailyCap` (200), `perCommandPerPeerCap` (50), `messageIdTtlMs` (300s), `defaultExposeNewSessions` (false), `requireTrustedOnly` (true), `allowUntrustFromSameDomain` (true).
@@ -49,7 +58,7 @@ mesh verified+trusted → global enable (unbound only) → device whitelist → 
 ### Test
 
 ```
-node --test test/
+npm test
 ```
 
 ### Follow-ups (need DSH runtime)
