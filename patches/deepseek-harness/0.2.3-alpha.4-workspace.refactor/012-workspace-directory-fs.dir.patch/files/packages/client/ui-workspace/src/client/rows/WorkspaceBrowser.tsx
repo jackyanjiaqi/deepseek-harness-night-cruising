@@ -1138,6 +1138,14 @@ export function WorkspaceBrowser({
     }
   }, [fsBridge, workingDirectoryRoots])
   const chainTargets = useStore(s => s.chainTargets ?? {})
+  // A restored expansion (persisted before this page load) must fetch its
+  // children the same way an interactive expand does; without this the row
+  // renders expanded but empty until it is collapsed and reopened.
+  useEffect(() => {
+    for (const [path, expanded] of Object.entries(directoryExpansion)) {
+      if (expanded === true) void loadChildren(path)
+    }
+  }, [directoryExpansion, loadChildren])
   const quickAction = useQuickAction(id => id)
   // The tail icon's tooltip names the remembered action; the runner reuses the
   // menu's own contributions so the quick path and the menu path stay one.
