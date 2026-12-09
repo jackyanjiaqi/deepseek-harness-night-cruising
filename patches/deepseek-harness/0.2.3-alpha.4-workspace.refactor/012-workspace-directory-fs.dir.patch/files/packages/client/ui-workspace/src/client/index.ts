@@ -429,6 +429,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     registry: () => ({ version: 1, directories: viewInstance.getSnapshot().workingDirectories ?? [], expansion: viewInstance.getSnapshot().directoryExpansion ?? {} }),
     setExpandedPaths: entries => { viewInstance.actions.setDirectoryExpandedPaths(entries) },
     removeWorkingDirectory: path => { viewInstance.actions.removeWorkingDirectory(path) },
+    addWorkingDirectory: (path, title) => { viewInstance.actions.addWorkingDirectory(path, title) },
     setPierce: (path, pierce) => { viewInstance.actions.setWorkingDirectoryPierce(path, pierce) },
     filesystem: workspaceFs,
     requestDirectoryAction,

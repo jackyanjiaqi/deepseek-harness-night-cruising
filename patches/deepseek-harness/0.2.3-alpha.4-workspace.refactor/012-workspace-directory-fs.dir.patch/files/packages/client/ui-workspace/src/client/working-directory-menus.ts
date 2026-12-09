@@ -37,6 +37,8 @@ export interface WorkingDirectoryMenuHost {
   readonly registry: () => WorkingDirectoryRegistry
   readonly setExpandedPaths: (entries: Readonly<Record<string, boolean>>) => void
   readonly removeWorkingDirectory: (path: string) => void
+  /** Register one Workspace's path as a working directory (the "convert" action). */
+  readonly addWorkingDirectory: (path: string, title: string) => void
   readonly setPierce: (path: string, pierce: boolean) => void
   /** Optional filesystem bridge; its absence hides the two plugin-backed actions. */
   readonly filesystem: WorkspaceFsBridge
@@ -90,6 +92,19 @@ export function registerWorkingDirectoryMenus(ctx: Context, host: WorkingDirecto
   const register = (contribution: MenuContribution<'workingDirectory'>): void => {
     disposers.push(ctx.effect(() => ctx.contextMenus.register(contribution), `working-directory: ${contribution.id}`))
   }
+  // A Workspace row offers the conversion that layers the directory attribute
+  // onto its own path; once registered the node renders its filesystem.
+  disposers.push(ctx.effect(() => ctx.contextMenus.register({
+    id: 'nc-wd.convert', target: 'workspace', order: 250,
+    resolve: ({ path, displayTitle }) => {
+      if (host.roots().some(root => normalizedDirectoryPath(root) === normalizedDirectoryPath(path))) return []
+      return [{
+        id: 'nc-wd.convert-to-working-directory', label: t('menu.wd.convertToWorkingDirectory'),
+        icon: { key: 'workspace.copy' },
+        run: () => { host.addWorkingDirectory(path, displayTitle) },
+      }]
+    },
+  }), 'working-directory: nc-wd.convert'))
   register({
     id: 'nc-wd.expand', target: 'workingDirectory', order: 100,
     resolve: ({ path }) => {

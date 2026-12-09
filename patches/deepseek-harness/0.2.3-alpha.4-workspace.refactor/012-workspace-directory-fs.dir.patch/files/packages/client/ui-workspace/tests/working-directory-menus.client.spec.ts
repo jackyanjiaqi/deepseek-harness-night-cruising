@@ -35,6 +35,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
   const expanded: Record<string, boolean> = {}
   const pierced: [string, boolean][] = []
   const removed: string[] = []
+  const added: [string, string][] = []
   const requests: { action: 'mkdir' | 'remove'; path: string; root: string; displayTitle: string }[] = []
   // The menu reads expansion through the node list, so project the recorded
   // expansion onto a copy the way the live browser does.
@@ -47,6 +48,7 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
     registry: () => ({ version: 1, directories: records, expansion: {} }),
     setExpandedPaths: entries => { Object.assign(expanded, entries) },
     removeWorkingDirectory: path => { removed.push(path) },
+    addWorkingDirectory: (path, title) => { added.push([path, title]) },
     setPierce: (path, value) => { pierced.push([path, value]) },
     filesystem,
     requestDirectoryAction: (action, path, root, displayTitle) => { requests.push({ action, path, root, displayTitle }) },
@@ -64,13 +66,26 @@ function harness(nodes: readonly DirectoryNode[], roots: readonly string[], reco
   registerWorkingDirectoryMenus(ctx, host)
   const resolve = async (id: string, value: TargetValue): Promise<readonly Resolved[]> =>
     (await contributions.get(id)?.resolve(value, new AbortController().signal)) as readonly Resolved[]
-  return { contributions, host, expanded, pierced, removed, requests, resolve }
+  return { contributions, host, expanded, pierced, removed, added, requests, resolve }
 }
 
 const directoryValue = { path: '/srv/games', displayTitle: 'games', kind: 'real' as const, root: '/srv/games', hasHigherRoot: true }
 const nestedValue = { path: '/srv/games/levels', displayTitle: 'levels', kind: 'virtual' as const, root: '/srv/games', hasHigherRoot: true }
 
 describe('working directory menus', () => {
+  it('offers the conversion only for a Workspace that is not already a working directory', async () => {
+    const plain = harness([], [])
+    const offered = await plain.resolve('nc-wd.convert', { path: '/projects/alpha', displayTitle: 'alpha' })
+    expect(offered.map(action => action.id)).toEqual(['nc-wd.convert-to-working-directory'])
+    offered[0]!.run?.()
+    expect(plain.added).toEqual([['/projects/alpha', 'alpha']])
+
+    // A path that is already registered has nothing left to convert.
+    const registered = harness([], ['/projects/alpha'])
+    expect(await registered.resolve('nc-wd.convert', { path: '/projects/alpha', displayTitle: 'alpha' })).toEqual([])
+  })
+
+
   it('offers the expand sweep only for a node with children', async () => {
     const leaf = harness([node('/srv/games', 'real')], ['/srv/games'])
     expect(await leaf.resolve('nc-wd.expand', directoryValue)).toEqual([])

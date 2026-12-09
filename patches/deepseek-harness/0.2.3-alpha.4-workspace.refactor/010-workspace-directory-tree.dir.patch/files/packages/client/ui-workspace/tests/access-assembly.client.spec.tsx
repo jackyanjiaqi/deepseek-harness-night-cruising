@@ -103,7 +103,9 @@ describe('Workspace header actions under the page access snapshot', () => {
       const target = { kind: 'workspace' as const, value: { workspaceId: WORKSPACE, path: '/projects/project', displayTitle: 'Project' } }
       const deniedMenu = runtime.ctx.contextMenus.resolve(target)
       await deniedMenu.ready
-      expect(deniedMenu.source.getSnapshot()).toEqual([])
+      // The directory conversion is a browser-local action, so it survives a
+      // denied Workspace grant; every Host-backed action stays withdrawn.
+      expect(deniedMenu.source.getSnapshot().map(item => item.id)).toEqual(['nc-wd.convert/nc-wd.convert-to-working-directory'])
       deniedMenu.dispose()
       expect(header.getAttribute('draggable')).toBe('false')
 
@@ -123,7 +125,8 @@ describe('Workspace header actions under the page access snapshot', () => {
 
       const grantedMenu = runtime.ctx.contextMenus.resolve(target)
       await grantedMenu.ready
-      expect(grantedMenu.source.getSnapshot().map(item => item.id)).toEqual(['workspace.rename/rename'])
+      expect(grantedMenu.source.getSnapshot().map(item => item.id))
+        .toEqual(['workspace.rename/rename', 'nc-wd.convert/nc-wd.convert-to-working-directory'])
       act(() => { access.replace({ type: 'baseline', owner: false, grants: [] }) })
       grantedMenu.select('workspace.rename/rename')
       expect(screen.queryByRole('dialog')).toBeNull()
