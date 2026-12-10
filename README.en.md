@@ -43,15 +43,22 @@ Get the latest build from the [downloads page](https://deepseek-harness.partypla
 
 ## Companion plugins
 
-All three install independently; the distribution works fine without them.
+All six install independently; the distribution works fine without them.
 
 | Plugin | What it does | Install |
 | --- | --- | --- |
-| [dsh-account-mesh](plugins/account-mesh/README.en.md) | Read-only mesh between DSH instances on the same account: remote sessions, workspaces and files over WebRTC with Ed25519 auth | `dsh-account-mesh@next` |
-| [dsh-doc-server](plugins/doc-server/README.en.md) | One document server per session: any working directory becomes a docs site with Markdown, Mermaid and a knowledge graph | `dsh-doc-server@next` |
-| [dsh-phone-approval](plugins/phone-approval/README.en.md) | Relays blocking approvals to your phone; the decision settles through the same path as a desktop click | `dsh-phone-approval@next` |
+| [dsh-account-mesh](plugins/account-mesh/README.en.md) | Read-only mesh between DSH instances on the same account: remote sessions, workspaces and files over WebRTC with Ed25519 auth | `dsh-account-mesh@0.2.3-alpha.4-20261210.1` |
+| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.en.md) | Independent subaccount sign-in, device discovery, WebRTC and encrypted relay, plus event tickets; entry under Settings → Subaccount mesh | `dsh-phone-subaccount-mesh@0.2.3-alpha.4-20261210.1` |
+| [dsh-doc-server](plugins/doc-server/README.en.md) | One document server per session: any working directory becomes a docs site with Markdown, Mermaid and a knowledge graph | `dsh-doc-server@0.2.3-alpha.4-20261210.1` |
+| [dsh-phone-approval](plugins/phone-approval/README.en.md) | Relays blocking approvals to your phone; the decision settles through the same path as a desktop click | `dsh-phone-approval@0.2.3-alpha.4-20261210.1` |
+| [dsh-mesh-safe-command](plugins/mesh-safe-command/README.en.md) | Local command library over the mesh: policy gates, one-time messageid codes and an invocation audit while the mesh stays read-only | `dsh-mesh-safe-command@0.2.3-alpha.4-20261210.1` |
+| [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.en.md) | Filesystem bridge for the sidebar directory tree: list with files, create and remove subdirectories; loopback only, removal needs a one-time token | `dsh-nc-workspace-fs@0.2.3-alpha.4-20261210.1` |
 
-Install by opening **Plugins → Add plugin** in DSH and entering the package name above.
+Every plugin uses `0.2.3-alpha.4-<date>.<n>` as its full version: the core version and the first qualifier follow the DeepSeek Harness release (`0.2.3`, `alpha.4`), the second qualifier identifies the build (`YYYYMMDD.N`), and `engines.dsh` is `^0.2.3-alpha.4`.
+
+Always install with the **exact version** shown above: ranges such as `^0.1.0` or `*` never match a prerelease version, and `latest` moves with every publish, so a bare name may install a different build than the one documented.
+
+Install by opening **Plugins → Add plugin** in DSH and entering the exact spec above, or through `plugin_manager`'s `install_bundle`. When an older version is installed, pick the new version in the plugin manager's version list to update.
 
 ## Explainer video
 

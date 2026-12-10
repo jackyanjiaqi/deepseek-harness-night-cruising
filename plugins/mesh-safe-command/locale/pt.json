@@ -1,1 +1,12 @@
-{"title":"Biblioteca de comandos local","enable":"Globalmente ativado (externo)","openSet":"Conjunto aberto remoto (seleção global)","drafts":"Área de rascunhos global","policy":"Política de segurança","audit":"Auditoria de invocações"}
+{
+  "meta": {
+    "title": "Biblioteca de comandos local",
+    "description": "Biblioteca local de respostas rápidas e comandos que pares de malha confiáveis podem invocar com códigos messageid de uso único, com verificações de política, limites de taxa e auditoria de invocações somente em anexação. Ative em Configurações → Biblioteca de comandos local; a malha continua somente leitura."
+  },
+  "title": "Biblioteca de comandos local",
+  "enable": "Globalmente ativado (externo)",
+  "openSet": "Conjunto aberto remoto (seleção global)",
+  "drafts": "Área de rascunhos global",
+  "policy": "Política de segurança",
+  "audit": "Auditoria de invocações"
+}

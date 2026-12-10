@@ -1,6 +1,6 @@
 {
   "name": "dsh-mesh-safe-command",
-  "version": "0.1.0-20261209.6",
+  "version": "0.2.3-alpha.4-20261210.1",
   "description": "Remote-invocable local command library over the mesh: pre-embedded policy gates, messageid one-time codes, invocation audit, draft area. Read-only mesh stays read-only; this plugin adds explicitly-gated local actions.",
   "license": "MIT",
   "author": "jackyanjiaqi",
@@ -11,32 +11,39 @@
     "deepseek-harness",
     "mesh",
     "safe-command",
-    "account-mesh"
+    "account-mesh",
+    "command-library",
+    "policy-gate",
+    "audit",
+    "remote-invocation"
   ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jackyanjiaqi/deepseek-harness-night-cruising.git",
     "directory": "plugins/mesh-safe-command"
   },
+  "bugs": {
+    "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/issues"
+  },
+  "homepage": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/tree/main/plugins/mesh-safe-command",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
-    "./locale/*.json": "./locale/*.json"
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
     "client.js",
-    "src/",
-    "locale/",
-    "cordis.patch.yml"
+    "src",
+    "locale",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
   ],
-  "dependencies": {},
-  "peerDependencies": {},
-  "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "check": "node --check index.js && node --check client.js && for f in src/*.js src/transport/*.js test/*.mjs; do node --check \"$f\" || exit 1; done && echo syntax-ok",
-    "test:client": "node test/client.selftest.mjs"
-  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -53,7 +60,12 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.5"
+    "dsh": "^0.2.3-alpha.4"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.js && node --check client.js && for f in src/*.js src/transport/*.js test/*.mjs; do node --check \"$f\" || exit 1; done && echo syntax-ok",
+    "test:client": "node test/client.selftest.mjs"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",

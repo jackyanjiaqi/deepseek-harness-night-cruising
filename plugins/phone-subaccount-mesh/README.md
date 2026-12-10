@@ -1,5 +1,7 @@
 # 子账号互联插件
 
+发布后可在 DSH 的 **Plugins → Add plugin** 里填入 `dsh-phone-subaccount-mesh@0.2.3-alpha.4-20261210.1` 安装，或用 `plugin_manager` 的 `install_bundle`，target 同上。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。下面的源码验收流程用于在本地把改动装进指定配置。
+
 源码验收时，先在子账号后端运行 `npm run local`，再在本插件目录运行 `npm ci` 和 `npm run local`。启动器使用插件内的独立 DSH 配置，默认端口为 8790；浏览器打开终端显示的 DSH 本机启动链接即可取得本地管理会话。全新配置可在同一浏览器直接进入 [本机子账号插件](http://127.0.0.1:8790/phone-subaccount-mesh/)，也可从 DSH 设置里的「子账号互联」打开 `/phone-subaccount-mesh/`。插件管理多个独立的子账号设备会话。对方在自己的页面接受邀请后，可选在线设备、发消息、尝试 WebRTC 直连，或使用端到端加密中继。
 
 在插件目录执行以下命令，本地打包并安装到所选 DSH 配置。无需主账号互联插件或 Tailscale。

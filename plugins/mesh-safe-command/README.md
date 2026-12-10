@@ -4,6 +4,12 @@ Remote-invocable **local** command library over the mesh (account-mesh / phone-s
 
 Design: `docs/sdd/01…10`. Dev log: `docs/sdd/daily/20261208/dev-log.md`.
 
+## 安装
+
+在 DSH 里打开 **Plugins → Add plugin**，填入 `dsh-mesh-safe-command@0.2.3-alpha.4-20261210.1`；或用 `plugin_manager` 的 `install_bundle`，target 同上。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
+
+安装后打开 **设置 → 本地指令库**，勾选「全局启用（对外）」（阻塞式确认会复述安全提示），再在「远端开放集」里勾选允许远端调用的指令。
+
 ## What it is
 
 - A **local** command library (quick replies + functional commands) that a **remote** peer may invoke over the mesh.
@@ -35,7 +41,7 @@ npm test
 
 ### Enable
 
-1. Install the plugin (bundle row `mesh-safe-command` in `cordis.patch.yml`, or `plugin_manager.install_bundle` with `dsh-mesh-safe-command@next`).
+1. Install the plugin (bundle row `mesh-safe-command` in `cordis.patch.yml`, or `plugin_manager.install_bundle` with `dsh-mesh-safe-command@0.2.3-alpha.4-20261210.1`).
 2. Settings → 本地指令库 → toggle 全局启用 (blocking confirm restates the safety hint).
 3. Check the commands you want remotely callable (全局开放集).
 

@@ -40,10 +40,10 @@ agent 跑长任务时卡在一条审批上：要不要执行这条命令、要�
 在 DSH 里打开 **Plugins → Add plugin**，填入：
 
 ```
-dsh-phone-approval@next
+dsh-phone-approval@0.2.3-alpha.4-20261210.1
 ```
 
-或者用 `plugin_manager` 的 `install_bundle`，target 填 `dsh-phone-approval@next`。
+或者用 `plugin_manager` 的 `install_bundle`，target 填 `dsh-phone-approval@0.2.3-alpha.4-20261210.1`。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
 
 插件只在**完全退出并重开** DeepSeek Harness 后加载。重启后在 **设置 → 手机审批通道** 能看到配对码与可用地址。
 

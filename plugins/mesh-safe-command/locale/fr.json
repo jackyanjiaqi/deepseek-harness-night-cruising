@@ -1,1 +1,12 @@
-{"title":"Bibliothèque de commandes locale","enable":"Activé globalement (externe)","openSet":"Ensemble ouvert distant (sélection globale)","drafts":"Zone de brouillons globale","policy":"Politique de sécurité","audit":"Audit des invocations"}
+{
+  "meta": {
+    "title": "Bibliothèque de commandes locale",
+    "description": "Bibliothèque locale de réponses rapides et de commandes que des pairs de maillage de confiance peuvent invoquer avec des codes messageid à usage unique, derrière des contrôles de politique, des plafonds de débit et un journal d'invocations en ajout seul. Activez-la dans Réglages → Bibliothèque de commandes locale ; le maillage reste en lecture seule."
+  },
+  "title": "Bibliothèque de commandes locale",
+  "enable": "Activé globalement (externe)",
+  "openSet": "Ensemble ouvert distant (sélection globale)",
+  "drafts": "Zone de brouillons globale",
+  "policy": "Politique de sécurité",
+  "audit": "Audit des invocations"
+}

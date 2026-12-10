@@ -49,13 +49,18 @@ DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里
 
 | 插件 | 做什么 | 安装 |
 | --- | --- | --- |
-| [dsh-account-mesh](plugins/account-mesh/README.md) | 同账号多台 DSH 只读互联：看远端会话、工作区、文件，WebRTC 直连 + Ed25519 认证 | `dsh-account-mesh@next` |
-| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.md) | 子账号独立登录、设备发现、WebRTC 与加密中继。入口在设置的「子账号互联」。 | 本地源码验收 |
-| [dsh-doc-server](plugins/doc-server/README.md) | 每个会话一个文档服务，任意工作目录变文档站，Markdown / Mermaid / 知识图谱 | `dsh-doc-server@next` |
-| [dsh-phone-approval](plugins/phone-approval/README.md) | 把阻塞式审批转发到手机，手机点「同意 / 拒绝」走同一条结算路径 | `dsh-phone-approval@next` |
-| [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.md) | 侧栏目录树的文件系统桥：含文件的目录列举、建子目录、删子目录。仅回环，删除带一次性确认令牌 | 本地源码验收 |
+| [dsh-account-mesh](plugins/account-mesh/README.md) | 同账号多台 DSH 只读互联：看远端会话、工作区、文件，WebRTC 直连 + Ed25519 认证 | `dsh-account-mesh@0.2.3-alpha.4-20261210.1` |
+| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.md) | 子账号独立登录、设备发现、WebRTC 与加密中继。入口在设置的「子账号互联」。 | `dsh-phone-subaccount-mesh@0.2.3-alpha.4-20261210.1` |
+| [dsh-doc-server](plugins/doc-server/README.md) | 每个会话一个文档服务，任意工作目录变文档站，Markdown / Mermaid / 知识图谱 | `dsh-doc-server@0.2.3-alpha.4-20261210.1` |
+| [dsh-phone-approval](plugins/phone-approval/README.md) | 把阻塞式审批转发到手机，手机点「同意 / 拒绝」走同一条结算路径 | `dsh-phone-approval@0.2.3-alpha.4-20261210.1` |
+| [dsh-mesh-safe-command](plugins/mesh-safe-command/README.md) | 互联上的本地指令库：策略门、一次性 messageid、调用案底；互联本身仍只读 | `dsh-mesh-safe-command@0.2.3-alpha.4-20261210.1` |
+| [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.md) | 侧栏目录树的文件系统桥：含文件的目录列举、建子目录、删子目录。仅回环，删除带一次性确认令牌 | `dsh-nc-workspace-fs@0.2.3-alpha.4-20261210.1` |
 
-已发布的插件可在 DSH 的 **Plugins → Add plugin** 中填写包名安装。子账号互联插件按其目录内的本地安装步骤启动。
+六个插件统一以 `0.2.3-alpha.4-<日期>.<序号>` 作为完整版本号：主三位版本号与第一个说明版本跟随 DeepSeek Harness（`0.2.3`、`alpha.4`），第二个说明版本标识构建（`YYYYMMDD.N`），`engines.dsh` 为 `^0.2.3-alpha.4`。
+
+安装请写**精确版本号**（如上表）：`^0.1.0`、`*` 这类范围不会匹配 prerelease 版本，而 `latest` 会随每次发布移动，只写包名可能装到与文档不同的构建。发布后 `latest` 指向最新发布版本，`next` 标签已弃用。
+
+已发布的插件可在 DSH 的 **Plugins → Add plugin** 中填写上表里的精确版本安装；也可用 `plugin_manager` 的 `install_bundle`。已安装旧版时，用插件管理器的版本列表选新版本更新即可。源码验收仍按各插件目录内的本地安装步骤启动。
 
 ## 科普视频
 

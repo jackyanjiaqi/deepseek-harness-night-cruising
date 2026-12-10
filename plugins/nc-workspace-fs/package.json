@@ -1,9 +1,6 @@
 {
   "name": "dsh-nc-workspace-fs",
-  "version": "0.1.1",
-  "publishConfig": {
-    "tag": "next"
-  },
+  "version": "0.2.3-alpha.4-20261210.1",
   "description": "Night Cruising workspace filesystem bridge: loopback-only list / mkdir / remove routes for the sidebar directory tree, filling the directory-listing and directory-removal verbs DSH does not expose to the browser.",
   "license": "MIT",
   "author": "deepseek-harness-night-cruising",
@@ -14,10 +11,24 @@
     "deepseek-harness",
     "night-cruising",
     "workspace",
-    "directory"
+    "directory",
+    "filesystem",
+    "sidebar",
+    "directory-tree"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackyanjiaqi/deepseek-harness-night-cruising.git",
+    "directory": "plugins/nc-workspace-fs"
+  },
+  "bugs": {
+    "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/issues"
+  },
+  "homepage": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/tree/main/plugins/nc-workspace-fs",
   "exports": {
-    ".": "./index.js"
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
@@ -26,7 +37,9 @@
     "icon.svg",
     "docs",
     "locale/*.json",
-    "README.md"
+    "README.md",
+    "README.en.md",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {
@@ -35,7 +48,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.3-alpha.4"
+    "dsh": "^0.2.3-alpha.4"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

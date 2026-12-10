@@ -1,6 +1,6 @@
 # 预发布清单（dsh-account-mesh）
 
-当前目标版本：**`0.1.0-rc.27`**，`publishConfig.tag = "next"`，即 `npm publish` 只会写 `next` dist-tag，不会覆盖 `latest`。
+当前目标版本：**`0.2.3-alpha.4-20261210.1`**。清单不再设置 `publishConfig`，`npm publish` 直接落到 `latest`。用户安装一律写精确版本号 `dsh-account-mesh@0.2.3-alpha.4-20261210.1`，不使用 dist-tag（`@next` 不会随发布自动更新，`^0.1.0` 这类范围也不会匹配 prerelease 版本）。
 
 ## 1. 发布前必须全绿
 
@@ -40,19 +40,19 @@ python3 -c "import json;d=json.load(open('/tmp/pack.json'))[0];print(len(d['file
 然后打真实产物并装进临时 profile：
 
 ```sh
-npm pack  # 生成 dsh-account-mesh-0.1.0-rc.27.tgz
+npm pack  # 生成 dsh-account-mesh-0.2.3-alpha.4-20261210.1.tgz
 
 # 用一个临时 profile 装 tarball，避免污染 desktop profile
 mkdir -p ~/.dsh/profiles/mesh-pack
 dsh --profile mesh-pack --from-default-profile web --dump-config > /dev/null
-dsh plugin --profile mesh-pack add "$PWD/dsh-account-mesh-0.1.0-rc.27.tgz"
+dsh plugin --profile mesh-pack add "$PWD/dsh-account-mesh-0.2.3-alpha.4-20261210.1.tgz"
 # 把 dsh-account-mesh 加进 ~/.dsh/profiles/mesh-pack/package.json 的 dsh.profile.bundles
 dsh --profile mesh-pack --port 59396 --no-open
 ```
 
 验收点：
 
-- `~/.dsh/account-mesh/mesh.log` 出现 `starting dsh-account-mesh 0.1.0-rc.27`、`agent tools registered (8)`、`discovery on 47831`、`account ready`；
+- `~/.dsh/account-mesh/mesh.log` 出现 `starting dsh-account-mesh 0.2.3-alpha.4-20261210.1`、`agent tools registered (8)`、`discovery on 47831`、`account ready`；
 - 进程存活 **≥ 30 秒**（跨过 5/15/20/30 秒定时器）；
 - `curl -o /dev/null -w '%{http_code}' http://127.0.0.1:59396/account-mesh/api/state` 返回 401（路由已挂载，浏览器信任围栏生效）。
 
@@ -62,16 +62,16 @@ dsh --profile mesh-pack --port 59396 --no-open
 
 ```sh
 npm login
-npm publish            # 因 publishConfig.tag=next，落到 next
-npm view dsh-account-mesh@0.1.0-rc.27 dist-tags
+npm publish            # 不带 --tag，落到 latest
+npm view dsh-account-mesh@0.2.3-alpha.4-20261210.1 version
 ```
 
 安装方式（用户侧）：
 
-- 界面：**Plugins → Add plugin**，填 `dsh-account-mesh@0.1.0-rc.27`；
-- 或 `plugin_manager install_bundle`，target 为 `dsh-account-mesh@0.1.0-rc.27`。
+- 界面：**Plugins → Add plugin**，填 `dsh-account-mesh@0.2.3-alpha.4-20261210.1`；
+- 或 `plugin_manager install_bundle`，target 为 `dsh-account-mesh@0.2.3-alpha.4-20261210.1`。
 
-预发布阶段不要用 `@latest` 安装，也不要把 `next` 提升为 `latest`。
+安装一律写精确版本号：只写包名或 `@latest` 会装到旧版，`^0.1.0` 这类范围不会匹配 prerelease 版本，标签也不随发布自动更新。已装旧版时用插件管理器的版本列表更新。
 
 ## 4. 升级到 latest 的条件
 
@@ -83,13 +83,13 @@ npm view dsh-account-mesh@0.1.0-rc.27 dist-tags
 然后：
 
 ```sh
-npm dist-tag add dsh-account-mesh@0.1.0-rc.27 latest
+npm dist-tag add dsh-account-mesh@0.2.3-alpha.4-20261210.1 latest
 ```
 
 ## 5. 回滚
 
 ```sh
-npm deprecate dsh-account-mesh@0.1.0-rc.27 "reason"
+npm deprecate dsh-account-mesh@0.2.3-alpha.4-20261210.1 "reason"
 # 或把用户降回上一个版本：
 npm install dsh-account-mesh@<previous>
 ```
@@ -110,10 +110,10 @@ Node 包一旦发布不能删除重发同名版本，只能发新版本或 `depr
 
 ## 6. 已发布记录与两个坑
 
-`0.1.0-rc.27` 已发布到 npm（带面向用户的 README + `README.en.md` + `docs/images/`），dist-tag `next` 与 `latest` 均指向它。
+`0.1.0-rc.27` 是上一轮已发布到 npm 的版本（带面向用户的 README + `README.en.md` + `docs/images/`）。本轮目标版本为 `0.2.3-alpha.4-20261210.1`。
 
 发布时踩到的两点，下次直接注意：
 
 - **npm 11 的 publish 是异步的**：成功时会打印 `Your package is being processed and may take a few minutes to become available.`。此时 registry 的 packument 可能几十秒内仍是旧内容，**不要**据此判断失败。
 - **不要在异步处理期间重复 publish 同一个版本**：同一版本号再次 PUT 会得到 `409 Cannot publish over previously staged version`，该版本号基本作废，只能换新版本号（本次 `rc.26`、`doc-server 0.1.1`、`phone-approval rc.8` 就是这样被跳过的）。
-- **首发布会被 npm 自动挂上 `latest`**：即使指定 `--tag next`，包的第一个版本仍会被 npm 标记为 `latest`。预发布包若不想让 `latest` 指向预发布版，需要在发布后显式 `npm dist-tag add <pkg>@<stable> latest`；在还没有稳定版之前，这里选择让 `latest` 与 `next` 一起指向最新预发布版，避免用户装到更旧的构建。
+- **标签不会随发布自动更新**：`next` 这类 dist-tag 只在显式 `npm dist-tag add` 时才移动，发布新版后 `@next` 仍指向旧版。因此安装文档统一写精确版本号，不依赖任何标签。

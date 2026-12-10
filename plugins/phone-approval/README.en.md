@@ -40,10 +40,10 @@ With no phone paired, the plugin behaves exactly as if it were not installed.
 In DSH open **Plugins → Add plugin** and enter:
 
 ```
-dsh-phone-approval@next
+dsh-phone-approval@0.2.3-alpha.4-20261210.1
 ```
 
-Or use `plugin_manager`'s `install_bundle` with `dsh-phone-approval@next`.
+Or use `plugin_manager`'s `install_bundle` with `dsh-phone-approval@0.2.3-alpha.4-20261210.1`. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
 
 The plugin loads only after a **full quit and relaunch** of DeepSeek Harness. Afterwards **Settings → Phone approval channel** shows the pairing code and the available address.
 

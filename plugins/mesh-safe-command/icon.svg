@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Local command library">
+  <path d="M18 3.6 30 8.3v9.2c0 7.6-5.3 13.2-12 15.3-6.7-2.1-12-7.7-12-15.3V8.3z" fill="none" stroke="#3D6FD8" stroke-width="2.3" stroke-linejoin="round"/>
+  <path d="M12.8 14.2 17 17.9l-4.2 3.7" fill="none" stroke="#3D6FD8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19.6 21.6h4.6" stroke="#7FA7E8" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

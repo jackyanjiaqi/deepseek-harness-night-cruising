@@ -1,12 +1,34 @@
 {
   "name": "dsh-phone-subaccount-mesh",
-  "version": "0.1.0-20261207.5",
-  "type": "module",
+  "version": "0.2.3-alpha.4-20261210.1",
   "description": "Independent DSH subaccount identity, peer discovery and encrypted messaging",
+  "license": "MIT",
+  "author": "jackyanjiaqi",
+  "type": "module",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "subaccount",
+    "identity",
+    "messaging",
+    "webrtc"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackyanjiaqi/deepseek-harness-night-cruising.git",
+    "directory": "plugins/phone-subaccount-mesh"
+  },
+  "bugs": {
+    "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/issues"
+  },
+  "homepage": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/tree/main/plugins/phone-subaccount-mesh",
   "exports": {
     ".": "./index.js",
     "./package.json": "./package.json",
-    "./client": "./client.js"
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
@@ -15,8 +37,18 @@
     "cordis.patch.yml",
     "README.md",
     "scripts/local.mjs",
-    "client.js"
+    "client.js",
+    "locale/*.json",
+    "icon.svg",
+    "README.en.md",
+    "LICENSE"
   ],
+  "dependencies": {
+    "undici": "7.30.3"
+  },
+  "optionalDependencies": {
+    "node-datachannel": "0.33.6"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -37,11 +69,5 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "local": "node scripts/local.mjs"
-  },
-  "optionalDependencies": {
-    "node-datachannel": "0.33.6"
-  },
-  "dependencies": {
-    "undici": "7.30.3"
   }
 }

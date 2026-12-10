@@ -34,10 +34,10 @@ agent 写了十几份设计文档、几十篇日记、一堆截图，你要读�
 在 DSH 里打开 **Plugins → Add plugin**，填入：
 
 ```
-dsh-doc-server@next
+dsh-doc-server@0.2.3-alpha.4-20261210.1
 ```
 
-或者用 `plugin_manager` 的 `install_bundle`，target 填 `dsh-doc-server@next`。安装后刷新页面即可。
+或者用 `plugin_manager` 的 `install_bundle`，target 填 `dsh-doc-server@0.2.3-alpha.4-20261210.1`。安装后刷新页面即可。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
 
 如果你用的是夜间巡航版，并且希望「右键定位后自动切到文档服务标签」，需要先应用仓库里的会话视图选择补丁（`patches/deepseek-harness/0.2.2-rc.5/011-view-selection.patch`）。没有补丁时，定位与跳转仍会更新 URL，只是需要你手动点一下标签。
 

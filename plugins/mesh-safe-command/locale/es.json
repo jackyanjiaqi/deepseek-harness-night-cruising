@@ -1,1 +1,12 @@
-{"title":"Biblioteca de comandos local","enable":"Habilitado globalmente (externo)","openSet":"Conjunto abierto remoto (selección global)","drafts":"Área de borradores global","policy":"Política de seguridad","audit":"Auditoría de invocaciones"}
+{
+  "meta": {
+    "title": "Biblioteca de comandos local",
+    "description": "Biblioteca local de respuestas rápidas y comandos que los pares de malla de confianza pueden invocar con códigos messageid de un solo uso, con controles de política previos, límites de frecuencia y auditoría de invocaciones de solo anexado. Actívala en Ajustes → Biblioteca de comandos local; la malla sigue siendo de solo lectura."
+  },
+  "title": "Biblioteca de comandos local",
+  "enable": "Habilitado globalmente (externo)",
+  "openSet": "Conjunto abierto remoto (selección global)",
+  "drafts": "Área de borradores global",
+  "policy": "Política de seguridad",
+  "audit": "Auditoría de invocaciones"
+}

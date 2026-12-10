@@ -1,1 +1,12 @@
-{"title":"Lokale Befehlsbibliothek","enable":"Global aktiviert (extern)","openSet":"Remote-Freigabemenge (globale Auswahl)","drafts":"Globaler Entwurfsbereich","policy":"Sicherheitsrichtlinie","audit":"Aufruf-Audit"}
+{
+  "meta": {
+    "title": "Lokale Befehlsbibliothek",
+    "description": "Lokale Bibliothek aus Schnellantworten und Befehlen, die vertrauenswürdige Mesh-Peers mit einmaligen messageid-Codes auslösen können – hinter vorgelagerten Richtlinienprüfungen, Ratenbegrenzungen und einem nur anhängenden Aufrufaudit. Aktivieren unter Einstellungen → Lokale Befehlsbibliothek; das Mesh selbst bleibt schreibgeschützt."
+  },
+  "title": "Lokale Befehlsbibliothek",
+  "enable": "Global aktiviert (extern)",
+  "openSet": "Remote-Freigabemenge (globale Auswahl)",
+  "drafts": "Globaler Entwurfsbereich",
+  "policy": "Sicherheitsrichtlinie",
+  "audit": "Aufruf-Audit"
+}

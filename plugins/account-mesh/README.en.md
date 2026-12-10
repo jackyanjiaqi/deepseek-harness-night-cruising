@@ -44,10 +44,10 @@ No relay server, nothing uploaded to a cloud: the two machines connect **directl
 In DSH open **Plugins → Add plugin** and enter:
 
 ```
-dsh-account-mesh@next
+dsh-account-mesh@0.2.3-alpha.4-20261210.1
 ```
 
-Or use `plugin_manager`'s `install_bundle` with the same target.
+Or use `plugin_manager`'s `install_bundle` with the same target. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
 
 Per-platform native acceleration modules ship with the package (`native/`, named by platform); the Host loads only the one matching this machine. When that artifact is missing it falls back to segmented JSONL transfer — connection and vault are unaffected.
 

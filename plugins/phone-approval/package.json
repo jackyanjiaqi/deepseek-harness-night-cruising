@@ -1,9 +1,6 @@
 {
   "name": "dsh-phone-approval",
-  "version": "0.1.0-rc.9",
-  "publishConfig": {
-    "tag": "next"
-  },
+  "version": "0.2.3-alpha.4-20261210.1",
   "description": "Independent plugin: relay DSH blocking approvals to a paired phone and apply the phone decision through the same browser-side pending interaction (no account-mesh dependency)",
   "license": "MIT",
   "author": "jackyanjiaqi",
@@ -15,12 +12,25 @@
     "approval",
     "notification",
     "phone",
-    "independent"
+    "independent",
+    "pairing",
+    "ed25519"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackyanjiaqi/deepseek-harness-night-cruising.git",
+    "directory": "plugins/phone-approval"
+  },
+  "bugs": {
+    "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/issues"
+  },
+  "homepage": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/tree/main/plugins/phone-approval",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
@@ -30,7 +40,10 @@
     "spike",
     "README.md",
     "README.en.md",
-    "docs"
+    "docs",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {
@@ -45,7 +58,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.5"
+    "dsh": "^0.2.3-alpha.4"
   },
   "scripts": {
     "check": "for f in index.js client.js src/*.js spike/*.mjs; do node --check \"$f\" || exit 1; done",

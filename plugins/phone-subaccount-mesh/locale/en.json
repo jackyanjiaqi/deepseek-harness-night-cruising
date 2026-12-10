@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Subaccount mesh",
+    "description": "Independent subaccount identity for DSH: sign in at a subaccount platform site, discover the other devices of the same account, then exchange end-to-end encrypted messages over WebRTC or the encrypted relay and issue or claim event tickets. Open Settings → Subaccount mesh, or the Subaccount tickets panel in the sidebar. Device keys stay under this plugin's own $DSH_HOME/phone-subaccount-mesh; the platform sees authenticated devices, targets and timestamps, never message plaintext."
+  }
+}

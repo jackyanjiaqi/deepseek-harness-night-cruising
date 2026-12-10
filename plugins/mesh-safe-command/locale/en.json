@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Local command library",
+    "description": "A local quick-reply and command library that trusted mesh peers can invoke with one-time messageid codes, behind pre-embedded policy gates, rate caps and an append-only invocation audit. Enable it in Settings → Local command library; the mesh itself stays read-only and only commands you explicitly open to remotes can fire."
+  },
   "title": "Local command library",
   "enable": "Globally enabled (external)",
   "openSet": "Remote open set (global selection)",

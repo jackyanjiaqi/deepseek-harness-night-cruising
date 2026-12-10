@@ -44,10 +44,10 @@
 在 DSH 里打开 **Plugins → Add plugin**，填入：
 
 ```
-dsh-account-mesh@next
+dsh-account-mesh@0.2.3-alpha.4-20261210.1
 ```
 
-或者用 `plugin_manager` 的 `install_bundle`，target 同样填 `dsh-account-mesh@next`。
+或者用 `plugin_manager` 的 `install_bundle`，target 同样填 `dsh-account-mesh@0.2.3-alpha.4-20261210.1`。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
 
 两个平台的原生加速模块随包安装（`native/` 里按平台命名），宿主只加载与本机匹配的那一个。缺少本机产物时会自动退回 JSONL 分段传输，连接与保险柜不受影响。
 

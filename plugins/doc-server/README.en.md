@@ -34,10 +34,10 @@ It is a faithful replica of `cmd_tools/doc-server` (same `lib/`, `public/`, `/ra
 In DSH open **Plugins → Add plugin** and enter:
 
 ```
-dsh-doc-server@next
+dsh-doc-server@0.2.3-alpha.4-20261210.1
 ```
 
-Or use `plugin_manager`'s `install_bundle` with `dsh-doc-server@next`. Refresh the page after installing.
+Or use `plugin_manager`'s `install_bundle` with `dsh-doc-server@0.2.3-alpha.4-20261210.1`. Refresh the page after installing. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
 
 If you run Night Cruising and want the tab to switch automatically after a right-click locate, apply the conversation view-selection patch from the repository (`patches/deepseek-harness/0.2.2-rc.5/011-view-selection.patch`). Without it, locate and jump still update the URL — you just click the tab yourself.
 

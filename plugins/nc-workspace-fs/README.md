@@ -9,6 +9,22 @@ Night Cruising 侧栏目录树需要三件 DSH 没有开放给浏览器的事：
 | `/nc-ws-fs/api/mkdir` | POST | `{ root, path, name }` 建子目录 |
 | `/nc-ws-fs/api/remove` | POST | `{ root, path, confirm?, token? }` 删目录（递归） |
 
+## 安装
+
+在 DSH 里打开 **Plugins → Add plugin**，填入 `dsh-nc-workspace-fs@0.2.3-alpha.4-20261210.1`；或用 `plugin_manager` 的 `install_bundle`，target 同上。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
+
+目录树的客户端半边随 Night Cruising 补丁提供（`010-workspace-directory-tree` 与 `012-workspace-directory-fs`）。原版 DSH 上路由可用，但没有人调用。
+
+## 目录树看起来是空的
+
+客户端桥在探测失败时**静默降级**：没装本插件时 `available()` 返回 false，目录菜单隐藏动作，统一树只剩工作区行。按顺序查：
+
+1. 插件已安装并启用；
+2. `GET /nc-ws-fs/api/health` 返回 `{ ok: true, version }`；
+3. 该目录确实在磁盘上。
+
+本桥不读忽略文件，`.gitignore` 不是原因。
+
 ## 为什么需要它
 
 DSH 0.2.3 现有的浏览器可达能力都差一截：
@@ -45,7 +61,7 @@ DSH 0.2.3 现有的浏览器可达能力都差一截：
 ## 安装
 
 ```sh
-dsh plugin add dsh-nc-workspace-fs@next
+dsh plugin add dsh-nc-workspace-fs@0.2.3-alpha.4-20261210.1
 ```
 
 ## 在「设置 → 插件」里怎么认

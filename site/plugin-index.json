@@ -5,27 +5,48 @@
     "zh": "夜间巡航插件精选"
   },
   "description": {
-    "en": "Plugins maintained by Night Cruising for DeepSeek Harness: same-account remote mesh, in-session docs, and phone approvals. Independent, standard-DSH compatible, available on npm.",
-    "zh": "夜间巡航为 DeepSeek Harness 维护的插件：主账号互联、会话内文档服务、手机远程审批。均可独立使用、兼容标准 DSH，已发布到 npm。"
+    "en": "Plugins maintained by Night Cruising for DeepSeek Harness: same-account remote mesh, subaccount mesh, in-session docs, phone approvals, a gated local command library, and the workspace directory bridge. Independent, standard-DSH compatible, available on npm.",
+    "zh": "夜间巡航为 DeepSeek Harness 维护的插件：主账号互联、子账号互联、会话内文档服务、手机远程审批、本地指令库与工作区目录桥。均可独立使用、兼容标准 DSH，已发布到 npm。"
   },
   "metadata": {
     "categories": {
       "mesh": {
-        "title": { "en": "Mesh & Remote", "zh": "互联与远程" }
+        "title": {
+          "en": "Mesh & Remote",
+          "zh": "互联与远程"
+        }
       },
       "docs": {
-        "title": { "en": "Docs & Knowledge", "zh": "文档与知识" }
+        "title": {
+          "en": "Docs & Knowledge",
+          "zh": "文档与知识"
+        }
       },
       "approval": {
-        "title": { "en": "Approval & Security", "zh": "审批与安全" }
+        "title": {
+          "en": "Approval & Security",
+          "zh": "审批与安全"
+        }
+      },
+      "workspace": {
+        "title": {
+          "en": "Workspace & Files",
+          "zh": "工作区与文件"
+        }
       }
     },
     "labels": {
       "featured": {
-        "title": { "en": "Featured", "zh": "精选" }
+        "title": {
+          "en": "Featured",
+          "zh": "精选"
+        }
       },
       "night-cruising": {
-        "title": { "en": "Night Cruising", "zh": "夜间巡航" }
+        "title": {
+          "en": "Night Cruising",
+          "zh": "夜间巡航"
+        }
       }
     }
   },
@@ -48,15 +69,117 @@
       },
       "metadata": {
         "category": "mesh",
-        "keywords": ["mesh", "account", "remote", "webrtc", "tailscale", "jlc", "identity"],
-        "labels": ["featured", "night-cruising"]
+        "keywords": [
+          "mesh",
+          "account",
+          "remote",
+          "webrtc",
+          "tailscale",
+          "jlc",
+          "identity"
+        ],
+        "labels": [
+          "featured",
+          "night-cruising"
+        ]
       },
       "versions": [
         {
-          "version": "0.1.0-rc.27",
-          "publishTimestamp": 1796056848,
-          "source": { "type": "npm" },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "version": "0.2.3-alpha.4-20261210.1",
+          "publishTimestamp": 1796889916,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.2.3-alpha.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-phone-subaccount-mesh",
+      "title": {
+        "en": "Subaccount Mesh · Independent subaccounts",
+        "zh": "子账号互联 · Subaccount Mesh"
+      },
+      "description": {
+        "en": "Independent subaccount identity: sign in at a subaccount platform site, discover the other devices of the same account, exchange end-to-end encrypted messages over WebRTC or the encrypted relay, and issue or claim event tickets. Entry under Settings → Subaccount mesh, plus the Subaccount tickets panel.",
+        "zh": "子账号独立身份：在子账号平台站点登录、发现同账号的其他设备，经 WebRTC 直连或加密中继收发端到端加密消息，并可签发与领取活动门票。入口在「设置 → 子账号互联」与侧栏「子账号签票」。"
+      },
+      "author": "jackyanjiaqi",
+      "homepage": "https://deepseek-harness.partyplay.top/plugins.html",
+      "repository": {
+        "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising",
+        "directory": "plugins/phone-subaccount-mesh"
+      },
+      "metadata": {
+        "category": "mesh",
+        "keywords": [
+          "mesh",
+          "subaccount",
+          "identity",
+          "messaging",
+          "webrtc",
+          "relay",
+          "tickets"
+        ],
+        "labels": [
+          "night-cruising"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.2.3-alpha.4-20261210.1",
+          "publishTimestamp": 1796889536,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.2.3-alpha.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-mesh-safe-command",
+      "title": {
+        "en": "Mesh Safe Command · Gated local commands",
+        "zh": "本地指令库 · Mesh Safe Command"
+      },
+      "description": {
+        "en": "A local quick-reply and command library that trusted mesh peers may invoke with one-time messageid codes, behind pre-embedded policy gates, rate caps and an append-only invocation audit. The mesh stays read-only; only commands you explicitly open to remotes can fire.",
+        "zh": "本地快捷回复与指令库：已信任的互联对端凭一次性 messageid 调用，前置策略门、频率上限与只追加的调用案底。互联本身仍为只读，只有你显式开放给远端的指令才会被触发。"
+      },
+      "author": "jackyanjiaqi",
+      "homepage": "https://deepseek-harness.partyplay.top/plugins.html",
+      "repository": {
+        "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising",
+        "directory": "plugins/mesh-safe-command"
+      },
+      "metadata": {
+        "category": "mesh",
+        "keywords": [
+          "mesh",
+          "command",
+          "policy",
+          "audit",
+          "messageid",
+          "remote"
+        ],
+        "labels": [
+          "night-cruising"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.2.3-alpha.4-20261210.1",
+          "publishTimestamp": 1796889520,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.2.3-alpha.4"
+          }
         }
       ]
     },
@@ -78,15 +201,29 @@
       },
       "metadata": {
         "category": "docs",
-        "keywords": ["docs", "markdown", "mermaid", "catalog", "workspace", "knowledge"],
-        "labels": ["featured", "night-cruising"]
+        "keywords": [
+          "docs",
+          "markdown",
+          "mermaid",
+          "catalog",
+          "workspace",
+          "knowledge"
+        ],
+        "labels": [
+          "featured",
+          "night-cruising"
+        ]
       },
       "versions": [
         {
-          "version": "0.1.2",
-          "publishTimestamp": 1796056867,
-          "source": { "type": "npm" },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "version": "0.2.3-alpha.4-20261210.1",
+          "publishTimestamp": 1796889829,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.2.3-alpha.4"
+          }
         }
       ]
     },
@@ -97,8 +234,8 @@
         "zh": "手机远程审批 · Phone Approval"
       },
       "description": {
-        "en": "Relay DSH blocking approvals to a paired phone over a dedicated HTTP channel: long-poll + system notifications, tap to open the approval page, then allow once / reject. The phone decision settles through the same pending-approval path; fail-closed, no auto-approve, no approval timer.",
-        "zh": "把 dsh 的阻塞式审批通过独立 HTTP 通道转发到已配对手机：长轮询 + 系统通知，点通知直达审批页，可「本次允许 / 拒绝」。手机决定经同一条 pending 结算路径应用回 dsh；fail-closed，没有自动同意、没有审批等待计时器。"
+        "en": "Relay DSH blocking approvals to a paired phone over a dedicated signed HTTP channel: long-poll + system notifications, tap to open the approval page, then allow once / reject. The phone decision settles through the same pending-approval path; fail-closed, no auto-approve, no approval timer.",
+        "zh": "把 dsh 的阻塞式审批通过独立签名 HTTP 通道转发到已配对手机：长轮询 + 系统通知，点通知直达审批页，可「本次允许 / 拒绝」。手机决定经同一条 pending 结算路径应用回 dsh；fail-closed，没有自动同意、没有审批等待计时器。"
       },
       "author": "jackyanjiaqi",
       "homepage": "https://deepseek-harness.partyplay.top/plugins.html",
@@ -108,15 +245,71 @@
       },
       "metadata": {
         "category": "approval",
-        "keywords": ["approval", "phone", "notification", "security", "long-poll", "mobile"],
-        "labels": ["featured", "night-cruising"]
+        "keywords": [
+          "approval",
+          "phone",
+          "notification",
+          "security",
+          "long-poll",
+          "mobile"
+        ],
+        "labels": [
+          "featured",
+          "night-cruising"
+        ]
       },
       "versions": [
         {
-          "version": "0.1.0-rc.9",
-          "publishTimestamp": 1796056870,
-          "source": { "type": "npm" },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "version": "0.2.3-alpha.4-20261210.1",
+          "publishTimestamp": 1796889840,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.2.3-alpha.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-nc-workspace-fs",
+      "title": {
+        "en": "Workspace Directory Bridge · Sidebar tree",
+        "zh": "工作区目录桥 · Workspace Directory Bridge"
+      },
+      "description": {
+        "en": "Filesystem routes behind the sidebar's full directory tree: list a directory including files, create a subdirectory, remove a subdirectory. Loopback same-origin routes only, with a one-time confirmation token for non-empty removals; the official packages stay unmodified.",
+        "zh": "侧栏完整目录树的文件系统通道：列目录（含文件）、建子目录、删子目录。仅回环同源路由，非空删除需一次性确认令牌；官方包不改动。"
+      },
+      "author": "jackyanjiaqi",
+      "homepage": "https://deepseek-harness.partyplay.top/plugins.html",
+      "repository": {
+        "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising",
+        "directory": "plugins/nc-workspace-fs"
+      },
+      "metadata": {
+        "category": "workspace",
+        "keywords": [
+          "workspace",
+          "filesystem",
+          "sidebar",
+          "directory",
+          "night-cruising"
+        ],
+        "labels": [
+          "night-cruising"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.2.3-alpha.4-20261210.1",
+          "publishTimestamp": 1796889628,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.2.3-alpha.4"
+          }
         }
       ]
     }

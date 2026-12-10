@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Phone approvals",
+    "description": "Relays blocking DSH approvals to a paired phone over a signed LAN/Tailscale channel; the phone's decision settles the same pending interaction a desktop click does. Open Settings → Phone approval channel for the 6-digit approval code and channel address. With no phone paired, behaviour is unchanged."
+  }
+}

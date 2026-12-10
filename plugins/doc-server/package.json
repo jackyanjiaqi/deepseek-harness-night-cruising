@@ -1,9 +1,6 @@
 {
   "name": "dsh-doc-server",
-  "version": "0.1.2",
-  "publishConfig": {
-    "tag": "next"
-  },
+  "version": "0.2.3-alpha.4-20261210.1",
   "description": "Per-session document service: a faithful cmd_tools/doc-server runner with a Conversation View tab, workspace-file locate menus, settings roster, and agent links.",
   "license": "MIT",
   "author": "deepseek-harness-night-cruising",
@@ -14,8 +11,20 @@
     "deepseek-harness",
     "doc-server",
     "documentation",
-    "markdown"
+    "markdown",
+    "mermaid",
+    "knowledge-graph",
+    "document-service"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackyanjiaqi/deepseek-harness-night-cruising.git",
+    "directory": "plugins/doc-server"
+  },
+  "bugs": {
+    "url": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/issues"
+  },
+  "homepage": "https://github.com/jackyanjiaqi/deepseek-harness-night-cruising/tree/main/plugins/doc-server",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -32,7 +41,8 @@
     "docs",
     "icon.svg",
     "README.md",
-    "README.en.md"
+    "README.en.md",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {
@@ -53,7 +63,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.5"
+    "dsh": "^0.2.3-alpha.4"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
