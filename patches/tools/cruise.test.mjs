@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { nativeTarget } from './release.mjs'
@@ -17,7 +17,13 @@ const work = prepare()
 
 test('patches reproduce in a separate checkout of the pinned gitlink', () => {
   assert.equal(prepare(), work)
-  assert.ok(run('git', ['ls-files', '-s', settings.library]).startsWith('160000 ' + base + ' '))
+  const parent = run('git', ['rev-parse', '--show-superproject-working-tree'], upstream)
+  if (parent) {
+    assert.equal(parent, dirname(upstream))
+    assert.ok(run('git', ['ls-files', '-s', '--', basename(upstream)], parent).startsWith('160000 ' + base + ' '))
+  } else {
+    assert.equal(run('git', ['rev-parse', base + '^{commit}'], upstream), base)
+  }
   assert.equal(run('git', ['rev-parse', 'HEAD'], work), base)
   assert.equal(sourceStatus(), initialStatus)
   assert.equal(run('git', ['write-tree'], work), readFileSync(join(work, '.git/night-tree'), 'utf8'))
@@ -47,13 +53,18 @@ test('the renderer ships an original, playable PCM loop and a bridge panorama', 
   assert.ok(statSync(join(assetDir, 'night-ride.jpg')).size > 10000)
 })
 
-test('the shared deadline and idle watchdog wait for the caller even after the requested duration', () => {
-  run(process.execPath, ['--disable-warning=ExperimentalWarning', '--experimental-transform-types', '--input-type=module', '-e', `
+test('a disabled operation deadline and the idle watchdog respect manual cancellation', () => {
+  const loader = process.allowedNodeEnvironmentFlags.has('--experimental-transform-types')
+    ? ['--experimental-transform-types']
+    : ['--import', import.meta.resolve('tsx')]
+  run(process.execPath, ['--disable-warning=ExperimentalWarning', ...loader, '--input-type=module', '-e', `
     import assert from 'node:assert/strict'
     import { setTimeout as wait } from 'node:timers/promises'
-    import { deadline, idleWatchdog } from './packages/util/timeout/src/index.ts'
+    import { configureTimeouts, deadline, idleWatchdog, resolveTimeout } from './packages/util/timeout/src/index.ts'
+    assert.equal(resolveTimeout('BASH_TIMEOUT', 1).ms, 1)
+    configureTimeouts({ 'tool.bash': 0 })
     const controller = new AbortController()
-    const call = deadline(controller.signal, 1, 'test')
+    const call = deadline(controller.signal, 1, 'BASH_TIMEOUT')
     const idle = idleWatchdog(controller.signal, 1, 'idle')
     const next = await idle.next((async function* () { await wait(15); yield 42 })())
     assert.equal(next.value, 42)

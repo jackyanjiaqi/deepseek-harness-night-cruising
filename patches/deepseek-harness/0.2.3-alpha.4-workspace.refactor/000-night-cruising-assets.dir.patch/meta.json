@@ -8,5 +8,11 @@
   ],
   "deleted": [],
   "modes": {},
-  "before": {}
+  "before": {},
+  "sharedMedia": {
+    "apps/desktop/renderer/assets/night-ride.jpg": "1d4b0f3bb095e0507fb54e3266bf83cfca00475879706959ff1d3fd574e7aba4",
+    "apps/desktop/resources/icon-linux-512.png": "28c53e04de0d7d0acdfad082855466c4a7a1cdc9fae53e9722fa77dea249a4b8",
+    "apps/web/src/night-cruising.wav": "ee9432e84667bcfd3bb42ae2c87f5d9b0ac74c60793ae2257af44b3228092187",
+    "apps/web/src/night-ride.jpg": "1d4b0f3bb095e0507fb54e3266bf83cfca00475879706959ff1d3fd574e7aba4"
+  }
 }

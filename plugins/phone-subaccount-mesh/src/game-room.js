@@ -18,7 +18,7 @@ async function json(req){
 }
 export class GameRoom {
   constructor(client,roomId){
-    this.client=client;this.roomId=roomId;this.sessions=new Map();this.chats=[];this.table=new CardTable()
+    this.client=client;this.roomId=roomId;this.sessions=new Map();this.handshakes=0;this.chats=[];this.table=new CardTable()
   }
   state(){
     return {activityId:this.activityId,version:this.version,roomId:this.roomId,origin:this.origin,epoch:this.epoch,
@@ -144,13 +144,18 @@ export class GameRoom {
         ticket.manifestDigest!==this.manifestDigest)throw problem(403,'room-deployment-mismatch')
     const ticketId=ticket.ticketId
     if(typeof ticketId!=='string'|| !/^ticket_[\w-]{36}$/.test(ticketId)||typeof clientPub!=='string'|| !/^[\w-]{87}$/.test(clientPub))throw problem(400,'invalid-challenge')
-    if([...this.sessions.values()].filter(s=>!s.pass).length>=1000)throw problem(503,'room-busy')
-    const pair=await exchangeKey()
-    const nonce=randomBytes(32).toString('base64url'),until=Math.floor(Date.now()/1000)+60
-    const hello={access:'ticket-first/v1',manifestDigest:this.manifestDigest,ticketId,clientPub,serverPub:pair.pub,epoch:this.epoch,certHash:this.identity.certHash,nonce,until}
-    const key=await sessionKey(pair.privateKey,clientPub,hello)
-    this.sessions.set(nonce,{key,ticketId,until:until*1000,seq:0})
-    return {hello,roomSig:this.identity.sign('room/hello/v1',hello)}
+    // Reserve before the asynchronous exchange so concurrent handshakes cannot all grab the last slot.
+    if(this.handshakes+[...this.sessions.values()].filter(s=>!s.pass).length>=1000)throw problem(503,'room-busy')
+    this.handshakes++
+    try{
+      const pair=await exchangeKey()
+      const nonce=randomBytes(32).toString('base64url'),until=Math.floor(Date.now()/1000)+60
+      const hello={access:'ticket-first/v1',manifestDigest:this.manifestDigest,ticketId,clientPub,serverPub:pair.pub,epoch:this.epoch,certHash:this.identity.certHash,nonce,until}
+      const key=await sessionKey(pair.privateKey,clientPub,hello)
+      if(this.closed || this.suspended || ticket.epoch!==this.epoch)throw problem(409,'room-offline')
+      this.sessions.set(nonce,{key,ticketId,until:until*1000,seq:0})
+      return {hello,roomSig:this.identity.sign('room/hello/v1',hello)}
+    }finally{this.handshakes--}
   }
   async frame(f,carrier){
     const s=this.sessions.get(f.nonce)
@@ -207,11 +212,13 @@ export class GameRoom {
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors "+platform+"; form-action 'none'")
     try{
-      if(!this.closed && !this.epoch && this.probeDeployment && req.method==='POST' && req.url==='/room-recheck'){
+      if(!this.closed && !this.suspended && this.probeDeployment && req.method==='POST' && req.url==='/room-recheck'){
         const input=await json(req)
         const record=verifyPlatformRecord(input,this.client.config.pin,'dsh-room-probe','room/recheck')
-        if(record.exp*1000<=Date.now() || record.activityId!==this.activityId || record.tableVersion!==this.table.version ||
+        if(record.exp*1000<=Date.now() || record.activityId!==this.activityId ||
+          (this.epoch?record.epoch!==this.epoch:record.epoch!=null) ||
           record.digest!==sha(canonical(this.probeDeployment)))throw problem(403,'room-recheck-failed')
+        if(record.tableVersion!==this.table.version)throw problem(409,'room-table-changed')
         res.setHeader('content-type','application/json')
         res.end(JSON.stringify({sig:this.identity.sign('room/recheck/v1',input)}));return
       }

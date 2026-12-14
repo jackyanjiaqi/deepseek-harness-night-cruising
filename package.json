@@ -53,6 +53,7 @@
   },
   "devDependencies": {
     "qiniu": "7.15.2",
-    "semver": "7.8.6"
+    "semver": "7.8.6",
+    "tsx": "^4.23.16"
   }
 }

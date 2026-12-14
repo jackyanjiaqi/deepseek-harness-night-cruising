@@ -1,19 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readFile, readdir, copyFile, rename, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import semver from 'semver'
+import { patchSet } from '../patches/tools/series.mjs'
 
 export const root = fileURLToPath(new URL('../', import.meta.url))
 export const site = join(root, 'site')
 export const catalogKey = 'data/releases.json'
 const githubRepository = 'jackyanjiaqi/deepseek-harness-night-cruising'
-// 首页底图由 000-night-cruising-assets.dir.patch 提供（目录改名后这里同步修正）。
-const hero =
-  'patches/deepseek-harness/0.2.2-rc.5/000-night-cruising-assets.dir.patch/files/apps/web/src/night-ride.jpg'
 const dist = join(root, 'dist')
 
 export async function config() {
@@ -238,10 +235,14 @@ export async function deriveHeroAssets(heroPath) {
   }
 }
 export async function prepareSite() {
+  // Follow the active patch series, including its pinned shared-media-assets source.
+  const hero = [...patchSet().patches.values()].flatMap(unit => unit.files ?? [])
+    .findLast(entry => entry.path === 'apps/web/src/night-ride.jpg')?.file
+  if (!hero) throw Error('当前补丁版本缺少官网底图 night-ride.jpg')
   await mkdir(join(site, 'assets'), { recursive: true })
-  await copyFile(join(root, hero), join(site, 'assets/night-ride.jpg'))
+  await copyFile(hero, join(site, 'assets/night-ride.jpg'))
   // 首页轮播底图与轮播瓷砖由同一张源图派生；源图存在时才重新生成，避免预览因派生图缺文件失败。
-  if (existsSync(join(root, hero))) await deriveHeroAssets(join(root, hero))
+  await deriveHeroAssets(hero)
   return JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version
 }
 export async function writeCatalog(data) {

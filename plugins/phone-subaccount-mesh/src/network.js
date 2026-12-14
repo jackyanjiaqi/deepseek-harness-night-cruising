@@ -1,3 +1,4 @@
+import {attachTunnel} from './room-tunnel.js'
 import {GameRoom} from './game-room.js'
 import { WorkspaceReads } from './workspaces.js'
 import {WebSocket} from 'undici'
@@ -95,6 +96,14 @@ export class NetworkClient {
       await this.api('/account/room-updates/ack',{ticketId:ticket.ticketId,version:ticket.version})
       this.roomUpdate='门票已更新 · '+ticket.roomId
     }
+    const incoming=await this.api('/account/prechecks').catch(()=>null)
+    const last=incoming?.items?.[0]
+    if(last && last.id!==this.latestCheck){
+      this.latestCheck=last.id
+      const text={'precheck/pass':'预检通过，可按票面时间入场','precheck/deferred':'活动延期，等待复检',
+        'precheck/pending':'预检待人工核对','precheck/closed':'活动已关闭，请查看门票记录'}[last.kind]
+      if(text)this.roomUpdate=text+' · '+last.ticketId
+    }
   }
   async start() {
     if (this.stopped) throw problem(503,'mesh-stopped')
@@ -119,10 +128,13 @@ export class NetworkClient {
         try {
           const frame = JSON.parse(data)
           if (this.presence) {
+            if (frame.type === 'room-tunnel')attachTunnel(this,frame)
             if (frame.type === 'room-updated')this.enqueue(()=>this.syncRoomUpdates())
             if (frame.type === 'peers-changed') this.enqueue(()=>this.connectOwnDevices())
-            if (frame.type === 'ticket-challenge') {
+            if (frame.type === 'ticket-challenge' || frame.type === 'precheck-request') {
               const {subject,requestId}=frame
+              if(frame.type==='precheck-request' && (!this.room?.epoch || this.room.epoch!==subject?.epoch ||
+                this.room.activityId!==subject?.activityId || this.room.roomId!==subject?.roomId))return
               if(subject?.roomAccountId===this.id.subId && subject.domainId===this.id.domainId && subject.hostDevice===this.id.devicePub &&
                   typeof requestId==='string' && typeof subject.ticketId==='string') {
                 const nonce=randomBytes(32).toString('base64url')
@@ -207,6 +219,7 @@ export class NetworkClient {
     return entry?.link
   }
   makeLink(peer) {
+    if (this.stopped || !this.presence) throw problem(503,'mesh-offline')
     const link = new DirectLink(peer.peerId,this.iceServers || [],packet=>{
       if (this.presence && this.direct(peer) === link) this.relay(peer,packet)
     },raw=>this.enqueue(async()=>{

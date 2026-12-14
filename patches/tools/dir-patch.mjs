@@ -1,7 +1,8 @@
 // Directory patches use the same meta.json and files/ layout as patches/tools/v6.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { chmodSync, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 function git(repo, args, options = {}) {
   return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', ...options }).trimEnd()
@@ -13,11 +14,26 @@ function checkPath(path) {
     throw Error('无效的目录补丁路径：' + path)
 }
 
+const theme = resolve(import.meta.dirname, '../../../shared-media-assets/theme')
+
+// A standalone checkout keeps its original assets. Both layouts must replay the same bytes.
+export function patchFile(dir, path, sharedMedia = {}, themeDir = theme) {
+  checkPath(path)
+  const pinned = Object.hasOwn(sharedMedia, path)
+  const file = pinned && lstatSync(themeDir, { throwIfNoEntry: false })
+    ? join(themeDir, basename(path))
+    : join(dir, 'files', path)
+  if (!lstatSync(file).isFile() || realpathSync(file) !== file) throw Error('缺少普通文件：' + file)
+  if (pinned && createHash('sha256').update(readFileSync(file)).digest('hex') !== sharedMedia[path])
+    throw Error('共享媒体 SHA-256 与该版本不符：' + file)
+  return file
+}
+
 export function readDirPatch(dir, hash) {
   const meta = join(dir, 'meta.json')
   if (!lstatSync(meta).isFile()) throw Error('缺少普通文件 ' + meta)
   const bytes = readFileSync(meta)
-  const { type, added, deleted, modes = {}, before = {} } = JSON.parse(bytes)
+  const { type, added, deleted, modes = {}, before = {}, sharedMedia = {} } = JSON.parse(bytes)
   if (type !== 'dir-patch') throw Error('无效的目录补丁：' + dir)
   for (const paths of [added, deleted]) {
     if (!Array.isArray(paths) || paths.length !== new Set(paths).size) throw Error('无效的目录补丁清单：' + dir)
@@ -25,8 +41,7 @@ export function readDirPatch(dir, hash) {
   }
   hash?.update(bytes)
   const files = added.map(path => {
-    const file = join(dir, 'files', path)
-    if (!lstatSync(file).isFile() || realpathSync(file) !== file) throw Error('缺少普通文件：' + file)
+    const file = patchFile(dir, path, sharedMedia)
     const mode = Object.hasOwn(modes, path) ? modes[path] : '100644'
     if (!['100644', '100755', '120000', '160000'].includes(mode)) throw Error('无效的文件模式：' + path)
     const oid = mode === '160000' ? readFileSync(file, 'utf8').trim() : git(dir, ['hash-object', '--no-filters', '--', file])

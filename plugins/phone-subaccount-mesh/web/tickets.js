@@ -98,8 +98,8 @@ async function refresh(){
   issueTicket.hidden=!a?.online
   currentRoom=a?.room
   const review=currentRoom?.officialReview,reviewLine=el('official-review')
-  reviewLine.hidden=!review
-  reviewLine.textContent=review?'本次发布的官方审核'+(review.passed?'已通过':'未通过')+' · '+new Date(review.decidedAt).toLocaleString():''
+  reviewLine.hidden=!currentRoom
+  reviewLine.textContent=review?'本次发布的官方审核'+(review.passed?'已通过':'未通过')+' · '+new Date(review.decidedAt).toLocaleString():'本次发布待官方审核'
   const peerId=a && a.subId+'/'+a.devicePub
   const key=JSON.stringify([state.platform,a?.subId,peerId,currentRoom?.activityId])
   if(subjectKey!==key){

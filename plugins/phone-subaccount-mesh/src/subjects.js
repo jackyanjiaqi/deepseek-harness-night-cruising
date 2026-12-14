@@ -2,7 +2,7 @@ import { createHash, createPublicKey } from 'node:crypto'
 import { chmodSync, closeSync, openSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 
-const roles = new Set(['member', 'tester', 'cohost'])
+const roles = new Set(['member', 'tester', 'cohost', 'official'])
 const integer = (n) => Number.isSafeInteger(n) && n >= 0
 const validState = (s) => s === 'active' || s === 'revoked'
 const error = (code) => Object.assign(new Error(code), { code })

@@ -9,6 +9,14 @@ try {
 } catch {}
 export const rtcAvailable = Boolean(native?.PeerConnection)
 
+// Only isolated acceptance processes may tear down the shared native addon.
+const closing = new Set()
+export async function drainTestLinks() {
+  while (closing.size) await Promise.all([...closing])
+  await new Promise(done=>setImmediate(done))
+  native?.cleanup()
+}
+
 export class DirectLink {
   constructor(id,iceServers,signal,receive,label='subaccount-v1') {
     this.label=label
@@ -20,7 +28,14 @@ export class DirectLink {
     this.candidates = []
   }
   attach(channel) {
-    if (this.channel || channel.getLabel() !== this.label) { channel.close(); return }
+    const finished = Promise.withResolvers()
+    closing.add(finished.promise)
+    channel.onClosed(()=>{
+      closing.delete(finished.promise)
+      finished.resolve()
+      if (channel === this.channel) this.close()
+    })
+    if (this.closed || this.channel || channel.getLabel() !== this.label) { channel.close(); return }
     this.channel = channel
     channel.onMessage(msg => { if (typeof msg === 'string') this.receive(msg) })
     channel.onError(()=>this.close())
@@ -40,7 +55,7 @@ export class DirectLink {
   close() {
     if (this.closed) return
     this.closed = true
-    this.channel?.close()
+    if (this.channel) this.channel.close()
     this.pc.close()
   }
 }
