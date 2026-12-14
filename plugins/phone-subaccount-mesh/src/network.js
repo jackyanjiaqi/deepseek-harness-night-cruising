@@ -1,3 +1,4 @@
+import {startPublisher} from './room-gateway.js'
 import {attachTunnel} from './room-tunnel.js'
 import {GameRoom} from './game-room.js'
 import { WorkspaceReads } from './workspaces.js'
@@ -44,12 +45,13 @@ export class NetworkClient {
       roomUpdate:this.roomUpdate,room:this.room?.epoch?this.room.state():null,webRTC:rtcAvailable,inbox:[...this.inbox],directPeers:[...this.links].filter(([,v])=>v.link.ready).map(([id])=>id)}
   }
   async openRoom(roomId,origin,options={}) {
+    if(this.publisher && origin && origin!==this.publisher.origin)throw problem(409,'room-address-changed')
     if(options.move && this.room?.epoch){
       const current=this.room
       if(current.roomId!==roomId || options.activityId!==current.activityId || options.expectedEpoch!==current.epoch || this.candidate)throw problem(409,'room-reconnected')
       const candidate=new GameRoom(this,roomId);this.candidate=candidate
       const target=new URL(origin || current.origin)
-      const samePort=Number(process.env.NC_ROOM_PORT??(target.port||443))===current.probeDeployment.listenPort
+      const samePort=!!this.publisher || Number(process.env.NC_ROOM_PORT??(target.port||443))===current.probeDeployment.listenPort
       try{
         if(samePort)await current.suspendListener()
         const result=await candidate.start(origin,options)
@@ -67,11 +69,30 @@ export class NetworkClient {
     if(this.room)throw problem(409,'room-already-open')
     const room=new GameRoom(this,roomId)
     this.room=room
-    try{return await room.start(origin,options)}catch(err){await room.stop().catch(()=>{});if(this.room===room)this.room=null;throw err}
+    try{
+      if(process.env.NC_ROOM_GATEWAY_BIN){
+        const gateway=await startPublisher(this,roomId,process.env.NC_ROOM_GATEWAY_BIN)
+        if(this.room!==room || this.stopped || (origin && origin!==gateway.origin)){
+          await gateway.stop()
+          throw problem(409,'room-address-changed')
+        }
+        this.publisher=gateway
+        origin=gateway.origin
+      }
+      const result=await room.start(origin,options)
+      if(this.room!==room || this.publisher?.exited)throw problem(409,'room-offline')
+      this.publisher?.activate()
+      return result
+    }catch(err){
+      if(this.room===room)await this.closeRoom().catch(()=>{})
+      else await room.stop().catch(()=>{})
+      throw err
+    }
   }
   async closeRoom(reason){
-    const room=this.room;this.room=null
-    if(room)await room.stop(reason)
+    const room=this.room,publisher=this.publisher
+    this.room=null;this.publisher=null
+    await Promise.all([room?.stop(reason),publisher?.stop()])
     return {ok:true}
   }
   async offerPretest(input) {

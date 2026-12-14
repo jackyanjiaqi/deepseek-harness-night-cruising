@@ -78,8 +78,8 @@ export class GameRoom {
     this.manifest=Object.fromEntries([...this.files].map(([route,bytes])=>[route,sha(bytes)]))
     this.manifestDigest=sha(canonical(this.manifest))
     this.server=https.createServer({cert:this.identity.cert,key:this.identity.key,minVersion:'TLSv1.2'},(req,res)=>this.serve(req,res))
-    const bind=process.env.NC_ROOM_BIND || saved?.deployment.bind || (external && !['localhost','127.0.0.1','::1'].includes(host)?(host.includes(':')?'::':'0.0.0.0'):'127.0.0.1')
-    const port=Number(process.env.NC_ROOM_PORT ?? (saved?.deployment.listenPort && !options.move?saved.deployment.listenPort:external?(new URL(external).port||443):0))
+    const bind=this.client.publisher?'127.0.0.1':process.env.NC_ROOM_BIND || saved?.deployment.bind || (external && !['localhost','127.0.0.1','::1'].includes(host)?(host.includes(':')?'::':'0.0.0.0'):'127.0.0.1')
+    const port=this.client.publisher?.local??Number(process.env.NC_ROOM_PORT ?? (saved?.deployment.listenPort && !options.move?saved.deployment.listenPort:external?(new URL(external).port||443):0))
     if(this.closed)throw problem(409,'room-offline')
     await new Promise((resolve,reject)=>{this.server.once('error',reject);this.server.listen(port,bind,resolve)})
     const alias=new URL(this.client.config.origin).hostname==='localhost'?'127.0.0.1':'localhost'

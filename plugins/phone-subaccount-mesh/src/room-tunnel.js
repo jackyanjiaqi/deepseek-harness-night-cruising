@@ -1,5 +1,6 @@
 import {connect} from 'node:net'
-import {WebSocket} from 'undici'
+import {WebSocket,createWebSocketStream} from 'ws'
+import {pipeline} from 'node:stream'
 
 // Pair only with the HTTPS server owned by the active game. The platform cannot
 // supply a host, port, key or file path, and the inner TLS stream remains intact.
@@ -13,27 +14,32 @@ export function attachTunnel(client,frame){
   if(url.protocol==='https:')url.protocol='wss:'
   else if(url.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))url.protocol='ws:'
   else return
-  const remote=new WebSocket(url,{dispatcher:client.config.dispatcher})
-  remote.binaryType='arraybuffer'
+  const remote=new WebSocket(url,{ca:client.config.settings?.tlsCertificate||undefined,
+    rejectUnauthorized:true,perMessageDeflate:false,maxPayload:128*1024,handshakeTimeout:5000})
+  const active=()=>room===client.room && !room.closed && !room.suspended && room.epoch===frame.epoch &&
+    room.server.address()?.port===endpoint.port
   let stream
-  const stop=()=>{clearTimeout(timer);stream?.destroy();remote.close()}
+  const stop=()=>{clearTimeout(timer);stream?.destroy();remote.terminate()}
   const timer=setTimeout(stop,5000).unref()
-  remote.onclose=remote.onerror=stop
-  remote.onopen=()=>{
-    if(room!==client.room || room.closed || room.suspended || room.epoch!==frame.epoch)return stop()
+  remote.on('error',stop).once('close',stop)
+  remote.once('open',()=>{
+    if(!active())return stop()
     stream=connect(endpoint.port,endpoint.family==='IPv6'?'::1':'127.0.0.1',()=>{
-      if(room!==client.room || room.closed || room.server.address()?.port!==endpoint.port || remote.readyState!==WebSocket.OPEN)return stop()
+      if(!active() || remote.readyState!==WebSocket.OPEN)return stop()
       clearTimeout(timer)
       remote.send(JSON.stringify({pair:frame.pair}))
+      const transport=createWebSocketStream(remote)
+      async function* chunks(source){
+        for await(const data of source){
+          if(!active())return
+          for(let i=0;i<data.length;i+=65536)yield data.subarray(i,i+65536)
+        }
+      }
+      // Both legs pause on backpressure. A slow reader cannot turn a large
+      // response into one websocket message or an unbounded write queue.
+      pipeline(stream,chunks,transport,stop)
+      pipeline(transport,chunks,stream,stop)
     })
-    stream.on('error',stop).on('close',stop)
-    stream.on('data',data=>{
-      if(remote.readyState!==WebSocket.OPEN || remote.bufferedAmount>1048576)return stop()
-      remote.send(data)
-    })
-  }
-  remote.onmessage=({data})=>{
-    if(!stream || !(data instanceof ArrayBuffer) || stream.writableLength>1048576 || client.room!==room || room.closed || room.suspended)return stop()
-    stream.write(Buffer.from(data))
-  }
+    stream.on('error',stop).once('close',stop)
+  })
 }

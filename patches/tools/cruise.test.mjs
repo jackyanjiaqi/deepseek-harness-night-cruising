@@ -13,17 +13,28 @@ const { base } = seriesLocation()
 const upstream = submodulePath(settings.library, base)
 const sourceStatus = () => run('git', ['status', '--porcelain'], upstream)
 const initialStatus = sourceStatus()
+const initialHead = run('git', ['rev-parse', 'HEAD'], upstream)
 const work = prepare()
 
-test('patches reproduce in a separate checkout of the pinned gitlink', () => {
+test('patches reproduce in a separate checkout of the pinned base without moving upstream', () => {
   assert.equal(prepare(), work)
   const parent = run('git', ['rev-parse', '--show-superproject-working-tree'], upstream)
   if (parent) {
     assert.equal(parent, dirname(upstream))
-    assert.ok(run('git', ['ls-files', '-s', '--', basename(upstream)], parent).startsWith('160000 ' + base + ' '))
-  } else {
-    assert.equal(run('git', ['rev-parse', base + '^{commit}'], upstream), base)
+    const entry = run('git', ['ls-files', '-s', '--', basename(upstream)], parent)
+    assert.match(entry, /^160000 [0-9a-f]{40} 0\t/)
+    const recorded = entry.split(' ')[1]
+    if (upstream === join(root, settings.library)) {
+      assert.equal(recorded, base)
+    } else {
+      // A sibling checkout in bundles tracks upstream releases independently.
+      // A fresh checkout of the recorded gitlink must still contain the base.
+      assert.equal(run('git', ['merge-base', base, recorded], upstream), base)
+    }
   }
+  assert.equal(run('git', ['rev-parse', base + '^{commit}'], upstream), base)
+  assert.equal(run('git', ['rev-parse', 'HEAD'], upstream), initialHead)
+  assert.notEqual(work, upstream)
   assert.equal(run('git', ['rev-parse', 'HEAD'], work), base)
   assert.equal(sourceStatus(), initialStatus)
   assert.equal(run('git', ['write-tree'], work), readFileSync(join(work, '.git/night-tree'), 'utf8'))

@@ -1,0 +1,241 @@
+diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
+index 6b8ec17..bd25f43 100644
+--- a/packages/core/agent-loop/src/agent.ts
++++ b/packages/core/agent-loop/src/agent.ts
+@@ -23,6 +23,7 @@ import {
+   LlmError,
+   createAssistantMessage,
+   createDeveloperMessage,
++  createSystemMessage,
+   errorChain,
+   markAgentLoopRequest,
+ } from '@deepseek-ai/dsh-llm'
+@@ -39,6 +40,7 @@ import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
+ import type { Context } from '@deepseek-ai/cordis'
+ import { ReactLoopInbox, type InboxProjectionState } from './inbox.ts'
+ import { RuntimeContextProjection } from './runtime-context.ts'
++import { toolCorrection } from './omlx-recovery.ts'
+ import { AssistantStreamAttempt } from './assistant-stream.ts'
+ 
+ /** Projected facts consumed by this driver; registration stays with the factory. */
+@@ -427,6 +429,8 @@ export class ReactLoopAgent implements Agent {
+     signal.throwIfAborted()
+ 
+     const { assembly } = decision
++    const rejectedCalls = new Set<string>()
++    let correction: string | undefined
+     let firstAttempt = true
+     while (true) {
+       const { config, preparedCall } = await this.prepareRequest(turn, step, decision.selection, signal)
+@@ -458,7 +462,7 @@ export class ReactLoopAgent implements Agent {
+         this.session.append('user/message', context, { surfaceOp: 'append' })
+       }
+       firstAttempt = false
+-      const request = this.buildRequest(config, preparedCall, assembly.tools, { turn, step }, startsRequestSeries, signal)
++      const request = this.buildRequest(config, preparedCall, assembly.tools, { turn, step }, startsRequestSeries, signal, correction)
+       const live = new AssistantStreamAttempt(
+         this.session.id,
+         ++this.assistantAttemptCounter,
+@@ -539,6 +543,13 @@ export class ReactLoopAgent implements Agent {
+             () => Promise.resolve<RequestErrorAction>(undefined),
+           )
+           signal.throwIfAborted()
++          if (finish.kind === 'error') {
++            const hint = toolCorrection(request, finish.failure, live.stream, rejectedCalls)
++            if (hint !== undefined) {
++              correction = hint
++              continue
++            }
++          }
+           if (action?.kind !== 'retry') {
+             throw LlmError.fromFailure(finish.failure)
+           }
+@@ -642,6 +653,7 @@ export class ReactLoopAgent implements Agent {
+     position: { turn: number; step: number },
+     startsRequestSeries: boolean,
+     signal: AbortSignal,
++    correction?: string,
+   ): GenerateOptions {
+     const { session } = this
+     const surfaceGeneration = session.surface.contentGeneration
+@@ -707,7 +719,13 @@ export class ReactLoopAgent implements Agent {
+ 
+     // canonicalHeader is shallow; append logs a detached snapshot, not these local values.
+     deepFreeze(header)
+-    const boundaryMessages = session.deriveMessages()
++    // A repair hint belongs only to this step. Preserve the original user
++    // message, request header and failed attempt in the durable session.
++    const history = session.deriveMessages()
++    const boundaryMessages = correction === undefined ? history : [
++      ...history,
++      createSystemMessage(correction),
++    ]
+     for (const message of boundaryMessages) {
+       if (this.frozenMessages.has(message)) continue
+       deepFreeze(message)
+diff --git a/packages/core/agent-loop/src/omlx-recovery.ts b/packages/core/agent-loop/src/omlx-recovery.ts
+new file mode 100644
+index 0000000..e6bc06e
+--- /dev/null
++++ b/packages/core/agent-loop/src/omlx-recovery.ts
+@@ -0,0 +1,48 @@
++import { expandAssistantStream, type AssistantStreamRecord, type GenerateOptions, type LlmFailure } from '@deepseek-ai/dsh-llm'
++
++// Only the release's terminal, pre-dispatch Responses error may trigger repair.
++// Neither rejected arguments nor provider-controlled prose become instructions.
++const hints = new Map([
++  ['orphan_parameter', 'The previous argument was outside a function call.'],
++  ['missing_close', 'The previous call was unfinished.'],
++  ['malformed_envelope', 'The previous tool-call structure was invalid.'],
++  ['unknown_tool', 'The previous tool name was not declared.'],
++  ['invalid_json', 'The previous arguments were not valid JSON.'],
++  ['missing_required', 'A required argument was missing.'],
++  ['wrong_type', 'An argument had the wrong type.'],
++  ['unexpected_field', 'Remove undeclared arguments.'],
++  ['invalid_value', 'Use values allowed by the declared schema.'],
++  ['duplicate_field', 'Supply each argument only once.'],
++])
++
++export function toolCorrection(
++  request: GenerateOptions,
++  failure: LlmFailure,
++  stream: readonly AssistantStreamRecord[],
++  rejected: Set<string>,
++): string | undefined {
++  if (request.provider !== 'omlx' || !request.tools?.some(tool => tool.name === 'run_code')
++    || failure.code !== 'PI_AI_ERROR' || (failure.status !== undefined && failure.status !== 200)) return
++  const match = /^(invalid_tool_call|incomplete_tool_call): NC_V41_NO_CALL_V2\/([a-z_]+)\/([0-9a-f]{32}): No tool call was issued\.$/.exec(failure.message)
++  if (!match) return
++  const [, code, reason, fingerprint] = match
++  const hint = hints.get(reason!)
++  const incomplete = reason === 'orphan_parameter' || reason === 'missing_close'
++  if (!hint || incomplete !== (code === 'incomplete_tool_call') || rejected.has(fingerprint!)) return
++
++  // Reasoning and whitespace can precede a rejection. A partially emitted call,
++  // visible answer or any other payload makes automatic replacement ambiguous.
++  for (const { chunk } of expandAssistantStream(stream)) {
++    if (chunk.type === 'block-start' && chunk.blockType !== 'text' && chunk.blockType !== 'reasoning') return
++    if (chunk.type === 'tool-call-delta' || (chunk.type === 'text-delta' && chunk.text.trim())) return
++    if (chunk.type === 'block-end' && chunk.block.type !== 'reasoning'
++      && (chunk.block.type !== 'text' || chunk.block.text.trim())) return
++  }
++
++  rejected.add(fingerprint!)
++  return [
++    'The last generation issued no tool call.', hint,
++    'Regenerate the intended call using the available tool definitions. For run_code provide both code and description as strings.',
++    'Do not repeat actions from earlier tool results. Do not print tool markup as text.',
++  ].join(' ')
++}
+diff --git a/packages/core/agent-loop/tests/tool-calls.spec.ts b/packages/core/agent-loop/tests/tool-calls.spec.ts
+index 6739974..f6630fe 100644
+--- a/packages/core/agent-loop/tests/tool-calls.spec.ts
++++ b/packages/core/agent-loop/tests/tool-calls.spec.ts
+@@ -21,10 +21,10 @@ import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+ import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
+ import AgentLoop from '@deepseek-ai/dsh-agent-loop'
+ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+-import { MockAdapter, textResponse } from './mock-adapter.ts'
++import { MockAdapter, textResponse, toolCallResponse } from './mock-adapter.ts'
+ import { PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
+ import type { PtcRunRequest, PtcRunResult } from '@deepseek-ai/dsh-ptc-runtime'
+-import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
++import { createLiveSession, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+ 
+ declare module '@deepseek-ai/dsh-llm' {
+   interface MessageSourceMap {
+@@ -970,6 +970,72 @@ describe('PTC mode native-tool denial through the agent loop', () => {
+     return ctx
+   }
+ 
++  describe('oMLX NC V4.1 pre-dispatch correction', () => {
++    const marker = 'invalid_tool_call: NC_V41_NO_CALL_V2/missing_required/0123456789abcdef0123456789abcdef: No tool call was issued.'
++    function failed(message = marker, code = 'PI_AI_ERROR'): StreamChunk {
++      return { type: 'finish', reason: { kind: 'error', failure: { message, code } } }
++    }
++    async function run(script: StreamChunk[][], provider = 'omlx', cancel = false) {
++      const adapter = new MockAdapter(script)
++      const spy = vi.spyOn(FakePtcRuntime.prototype, 'run')
++      const ctx = await ptcModeHarness(adapter)
++      provideWorkingDirectoryFixture(ctx)
++      ctx.llm.registerAdapter(['omlx'], adapter)
++      const agent = await ctx.agentLoop.create(brandString<SessionId>('nc-feedback'), { provider, model: 'v41' })
++      if (cancel) ctx.on('agent/request-error', async () => { agent.cancel({ kind: 'user' }) })
++      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
++      await agent.whenIdle()
++      const events = agent.session.snapshotEvents()
++      const executions = spy.mock.calls.length
++      spy.mockRestore()
++      await ctx.fiber.dispose()
++      return { requests: adapter.requests, executions, events }
++    }
++
++    it('records a rejected attempt, corrects only the new request and runs the valid call exactly once', async () => {
++      const { requests, executions, events } = await run([
++        [...textResponse('  ').slice(0, -1), failed()],
++        toolCallResponse('ok', 'run_code', { code: '1 + 1', description: 'test' }),
++        textResponse('done'),
++      ])
++      expect(requests).toHaveLength(3)
++      expect(executions).toBe(1)
++      expect(events.filter(e => e.type === 'assistant/attempt')).toHaveLength(1)
++      expect(events.filter(e => e.type === 'turn/start')).toHaveLength(1)
++      expect(JSON.stringify(requests[0]?.messages)).not.toContain('A required argument')
++      expect(requests[1]?.messages.at(-1)).toMatchObject({ role: 'system' })
++      expect(JSON.stringify(requests[1]?.messages)).toContain('A required argument')
++      expect(JSON.stringify(requests[1]?.messages)).not.toContain('0123456789abcdef')
++      expect(JSON.stringify(requests[2]?.messages)).not.toContain('A required argument')
++    })
++
++    it('reports a repeated malformed output, including a cycle of different failures', async () => {
++      const other = marker.replace('missing_required', 'wrong_type').replace('0123', 'abcd')
++      const { requests, executions } = await run([[failed()], [failed(other)], [failed()], textResponse('unused')])
++      expect(requests).toHaveLength(3)
++      expect(executions).toBe(0)
++      expect(JSON.stringify(requests[2]?.messages)).toContain('wrong type')
++    })
++
++    it('never repairs an ambiguous attempt, a foreign error, or an explicit cancellation', async () => {
++      for (const first of [
++        [failed(marker + ' extra')],
++        [failed(marker.replace('missing_required', 'unknown_reason'))],
++        [failed(marker.replace('NO_CALL', 'REJECTED'))],
++        [failed(marker, 'TRANSPORT')],
++        [failed('invalid_tool_call: No call was issued.')],
++        [...textResponse('already visible').slice(0, -1), failed()],
++        [...toolCallResponse('partial', 'run_code', {}).slice(0, -1), failed()],
++      ]) {
++        const result = await run([first, textResponse('unused')])
++        expect(result.requests).toHaveLength(1)
++        expect(result.executions).toBe(0)
++      }
++      expect((await run([[failed()]], 'mock')).requests).toHaveLength(1)
++      expect((await run([[failed()]], 'omlx', true)).requests).toHaveLength(1)
++    })
++  })
++
+   it('denies a model-direct native-tool call under PTC mode: tool body never runs and session records UNKNOWN_TOOL', async () => {
+     let toolInvoked = false
+     const tool = defineContentToolFixture({
+diff --git a/packages/llm/llm-pi-ai/tests/completed-tool-arguments.spec.ts b/packages/llm/llm-pi-ai/tests/completed-tool-arguments.spec.ts
+index f3ed439..5094e83 100644
+--- a/packages/llm/llm-pi-ai/tests/completed-tool-arguments.spec.ts
++++ b/packages/llm/llm-pi-ai/tests/completed-tool-arguments.spec.ts
+@@ -237,3 +237,17 @@ describe('completed tool-call arguments through the public runtime', () => {
+     expect(events.find(event => event.type === 'turn/end')).toMatchObject({ data: { reason: { kind: 'completed' } } })
+   })
+ })
++
++it('preserves the NC pre-dispatch marker on a failed Responses stream', async () => {
++  const message = 'NC_V41_NO_CALL_V2/missing_required/0123456789abcdef0123456789abcdef: No tool call was issued.'
++  const { assembler, chunks } = await collect('openai-responses', [
++    JSON.stringify({ type: 'response.created', response: { id: 'nc' } }),
++    JSON.stringify({ type: 'response.failed', response: {
++      id: 'nc', status: 'failed', error: { code: 'invalid_tool_call', message },
++    } }),
++  ])
++  expect(assembler.finish).toMatchObject({ kind: 'error', failure: {
++    code: 'PI_AI_ERROR', message: 'invalid_tool_call: ' + message,
++  } })
++  expect(chunks.some(chunk => chunk.type === 'tool-call-delta')).toBe(false)
++})
