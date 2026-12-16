@@ -99,6 +99,7 @@ const injected = []
 const menus = []
 const triggerSources = []
 const sessionFilters = []
+const localJumps = []
 // Host services the association feature reaches through `ctx.get`; each fake
 // records the registration and answers the shapes the client expects.
 const services = {
@@ -116,7 +117,11 @@ const services = {
     },
   },
   layout: { selectPanel: () => {} },
-  uiWorkspace: { openWorkspace: async (id, cb) => { cb?.('sim-new-session') } },
+  uiWorkspace: {
+    openWorkspace: async (id, cb) => { cb?.('sim-new-session') },
+    revealSession: id => { localJumps.push(id) },
+    openSession: id => { localJumps.push(id) },
+  },
   inputTriggers: { registerSource: source => { triggerSources.push(source); return () => {} } },
   sessionFilters: { register: filter => { sessionFilters.push(filter); return () => {} } },
   contextMenus: { register: options => { menus.push(options); return () => {} } },
@@ -330,8 +335,9 @@ try {
     filterDate = 0,
     filterMoreOpen = false,
     autoScroll = true,
+    localTest = null,
   } = {}) => [
-    { data: null, error: null },
+    { data: localTest ? { localTest } : null, error: null },
     tree, null, expanded, selection, transcript, null, false, view, treeWidth,
     false, false, false, null, false, totals,
     filterQuery, filterDate,
@@ -662,8 +668,9 @@ try {
   ]) {
     for (const filterQuery of ['', 'sim-session-alpha,sim-session-beta']) {
       const view = browseTags(exclusions, {tree:linkTree, filterQuery})
+      const expectedTitles = filterQuery === '' ? expected : [true, true, true]
       check('link status partitions sessions by device and session ID '+JSON.stringify({exclusions,filterQuery}),
-        titles.every((title,i) => view.includes(title) === expected[i]))
+        titles.every((title,i) => view.includes(title) === expectedTitles[i]))
     }
   }
   const savedLinks = associationStateStore.getSnapshot()
@@ -1273,6 +1280,99 @@ try {
   saveButton.props.onClick()
   const afterSave = sessionMenu.resolve({ sessionId: 'local-linked' })
   check('saving the chip editor does not cancel the link', afterSave.length === 3)
+
+  // ── Local sessions: formal peer, Local tag follow, jump, association ──
+  const localPeer = {
+    online: true, verified: true, deviceType: 'local',
+    deviceId: 'local-test', shortId: 'local-test', name: '本机会话',
+    source: 'local', address: null, rttMs: 0, error: null, lastSeenAt: 1763000200000,
+    workspaces: [{
+      id: 'local-ws', title: 'Local workspace', name: 'local-workspace', path: '/tmp/local',
+      sessions: [{ id: 'local-session-1', title: 'Local session on this host', createdAt: 1763000200000, live: false }],
+    }],
+  }
+  const localTree = { peers: [presetTree.peers[0], localPeer] }
+  const localOnlyTree = { peers: [localPeer] }
+  const tagsBeforeLocal = workspaceTagStore.getSnapshot()
+  workspaceTagStore.set({ ...tagsBeforeLocal, blocked: [] })
+  React.__stateQueue = panelStates({ tree: localTree, localTest: { enabled: true } })
+  const autoHideRemote = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('auto-hide hides local sessions while an online remote session exists',
+    !autoHideRemote.includes('Local session on this host') && !autoHideRemote.includes('本机会话'))
+  React.__stateQueue = panelStates({ tree: localOnlyTree, localTest: { enabled: true } })
+  const autoHideAlone = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('auto-hide shows local sessions when no online remote session exists',
+    autoHideAlone.includes('Local session on this host'))
+  React.__stateQueue = panelStates({ tree: localTree })
+  const localManual = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('with auto-hide off local sessions stay visible beside remote sessions',
+    localManual.includes('Local session on this host'))
+  workspaceTagStore.set({ ...tagsBeforeLocal, blocked: ['local'] })
+  React.__stateQueue = panelStates({ tree: localTree, filterQuery: 'local-session-1,sim-session-alpha' })
+  const exactLocal = JSON.stringify(renderElement(panelEntry.Component({})))
+  check('exact filter includes local sessions despite the Local tag',
+    exactLocal.includes('Local session on this host') && exactLocal.includes('workspace tour'))
+  workspaceTagStore.set({ ...tagsBeforeLocal, blocked: [] })
+  const findNode = (node, predicate) => {
+    if (!node || typeof node !== 'object') return null
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const hit = findNode(child, predicate)
+        if (hit !== null) return hit
+      }
+      return null
+    }
+    if (predicate(node)) return node
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) {
+        const hit = findNode(child, predicate)
+        if (hit !== null) return hit
+      }
+    }
+    return null
+  }
+  let localFetch = null
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    localFetch = { url: String(url), body: options?.body ? JSON.parse(options.body) : null }
+    return { ok: true, json: async () => ({}) }
+  }
+  try {
+    React.__stateQueue = [...panelStates({ tree: localTree, localTest: { enabled: true } }), 'list', false, '', '#5189c7', '']
+    const boardTree = renderElement(panelEntry.Component({}))
+    const localTagButton = findNode(boardTree, node => node?.type === 'button' &&
+      node.props?.className === 'am-tag-chip' && JSON.stringify(node.children ?? []).includes(t('tagLocal')))
+    check('the tag board lists the Local tag', localTagButton !== null)
+    localTagButton?.props?.onClick?.()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    check('manual Local tag click turns auto-hide off',
+      localFetch?.url === '/account-mesh/api/local-test' && localFetch?.body?.enabled === false)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+  localJumps.length = 0
+  React.__stateQueue = panelStates({ tree: localTree })
+  const localPanel = renderElement(panelEntry.Component({}))
+  const jumpButton = findNode(localPanel, node => node?.props?.['data-jump-local-session'] === 'local-session-1')
+  check('local session rows expose a jump button next to copy',
+    jumpButton !== null && jumpButton.props['aria-label'] === t('jumpToLocalSession'))
+  jumpButton?.props?.onClick?.({ stopPropagation() {} })
+  check('jump button asks the host to reveal the local session', localJumps.includes('local-session-1'))
+  const savedAssociation = associationStateStore.getSnapshot()
+  associationStateStore.set({
+    ...savedAssociation, mode: 'create', target: { sessionId: 'local-session-1' }, picks: [], baseline: [],
+  })
+  React.__stateQueue = panelStates({ tree: localTree })
+  const selfPanel = renderElement(panelEntry.Component({}))
+  const disabledSelf = findNode(selfPanel, node =>
+    node?.props?.role === 'checkbox' && node.props['aria-disabled'] === 'true')
+  check('the linked local session itself is disabled in the picker', disabledSelf !== null)
+  associationStateStore.set(savedAssociation)
+  workspaceTagStore.set(tagsBeforeLocal)
+  check('local association items use the generic chip label',
+    clientSource.includes('assocChipLabelWithLocal') && clientSource.includes('items.some(isLocalAssocItem)'))
+  check('jump to linked sessions uses bare local session ids',
+    clientSource.includes('isLocalAssocItem(item) ? item.sessionId :'))
 
   // Settings card: count and clear action.
   const assocSettingsText = renderSettings({ edition: 'dsh', editionSource: 'env', mode: 'jsonl', desired: 'off', active: false, available: false, pendingRestart: false, reason: 'edition-requires-night-cruising', nativeVersion: null, links: { download: null, featured: null }, linksStatus: 'error', linksFetchedAt: null })

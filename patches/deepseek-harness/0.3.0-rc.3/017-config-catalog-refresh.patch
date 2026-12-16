@@ -1,0 +1,80 @@
+diff --git a/docs/config-catalog.md b/docs/config-catalog.md
+index e27cba193291bb91a721d8e8850f4faba7c2ab62..5132d2c7039c83d313685460cc7700dea1ff14a5 100644
+--- a/docs/config-catalog.md
++++ b/docs/config-catalog.md
+@@ -4159,6 +4159,16 @@ export interface Config {
+    * always compares the FULL canonical string).
+    */
+   argumentsPreviewChars?: number
++  /** Window of recent tracked calls used for non-consecutive repetition (default 24). */
++  windowSize?: number
++  /** Window occurrence counts that trigger a window reminder (default `[8, 16, 32]`). */
++  windowThresholds?: number[]
++  /** After the largest threshold, remind again every N calls (default 20). */
++  repeatEvery?: number
++  /** `advisory` keeps reminders only; `block` also rejects a call at `blockAfter` (default `advisory`). */
++  escalation?: 'advisory' | 'block'
++  /** Window occurrence count that turns a call into a block when escalation is `block` (default 40). */
++  blockAfter?: number
+ }
+ ```
+ <!-- END GENERATED config-catalog:@deepseek-ai/dsh-repeat-tool-reminder -->
+@@ -4295,7 +4305,6 @@ export interface Config {
+ ```ts config-catalog
+ /** JSON-RPC deployment config plus runtime-only test hooks. */
+ export interface JsonRpcConfig {
+-  /** Report max-token turn/subagent termination as a successful SDK result. */
+   /** Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; `0` skips it. */
+   startupWaitMs?: number
+   /** Transport input override; production uses `process.stdin`. */
+@@ -5795,10 +5804,6 @@ export interface Config {
+ ```ts config-catalog
+ /** Configures bounded `job_output` waits and completion-notice delivery. */
+ export interface Config {
+-  /** Wait duration applied when `job_output` sets `wait` without `timeout_ms` (default 30s). */
+-  waitTimeoutMs?: number
+-  /** Hard cap on any single wait; a larger model-supplied `timeout_ms` is clamped down to it (default 10min). */
+-  maxWaitTimeoutMs?: number
+   /** Whether a completion opens a turn on an idle owner (default `wakeup`). */
+   completionDelivery?: CompletionDelivery
+   /**
+diff --git a/docs/config-catalog.zh.md b/docs/config-catalog.zh.md
+index 85e3d925abb7cacfb2b3839684da8ee099cc7e73..d3a30892b2a6f9655e1690ab262d1ae687bf3c70 100644
+--- a/docs/config-catalog.zh.md
++++ b/docs/config-catalog.zh.md
+@@ -4161,6 +4161,16 @@ export interface Config {
+    * always compares the FULL canonical string).
+    */
+   argumentsPreviewChars?: number
++  /** Window of recent tracked calls used for non-consecutive repetition (default 24). */
++  windowSize?: number
++  /** Window occurrence counts that trigger a window reminder (default `[8, 16, 32]`). */
++  windowThresholds?: number[]
++  /** After the largest threshold, remind again every N calls (default 20). */
++  repeatEvery?: number
++  /** `advisory` keeps reminders only; `block` also rejects a call at `blockAfter` (default `advisory`). */
++  escalation?: 'advisory' | 'block'
++  /** Window occurrence count that turns a call into a block when escalation is `block` (default 40). */
++  blockAfter?: number
+ }
+ ```
+ <!-- END GENERATED config-catalog:@deepseek-ai/dsh-repeat-tool-reminder -->
+@@ -4297,7 +4307,6 @@ export interface Config {
+ ```ts config-catalog
+ /** JSON-RPC deployment config plus runtime-only test hooks. */
+ export interface JsonRpcConfig {
+-  /** Report max-token turn/subagent termination as a successful SDK result. */
+   /** Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; `0` skips it. */
+   startupWaitMs?: number
+   /** Transport input override; production uses `process.stdin`. */
+@@ -5797,10 +5806,6 @@ export interface Config {
+ ```ts config-catalog
+ /** Configures bounded `job_output` waits and completion-notice delivery. */
+ export interface Config {
+-  /** Wait duration applied when `job_output` sets `wait` without `timeout_ms` (default 30s). */
+-  waitTimeoutMs?: number
+-  /** Hard cap on any single wait; a larger model-supplied `timeout_ms` is clamped down to it (default 10min). */
+-  maxWaitTimeoutMs?: number
+   /** Whether a completion opens a turn on an idle owner (default `wakeup`). */
+   completionDelivery?: CompletionDelivery
+   /**

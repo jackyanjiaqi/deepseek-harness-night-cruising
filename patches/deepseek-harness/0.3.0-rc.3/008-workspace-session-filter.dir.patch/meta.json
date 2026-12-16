@@ -1,0 +1,33 @@
+{
+  "type": "dir-patch",
+  "added": [
+    "packages/client/ui-workspace/README.md",
+    "packages/client/ui-workspace/src/client/contract/slots.ts",
+    "packages/client/ui-workspace/src/client/index.ts",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+    "packages/client/ui-workspace/src/client/session-filters.ts",
+    "packages/client/ui-workspace/src/client/tree.ts",
+    "packages/client/ui-workspace/tests/session-filters.client.spec.ts",
+    "packages/client/ui-workspace/tests/tree.client.spec.ts",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx"
+  ],
+  "deleted": [
+    "packages/client/ui-workspace/README.md",
+    "packages/client/ui-workspace/src/client/contract/slots.ts",
+    "packages/client/ui-workspace/src/client/index.ts",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+    "packages/client/ui-workspace/src/client/tree.ts",
+    "packages/client/ui-workspace/tests/tree.client.spec.ts",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx"
+  ],
+  "modes": {},
+  "before": {
+    "packages/client/ui-workspace/README.md": "100644 7b74128b7facf3afb5c031d23033b65050f1fcca",
+    "packages/client/ui-workspace/src/client/contract/slots.ts": "100644 7cba1a7697b645f25b56d90ad3060486a0030839",
+    "packages/client/ui-workspace/src/client/index.ts": "100644 dabb0b872b82cb82d472982227fb25403c122590",
+    "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx": "100644 c71974933a1cb972481e24b5f8f2c794782f325a",
+    "packages/client/ui-workspace/src/client/tree.ts": "100644 6c97fc4a4c631f1b8187152c79b3c32ce007c988",
+    "packages/client/ui-workspace/tests/tree.client.spec.ts": "100644 cc5a34b4f51d5180e3874dcb1ceba6e1cda87241",
+    "packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx": "100644 85366a44323edc21e306e836265a54028dc0ce7c"
+  }
+}

@@ -39,6 +39,8 @@ window.__ModuleLoader__.load({
         tagEmptyHint: '在「标签过滤」中勾选，或在「标签展示」中取消勾选，会隐藏没有可见会话的工作空间。只要还有一个工作空间有可见会话，在线设备就会保留。设备没有工作空间，或所有工作空间都没有可见会话时，设备也会隐藏。\n搜索、日期和其他标签都按当前结果判断。离线设备由「设备离线」单独控制。',
         tagOnline: '设备在线',
         tagOffline: '设备离线',
+        tagLocal: '本机',
+        tagLocalHint: '当前 DSH 实例上的本机会话',
         tagDesktop: '电脑端',
         tagPhone: '手机端',
         tagParent: '父会话',
@@ -115,7 +117,7 @@ window.__ModuleLoader__.load({
         testTailnet: '测试 Tailscale',
         refreshNetwork: '刷新网络状态',
         localTestPeer: '本机测试连接端',
-        localTestHint: '开启后，没有真实连接时用本机真实会话渲染远端工作区；一旦有真实对端认证成功，测试端自动隐藏。',
+        localTestHint: '选中时：有在线远端会话则默认隐藏本机会话，没有则默认显示。手动点击「本机」标签会取消此选项。',
         localTestHidden: '已隐藏：当前有真实对端连接',
         localTestEnabled: '已开启',
         localTestDisabled: '已关闭',
@@ -175,6 +177,7 @@ window.__ModuleLoader__.load({
         trajectoryTab: '轨迹',
         sessionIdLabel: '会话 ID',
         copySessionId: '复制会话 ID',
+        jumpToLocalSession: '跳到本机会话',
         childSessionsLabel: '子会话',
         childSessionsCount: '{n} 个子会话',
         expandChildSessions: '展开子会话',
@@ -327,6 +330,7 @@ window.__ModuleLoader__.load({
         assocToggleOn: '关联会话语料已自动填入，点击关闭',
         assocToggleOff: '关联会话语料已关闭，点击自动填入',
         assocChipLabel: '关联远端会话 · {n}',
+        assocChipLabelWithLocal: '关联会话 · {n}',
         assocSettingsTitle: '关联远端会话',
         assocSettingsHint: '关联是只读的：agent 用 mesh_session_fetch（或 mesh_session_summary）读取远端会话；关联数据只保存在本机浏览器。',
         assocSettingsCount: '当前 {n} 个本地会话存在关联',
@@ -336,6 +340,7 @@ window.__ModuleLoader__.load({
         assocEditorSave: '保存',
         assocEditorCancel: '取消',
         assocEditorEmpty: '没有可编辑的关联条目',
+        assocSelfDisabled: '不能关联当前会话自身',
         assocRowIconTitle: '已关联远端会话',
         assocFilterOnly: '仅显示已关联',
         assocFilterStatus: '筛选扩展',
@@ -364,6 +369,8 @@ window.__ModuleLoader__.load({
         tagEmptyHint: 'Select this in Filter tags or clear it in Show tags to hide workspaces with no visible sessions. An online device stays visible if any workspace has a visible session. A device with no workspaces or no visible sessions is hidden.\nSearch, date and other tag filters use the same rule. Offline devices have their own tag.',
         tagOnline: 'Online device',
         tagOffline: 'Offline device',
+        tagLocal: 'Local',
+        tagLocalHint: 'Local sessions on this DSH instance',
         tagDesktop: 'Desktop',
         tagPhone: 'Phone',
         tagParent: 'Parent',
@@ -440,7 +447,7 @@ window.__ModuleLoader__.load({
         testTailnet: 'Test Tailscale',
         refreshNetwork: 'Refresh network',
         localTestPeer: 'Local test peer',
-        localTestHint: 'When enabled, the remote workspace renders this host\'s real sessions while no real peer is connected; it hides automatically once a real peer authenticates.',
+        localTestHint: 'When checked, local sessions are hidden by default while online remote sessions exist and shown by default when none exist. Clicking the Local tag manually turns this option off.',
         localTestHidden: 'Hidden: a real peer is connected',
         localTestEnabled: 'On',
         localTestDisabled: 'Off',
@@ -500,6 +507,7 @@ window.__ModuleLoader__.load({
         trajectoryTab: 'Trajectory',
         sessionIdLabel: 'Session ID',
         copySessionId: 'Copy session ID',
+        jumpToLocalSession: 'Jump to local session',
         childSessionsLabel: 'Child sessions',
         childSessionsCount: '{n} child session(s)',
         expandChildSessions: 'Expand child sessions',
@@ -652,6 +660,7 @@ window.__ModuleLoader__.load({
         assocToggleOn: 'Linked session context is filled in automatically; click to turn it off',
         assocToggleOff: 'Linked session context is off; click to fill it in automatically',
         assocChipLabel: 'Linked remote sessions · {n}',
+        assocChipLabelWithLocal: 'Linked sessions · {n}',
         assocSettingsTitle: 'Linked remote sessions',
         assocSettingsHint: 'Links are read-only: the agent reads remote sessions with mesh_session_fetch (or mesh_session_summary). Link data stays in this browser only.',
         assocSettingsCount: '{n} local sessions have links',
@@ -661,6 +670,7 @@ window.__ModuleLoader__.load({
         assocEditorSave: 'Save',
         assocEditorCancel: 'Cancel',
         assocEditorEmpty: 'No linked entries to edit',
+        assocSelfDisabled: 'Cannot link the current session to itself',
         assocRowIconTitle: 'Remote sessions linked',
         assocFilterOnly: 'Linked only',
         assocFilterStatus: 'Filter extension',
@@ -774,6 +784,8 @@ window.__ModuleLoader__.load({
       removeChip: null,
       clear: null,
     }
+    /** Host action that focuses the local sidebar row and opens its conversation. */
+    const localSessionActions = { jump: null }
     /** Identity of one linked item: a remote session id is only unique within its peer. */
     const assocKey = item => `${item?.peer ?? ''}\u0000${item?.sessionId ?? ''}`
     /** Set equality by peer + session id; selection order and count never matter. */
@@ -811,6 +823,7 @@ window.__ModuleLoader__.load({
     const builtins = {
       device: [
         ['empty','tagEmpty','tagEmptyHint'], ['online','tagOnline'], ['offline','tagOffline'],
+        ['local','tagLocal','tagLocalHint'],
         ['desktop','tagDesktop'], ['phone','tagPhone'],
       ],
       session: [
@@ -819,6 +832,9 @@ window.__ModuleLoader__.load({
       ],
     }
     const rowTagKey = (peer,session) => JSON.stringify([peer,session])
+    const isLocalPeer = peer => peer?.source === 'local' || peer?.deviceId === 'local-test'
+    const isLocalAssocItem = item => item?.local === true || item?.deviceId === 'local-test' || item?.peer === 'local-test'
+    const peerHasSessions = peer => (peer?.workspaces ?? []).some(workspace => (workspace.sessions ?? []).length > 0)
     const freshTags = () => ({version:1,mode:'show',groups:Object.keys(groupNames),order:{},custom:[],assigned:{},blocked:[],hidden:[]})
     const tagNameKey = label => label.trim().normalize('NFC').toLowerCase()
     function parseTags(raw, repairLegacyNames = false) {
@@ -884,6 +900,9 @@ window.__ModuleLoader__.load({
       try{assocStorage()?.setItem(tagStorageKey,JSON.stringify(next))}catch{}
     }
     const toggleId=(ids,id)=>ids.includes(id)?ids.filter(x=>x!==id):[...ids,id]
+    // Manual Local-tag clicks turn the auto-hide setting off locally at once;
+    // the Host setting is updated in parallel and this flag clears when it lands.
+    const localAutoHideOverrideStore = createSnapshotStore(false)
     function AccountAvatar({peer}) {
       const name=peer.accountName || 'DeepSeek'
       const style={width:20,height:20,borderRadius:'50%',objectFit:'cover',flex:'none'}
@@ -901,7 +920,7 @@ window.__ModuleLoader__.load({
               updateTags({...current,assigned})
             }}),h('span',{style:{color:c.color}},'●'),c.label))))
     }
-    function TagControls({tags,accounts,t,narrow}) {
+    function TagControls({tags,accounts,t,narrow,effectiveBlocked,onLocalToggle}) {
       const [panel,setPanel]=React.useState(null)
       const [menu,setMenu]=React.useState(false)
       const [name,setName]=React.useState('')
@@ -987,8 +1006,10 @@ window.__ModuleLoader__.load({
               if(!visible.length)return null
               return h('section',{key:group},h('strong',{...draggable('groups',group,tags.groups)},t(groupNames[group])),
                 h('div',{className:'am-tag-wrap'},visible.map(c=>{
-                  const selected=exclude?tags.blocked.includes(c.id):!tags.blocked.includes(c.id)
-                  const toggle=()=>group==='custom' && edit?remove(c.id):edit?set({hidden:toggleId(tags.hidden,c.id)}):set({blocked:toggleId(tags.blocked,c.id)})
+                  const blockedIds = effectiveBlocked ?? new Set(tags.blocked)
+                  const selected=exclude?blockedIds.has(c.id):!blockedIds.has(c.id)
+                  const toggle=()=>group==='custom' && edit?remove(c.id):edit?set({hidden:toggleId(tags.hidden,c.id)}):
+                    group==='device' && c.id==='local' && onLocalToggle ? onLocalToggle() : set({blocked:toggleId(tags.blocked,c.id)})
                   const actionLabel=edit?t(group==='custom'?'tagDelete':'tagHide')+' · '+c.label:c.label
                   const caption=group==='account' ? c.avatar : edit && group==='custom' ? c.label+' ×' : c.label
                   const title = edit && c.hint ? actionLabel+'\n'+c.hint : c.hint ?? actionLabel
@@ -4017,7 +4038,7 @@ var qrcode = function() {
      * "Jump to linked sessions" writes that form, so the jump lands on exactly
      * the linked rows.
      */
-    function createSessionFilter({ query, dateBucket, now }) {
+    function createSessionFilter({ query, dateBucket, now, forceExact = false }) {
       const raw = String(query ?? '').trim()
       const needle = raw.toLowerCase()
       const matchesText = value => String(value ?? '').toLowerCase().includes(needle)
@@ -4029,7 +4050,7 @@ var qrcode = function() {
       // token (a one-item jump) carries a slash; both without spaces are
       // identity searches. A plain spaced query stays a substring search so
       // ordinary searches are never misread as exact mode.
-      const exact = !/\s/.test(raw) && (raw.includes(',') || raw.includes('/'))
+      const exact = forceExact || (!/\s/.test(raw) && (raw.includes(',') || raw.includes('/')))
       const tokens = exact ? raw.split(',').map(token => token.trim()).filter(token => token !== '') : []
       /** Does one exact token name this session? `peer/id` also pins the device. */
       const matchesToken = (token, session, peer) => {
@@ -4633,11 +4654,12 @@ var qrcode = function() {
         }
       }
 
-      /** Toggle the local test peer; the tree hides it automatically while a real peer is connected. */
+      /** Toggle the local-session auto-hide setting; manual Local-tag clicks turn it off. */
       const toggleLocalTest = async enabled => {
         setProbing(true)
         try {
           await post('local-test', { enabled })
+          refresh()
         } catch (failure) {
           setActionError(failure.message)
         } finally {
@@ -4750,8 +4772,7 @@ var qrcode = function() {
               onClick: () => toggleLocalTest(!localTestOn),
             }, localTestOn ? t('localTestEnabled') : t('localTestDisabled')),
             localTestOn
-              ? h(Chip, { tone: localTest.hiddenByRealPeer ? 'warn' : 'on' },
-                  localTest.hiddenByRealPeer ? t('localTestHidden') : t('localTestEnabled'))
+              ? h(Chip, { tone: 'on' }, t('localTestEnabled'))
               : null),
           h('p', { style: styles.hint }, t('localTestHint')))
       }
@@ -4906,8 +4927,8 @@ var qrcode = function() {
     }
 
     function DeviceBadge({ peer, selected, t }) {
-      const type = ['phone','desktop'].includes(peer.deviceType) ? peer.deviceType : 'unknown'
-      const label = { phone:'tagPhone', desktop:'tagDesktop', unknown:'deviceUnknown' }[type]
+      const type = isLocalPeer(peer) ? 'local' : ['phone','desktop'].includes(peer.deviceType) ? peer.deviceType : 'unknown'
+      const label = { phone:'tagPhone', desktop:'tagDesktop', local:'tagLocal', unknown:'deviceUnknown' }[type]
       return h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4 } },
         h(AccountAvatar, { peer }),
         h(DeviceIcon, { type, selected, label: t(label) }))
@@ -5029,7 +5050,7 @@ var qrcode = function() {
     }
 
     /** One tree row: hover tooltip carries full details, overflowing labels marquee on hover. */
-    function TreeRow({ depth, label, meta, active, expandable, expanded, onClick, actions, inlineActions, detail, icon, selectable, checked, onToggleCheck }) {
+    function TreeRow({ depth, label, meta, active, expandable, expanded, onClick, actions, inlineActions, detail, icon, selectable, checked, checkDisabled, onToggleCheck }) {
       const nameRef = React.useRef(null)
       const textRef = React.useRef(null)
       // Measure on hover: only a label wider than its box scrolls, so short
@@ -5062,9 +5083,10 @@ var qrcode = function() {
           className: 'am-tree-button',
           // While the link editor is open a session row is a checkbox: the
           // whole row toggles the pick instead of opening the session.
-          onClick: selectable ? onToggleCheck : onClick,
+          onClick: selectable ? (checkDisabled ? undefined : onToggleCheck) : onClick,
           title: detail ?? label,
           'aria-expanded': expandable ? expanded : undefined,
+          'aria-disabled': selectable && checkDisabled ? 'true' : undefined,
           // The checked state replaces the current-session marker in link mode.
           'aria-current': !selectable && active ? 'true' : undefined,
         },
@@ -5074,9 +5096,10 @@ var qrcode = function() {
             ? h('span', {
                 role: 'checkbox',
                 'aria-checked': checked === true,
+                'aria-disabled': checkDisabled === true ? 'true' : undefined,
                 'aria-label': label,
-                className: checked === true ? 'am-tree-check am-tree-check-on' : 'am-tree-check',
-                style: styles.treeCheck(checked === true),
+                className: checked === true ? 'am-tree-check am-tree-check-on' : checkDisabled === true ? 'am-tree-check am-tree-check-disabled' : 'am-tree-check',
+                style: { ...styles.treeCheck(checked === true), ...(checkDisabled === true ? { opacity: 0.4, cursor: 'not-allowed' } : null) },
               }, checked === true ? '✓' : null)
             : null,
           icon ? h('span', { style: styles.treeIcon }, icon) : null,
@@ -5116,12 +5139,13 @@ var qrcode = function() {
      * row keeps its own hover actions and can fold its own children in turn.
      * A parent row sits at `depth`; its direct children at `depth + 1`.
      */
-    function renderSessionTree({ rows, peerKey, depth, expanded, setExpanded, selection, onSelect, translate, sessionTotals, association, onTogglePick }) {
+    function renderSessionTree({ rows, peerKey, depth, expanded, setExpanded, selection, onSelect, translate, sessionTotals, association, onTogglePick, isLocal }) {
       const t = translate
       // Link editor: session rows become checkboxes, and the pick test uses the
       // peer's device id (not the display key) so it matches the stored items.
       const selectable = association?.mode != null
       const picks = association?.picks ?? []
+      const pickDisabled = session => isLocal === true && association?.mode != null && association.target?.sessionId === session.id
       const checkedOf = session => picks.some(item => item.deviceId === peerKey && item.sessionId === session.id)
       // Hover relation: a child names its parent, and a parent names its whole
       // folded subtree size (nested children included, like the row meta).
@@ -5155,8 +5179,9 @@ var qrcode = function() {
             active,
             onClick: () => onSelect(session),
             selectable,
-            checked: checkedOf(session),
-            onToggleCheck: () => onTogglePick?.(session),
+            checked: !pickDisabled(session) && checkedOf(session),
+            checkDisabled: pickDisabled(session),
+            onToggleCheck: () => { if (!pickDisabled(session)) onTogglePick?.(session) },
             // The fold toggle lives in the row's flow, not the absolute hover
             // strip: it collapses to zero width at rest and expands to its real
             // width on hover/focus, so it never covers the title or meta. Its
@@ -5176,7 +5201,18 @@ var qrcode = function() {
                 }, open ? '▾' : '▸')
               : null,
             actions: h(React.Fragment,null,h(SessionTags,{row:rowTagKey(peerKey,session.id),t}),
-              h(CopyButton, { text: session.id, label: t('copySessionId'), t, compact: true })),
+              h(CopyButton, { text: session.id, label: t('copySessionId'), t, compact: true }),
+              isLocal === true
+                ? h('button', {
+                    style: { ...styles.copyButton, ...styles.copyIconButton },
+                    className: 'am-copy am-jump-local',
+                    title: pickDisabled(session) ? t('assocSelfDisabled') : t('jumpToLocalSession'),
+                    'aria-label': t('jumpToLocalSession'),
+                    'aria-disabled': pickDisabled(session) ? 'true' : undefined,
+                    'data-jump-local-session': session.id,
+                    onClick: event => { event.stopPropagation(); if (!pickDisabled(session)) localSessionActions.jump?.(session.id) },
+                  }, '↗')
+                : null),
           }),
           open && children.length > 0
             ? h('div', { className: 'am-tree-sub', 'data-subtree-of': session.id },
@@ -5208,6 +5244,7 @@ var qrcode = function() {
       sessionTotals: new Map(),
       filterQuery: '',
       filterDate: 0,
+      filterExact: false,
       autoScroll: true,
       scrollTop: 0,
     }
@@ -5291,8 +5328,8 @@ var qrcode = function() {
         const ids = association.pendingJump?.ids
         if (!Array.isArray(ids) || ids.length === 0) return
         setFilterQuery(ids.join(','))
+        panelCache.filterExact = true
         setFilterDate(0)
-        updateTags({...tagStore.getSnapshot(),blocked:[]})
         associationStore.set({ ...associationStore.getSnapshot(), pendingJump: null })
       }, [association.pendingJump])
 
@@ -5488,13 +5525,27 @@ var qrcode = function() {
       }).sort(comparePeers)
       const tags = React.useSyncExternalStore(tagStore.subscribe,tagStore.getSnapshot,tagStore.getSnapshot)
       const accounts = new Map([...(tree?.accounts ?? []),...peers].map(p=>[p.accountId ?? 'main-local',p]))
+      const sessionFilter = createSessionFilter({ query: filterQuery, dateBucket: filterDate, now: Date.now(), forceExact: panelCache.filterExact === true })
+      // The Local tag follows physical online remote sessions (before any
+      // filter) while auto-hide is on; a manual tag click turns auto-hide off.
+      const hasOnlineRemoteSessions = peers.some(peer => !isLocalPeer(peer) && peer.online === true && peerHasSessions(peer))
+      const localAutoHideOverride = React.useSyncExternalStore(localAutoHideOverrideStore.subscribe, localAutoHideOverrideStore.getSnapshot, localAutoHideOverrideStore.getSnapshot)
+      const autoHideLocal = meshState.data?.localTest?.enabled === true && !localAutoHideOverride
+      React.useEffect(() => {
+        if (meshState.data?.localTest?.enabled !== true && localAutoHideOverrideStore.getSnapshot()) localAutoHideOverrideStore.set(false)
+      }, [meshState.data?.localTest?.enabled])
       const blocked = new Set(tags.blocked.filter(id=>!tags.hidden.includes(id)))
-      const reachablePeers = peers.filter(peer=>!blocked.has('account:'+(peer.accountId ?? 'main-local')) &&
+      if (!tags.hidden.includes('local')) {
+        if (autoHideLocal) {
+          if (hasOnlineRemoteSessions) blocked.add('local')
+          else blocked.delete('local')
+        }
+      }
+      const reachablePeers = sessionFilter.exact ? peers : peers.filter(peer=>!blocked.has('account:'+(peer.accountId ?? 'main-local')) &&
         !blocked.has(peer.online === true ? 'online' : 'offline') && !blocked.has(peer.deviceType))
       const offlinePeers = reachablePeers.filter(peer => peer.online !== true)
       const verifiedPeers = reachablePeers.filter(peer => peer.online === true)
-      const sessionFilter = createSessionFilter({ query: filterQuery, dateBucket: filterDate, now: Date.now() })
-      const hasSessionExclusions = builtins.session.some(([id]) => blocked.has(id)) || tags.custom.some(tag => blocked.has(tag.id))
+      const hasSessionExclusions = !sessionFilter.exact && (builtins.session.some(([id]) => blocked.has(id)) || tags.custom.some(tag => blocked.has(tag.id)))
       const hideEmptyNodes = blocked.has('empty')
       const linked = new Set()
       for (const item of Object.values(association.bySession ?? {}).flat()) {
@@ -5522,6 +5573,7 @@ var qrcode = function() {
         const queryKeep = sessionFilter.keepFor(peer)
         const keep = session => isVisibleSession(session,sessionTotals,t,peer.deviceId) && queryKeep(session)
         const passesTags = session => {
+          if (sessionFilter.exact) return true
           const key=rowTagKey(peer.deviceId,session.id)
           return !(blocked.has('parent') && childrenOf.has(session.id)) &&
             !(blocked.has('child') && !isMainSession(session)) && !blocked.has(linked.has(key) ? 'linked' : 'unlinked') &&
@@ -5561,6 +5613,26 @@ var qrcode = function() {
         ),
         0,
       )
+      const disableLocalAutoHide = () => {
+        if (meshState.data?.localTest?.enabled !== true || localAutoHideOverrideStore.getSnapshot()) return
+        localAutoHideOverrideStore.set(true)
+        try {
+          void post('local-test', { enabled: false }).then(() => meshState.refresh?.()).catch(() => {})
+        } catch {
+          // No fetch in non-browser hosts; the local override still applies.
+        }
+      }
+      const toggleLocalTag = () => {
+        const current = tagStore.getSnapshot()
+        const baseBlocked = new Set(current.blocked.filter(id => !current.hidden.includes(id)))
+        const effectiveHidden = current.hidden.includes('local') ? false
+          : autoHideLocal ? hasOnlineRemoteSessions : baseBlocked.has('local')
+        const nextBlocked = effectiveHidden
+          ? current.blocked.filter(id => id !== 'local')
+          : [...new Set([...current.blocked, 'local'])]
+        updateTags({ ...current, blocked: nextBlocked })
+        if (!sessionFilter.exact) disableLocalAutoHide()
+      }
       const moreMenuOpen = openFilterMenu === 'more'
       const showDateTabs = treeWidth >= FILTER_BAR_INLINE_MIN_WIDTH
       const moreItemCount = (showDateTabs ? 0 : SESSION_FILTER_DAYS.length) + (sessionFilter.active ? 1 : 0)
@@ -5585,9 +5657,12 @@ var qrcode = function() {
         sessionId: session?.id ?? '',
         title: session?.title ?? '',
         workspaceKey: workspaceKey ?? '',
+        local: isLocalPeer(peer),
       })
+      const isSelfPick = (peer, session) => isLocalPeer(peer) && association.target?.sessionId === session?.id
       /** Toggle one session in the editor selection; the store is the single source. */
       const togglePick = (peer, session, workspaceKey) => {
+        if (isSelfPick(peer, session)) return
         const state = associationStore.getSnapshot()
         const item = pickItem(peer, session, workspaceKey)
         const key = assocKey(item)
@@ -5598,7 +5673,7 @@ var qrcode = function() {
       }
       /** Every session row currently visible in the tree, in display order. */
       const visiblePickRows = shownPeers.flatMap(peer => visibleWorkspaces(peer).flatMap(entry =>
-        descendantSessions(entry.tree).map(session => ({
+        descendantSessions(entry.tree).filter(session => !isSelfPick(peer, session)).map(session => ({
           peer,
           session,
           workspaceKey: `${peer.deviceId}/${entry.workspace.id}`,
@@ -5764,9 +5839,9 @@ var qrcode = function() {
                   value: filterQuery,
                   placeholder: t('sessionFilterPlaceholder'),
                   'aria-label': t('sessionFilterPlaceholder'),
-                  onChange: event => setFilterQuery(event.currentTarget.value),
+                  onChange: event => { panelCache.filterExact = false; setFilterQuery(event.currentTarget.value) },
                   onKeyDown: event => {
-                    if (event.key === 'Escape') setFilterQuery('')
+                    if (event.key === 'Escape') { panelCache.filterExact = false; setFilterQuery('') }
                   },
                 }),
                 // Wide panes fit the four date buckets on the row; narrower panes
@@ -5822,6 +5897,7 @@ var qrcode = function() {
                               style: styles.filterMenuItem,
                               className: 'am-filter-menu-item am-filter-clear',
                               onClick: () => {
+                                panelCache.filterExact = false
                                 setFilterQuery('')
                                 setFilterDate(0)
                                 setOpenFilterMenu(null)
@@ -5829,7 +5905,7 @@ var qrcode = function() {
                             }, t('sessionFilterClear'))
                           : null))
                   : null,
-                h(TagControls,{tags,accounts,t,narrow:treeWidth<FILTER_BAR_INLINE_MIN_WIDTH})),
+                h(TagControls,{tags,accounts,t,narrow:treeWidth<FILTER_BAR_INLINE_MIN_WIDTH,effectiveBlocked:blocked,onLocalToggle:toggleLocalTag})),
               sessionFilter.active && tree !== null
                 ? h('div', { style: { ...styles.treeMeta, padding: '0 10px 6px' }, className: 'am-filter-hint' },
                     sessionFilter.exact
@@ -5898,6 +5974,7 @@ var qrcode = function() {
                                 sessionTotals,
                                 association,
                                 onTogglePick: session => togglePick(peer, session, workspaceKey),
+                                isLocal: isLocalPeer(peer),
                               })
                             : null)
                       }))
@@ -5989,6 +6066,16 @@ var qrcode = function() {
                   h('span', { style: styles.toolbarId, title: selection.sessionId },
                     `${t('sessionIdLabel')}: ${shortSessionId(selection.sessionId)}`),
                   h(CopyButton, { text: selection.sessionId, label: t('copySessionId'), t }),
+                  isLocalPeer(peers.find(peer => peer.deviceId === selection.peer))
+                    ? h('button', {
+                        style: styles.button,
+                        className: 'am-button',
+                        title: t('jumpToLocalSession'),
+                        'aria-label': t('jumpToLocalSession'),
+                        'data-jump-local-session': selection.sessionId,
+                        onClick: () => localSessionActions.jump?.(selection.sessionId),
+                      }, t('jumpToLocalSession'))
+                    : null,
                   h('button', {
                     style: styles.button,
                     className: 'am-button',
@@ -6307,6 +6394,16 @@ var qrcode = function() {
             return null
           }
         }
+        localSessionActions.jump = sessionId => {
+          try {
+            const workspace = service('uiWorkspace')
+            if (!workspace) return
+            if (typeof workspace.revealSession === 'function') workspace.revealSession(sessionId)
+            else workspace.openSession?.(sessionId)
+          } catch {
+            // A host without workspace navigation leaves the panel where it is.
+          }
+        }
         /** Select the remote-workspace panel so the link editor is on screen. */
         const openAssocPanel = () => {
           try {
@@ -6330,6 +6427,7 @@ var qrcode = function() {
           sessionId: session?.id ?? '',
           title: session?.title ?? '',
           workspaceKey: workspaceKey ?? '',
+          local: isLocalPeer(peer),
         })
         /** Enter the link editor: `create` starts empty, `edit` starts from the committed links. */
         const enterAssociation = ({ mode, target }) => {
@@ -6368,7 +6466,7 @@ var qrcode = function() {
             const reference = {
               source: NS,
               ref: { items, tool: 'mesh_session_fetch' },
-              label: `关联远端会话 · ${items.length}`,
+              label: fill(t(items.some(isLocalAssocItem) ? 'assocChipLabelWithLocal' : 'assocChipLabel'), { n: items.length }),
               clipboardText: assocText(items, 'mesh_session_fetch'),
             }
             return actx.bail(actx, 'slash/input-insert-reference', { reference, span }) === true
@@ -6508,7 +6606,7 @@ var qrcode = function() {
               order: 410,
               separatorBefore: true,
               run: () => {
-                const ids = items.map(item => `${item.peer}/${item.sessionId}`)
+                const ids = items.map(item => isLocalAssocItem(item) ? item.sessionId : `${item.peer}/${item.sessionId}`)
                 associationStore.set({ ...associationStore.getSnapshot(), pendingJump: { ids } })
                 openAssocPanel()
               },

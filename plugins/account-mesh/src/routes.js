@@ -117,9 +117,8 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
               return {...peer,workspaces:groupSessions(catalog.workspaces,catalog.sessions)}
             } catch(error) { return {...peer,error:error.message} }
           }))
-          const realSub = nodes.some(peer=>peer.online)
           return json(res,200,{...tree,accounts:[...(mesh.account?.status==='ready'?[main]:[]),...sub.accounts],
-            peers:[...tree.peers.filter(p=>!realSub || p.deviceId!=='local-test'),...nodes]})
+            peers:[...tree.peers,...nodes]})
         }
         // Lightweight peer snapshot for surfaces outside the panel (the
         // session-row association menu and the composer chip): only peers that
@@ -127,7 +126,7 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
         // visible. No remote RPC runs here.
         if (route === '/api/peers' && req.method === 'GET') {
           const sub = await subaccountList(ctx)
-          const main = associationPeers(mesh).filter(p=>p.deviceId!=='local-test' || !sub.peers.some(s=>s.online))
+          const main = associationPeers(mesh)
           return json(res,200,{peers:[...main,...sub.peers.filter(p=>p.readable)],generatedAt:Date.now()})
         }
         if (route === '/api/sessions/index' && req.method === 'GET') {
@@ -291,7 +290,7 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
           const body = await readBody(req)
           if (typeof body.enabled !== 'boolean') return json(res, 400, { error: 'enabled must be a boolean' })
           mesh.config.localSessionTest = body.enabled
-          log.info(`account-mesh: local test peer ${body.enabled ? 'enabled' : 'disabled'} from the panel`)
+          log.info(`account-mesh: local session auto-hide ${body.enabled ? 'enabled' : 'disabled'} from the panel`)
           return json(res, 200, localTestStatus(mesh))
         }
         // C-2 owner-authenticated enrollment surface: show the pairing code,
@@ -453,11 +452,11 @@ async function buildTree(mesh, log) {
     }
     nodes.push(node)
   }
-  // Test-only local peer: serve this Host's own sessions through the same tree
-  // shape, so the panel UI can be rendered against real session data without
-  // a WebRTC peer. Hidden as soon as a real peer is verified, so test rows never
-  // mix with live remote data.
-  if (mesh.config.localSessionTest && !hasRealVerifiedPeer(mesh)) {
+  // Local sessions are a formal peer: serve this Host's own sessions through
+  // the same tree shape as a remote peer. The panel's "本机" tag controls
+  // whether the peer is visible; the setting only controls its automatic
+  // hide/show default.
+  {
     try {
       const [workspaces, sessions] = await Promise.all([
         mesh.data.listWorkspaces(),
@@ -467,9 +466,9 @@ async function buildTree(mesh, log) {
         online: true,
         verified: true,
         deviceId: 'local-test',
-        deviceType: 'desktop',
+        deviceType: 'local',
         shortId: 'local-test',
-        name: 'local-test',
+        name: '本机会话',
         source: 'local',
         address: null,
         rttMs: 0,
@@ -478,8 +477,8 @@ async function buildTree(mesh, log) {
         lastSeenAt: Date.now(),
       })
     } catch (error) {
-      log.warn(`local test tree failed: ${error.message}`)
-    }
+    log.warn(`local session tree failed: ${error.message}`)
+  }
   }
   return { peers: nodes, generatedAt: Date.now() }
 }
@@ -492,9 +491,6 @@ async function buildTree(mesh, log) {
 async function readRemote(mesh, peer, op, params) {
   if (isSubDevice(peer)) return mesh.readSubWorkspace(peer,op,params)
   if (peer === 'local-test') {
-    if (!(mesh.config.localSessionTest && !hasRealVerifiedPeer(mesh))) {
-      throw Object.assign(new Error('local test peer is hidden while a real peer is connected'), { code: 'local-test-hidden' })
-    }
     return mesh.data.runOp(op, params)
   }
   return mesh.call(peer, op, params)
@@ -549,7 +545,7 @@ class TransferCache {
   }
 }
 
-/** Peers a local session may associate with: online, authenticated, trusted; plus the visible local test peer. */
+/** Peers a local session may associate with: online, authenticated, trusted; plus the local-session peer. */
 function associationPeers(mesh) {
   const peers = mesh.peerViews()
     .filter(peer => peer.deviceId !== 'local-test' && peer.online === true && peer.verified === true && peer.trusted === true)
@@ -565,20 +561,18 @@ function associationPeers(mesh) {
       deviceType: peer.deviceType ?? null,
       version: peer.version ?? null,
     }))
-  if (mesh.config.localSessionTest && !hasRealVerifiedPeer(mesh)) {
-    peers.push({
-      deviceId: 'local-test',
-      shortId: 'local-test',
-      name: 'local-test',
-      online: true,
-      verified: true,
-      trusted: true,
-      source: 'local',
-      rttMs: 0,
-      deviceType: null,
-      version: null,
-    })
-  }
+  peers.push({
+    deviceId: 'local-test',
+    shortId: 'local-test',
+    name: '本机会话',
+    online: true,
+    verified: true,
+    trusted: true,
+    source: 'local',
+    rttMs: 0,
+    deviceType: 'local',
+    version: null,
+  })
   return peers
 }
 
@@ -587,12 +581,12 @@ function hasRealVerifiedPeer(mesh) {
   return mesh.peerViews().some(peer => peer.deviceId !== 'local-test' && peer.online === true && peer.verified === true)
 }
 
-/** Local test peer status for the settings toggle. */
+/** Local-session auto-hide setting and visibility status. */
 function localTestStatus(mesh) {
   const hiddenByRealPeer = hasRealVerifiedPeer(mesh)
   return {
     enabled: mesh.config.localSessionTest === true,
-    visible: mesh.config.localSessionTest === true && !hiddenByRealPeer,
+    visible: true,
     hiddenByRealPeer,
   }
 }

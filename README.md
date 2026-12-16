@@ -12,7 +12,7 @@
 
 DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里散落着许多自动超时：模型请求有 deadline、流式响应有空闲看门狗、HTTP 连接有建连与响应头期限、工具执行有两分钟预算。任务正在推进，计时器一到就被掐断，只能重来。
 
-夜间巡航是**独立维护的桌面发行工程**，基线锁定 DeepSeek Harness `0.2.2-rc.5`（固定提交 `9c2670d3bce5275e0d1610272958121af87787bb`）。它做三件事：
+夜间巡航是**独立维护的桌面发行工程**，基线锁定 DeepSeek Harness `0.3.0-rc.3`（固定提交 `181d6850adc0aee018af2e4d66def7f42f23e3be`）。它做三件事：
 
 1. **关掉会中断在途工作的自动超时**——只保留你主动取消、真实错误和传输状态变化。模型请求相关的限制被整体移除，而不是调大。
 2. **给出一套可调的操作期限**——工具调用、命令、终端、网页抓取、LSP 收尾这些「操作边界」仍可设期限，集中放在工作区底部栏「夜间巡航」里，随时改、立即生效。
@@ -49,14 +49,14 @@ DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里
 
 | 插件 | 做什么 | 安装 |
 | --- | --- | --- |
-| [dsh-account-mesh](plugins/account-mesh/README.md) | 同账号多台 DSH 只读互联：看远端会话、工作区、文件，WebRTC 直连 + Ed25519 认证 | `dsh-account-mesh@0.2.3-alpha.4-20261210.1` |
-| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.md) | 子账号独立登录、设备发现、WebRTC 与加密中继。入口在设置的「子账号互联」。 | `dsh-phone-subaccount-mesh@0.2.3-alpha.4-20261210.1` |
-| [dsh-doc-server](plugins/doc-server/README.md) | 每个会话一个文档服务，任意工作目录变文档站，Markdown / Mermaid / 知识图谱 | `dsh-doc-server@0.2.3-alpha.4-20261210.1` |
-| [dsh-phone-approval](plugins/phone-approval/README.md) | 把阻塞式审批转发到手机，手机点「同意 / 拒绝」走同一条结算路径 | `dsh-phone-approval@0.2.3-alpha.4-20261210.1` |
-| [dsh-mesh-safe-command](plugins/mesh-safe-command/README.md) | 互联上的本地指令库：策略门、一次性 messageid、调用案底；互联本身仍只读 | `dsh-mesh-safe-command@0.2.3-alpha.4-20261210.1` |
-| [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.md) | 侧栏目录树的文件系统桥：含文件的目录列举、建子目录、删子目录。仅回环，删除带一次性确认令牌 | `dsh-nc-workspace-fs@0.2.3-alpha.4-20261210.1` |
+| [dsh-account-mesh](plugins/account-mesh/README.md) | 同账号多台 DSH 只读互联：看远端会话、工作区、文件，WebRTC 直连 + Ed25519 认证 | `dsh-account-mesh@0.3.0-rc.3-20261216.1` |
+| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.md) | 子账号独立登录、设备发现、WebRTC 与加密中继。入口在设置的「子账号互联」。 | `dsh-phone-subaccount-mesh@0.3.0-rc.3-20261216.1` |
+| [dsh-doc-server](plugins/doc-server/README.md) | 每个会话一个文档服务，任意工作目录变文档站，Markdown / Mermaid / 知识图谱 | `dsh-doc-server@0.3.0-rc.3-20261216.1` |
+| [dsh-phone-approval](plugins/phone-approval/README.md) | 把阻塞式审批转发到手机，手机点「同意 / 拒绝」走同一条结算路径 | `dsh-phone-approval@0.3.0-rc.3-20261216.1` |
+| [dsh-mesh-safe-command](plugins/mesh-safe-command/README.md) | 互联上的本地指令库：策略门、一次性 messageid、调用案底；互联本身仍只读 | `dsh-mesh-safe-command@0.3.0-rc.3-20261216.1` |
+| [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.md) | 侧栏目录树的文件系统桥：含文件的目录列举、建子目录、删子目录。仅回环，删除带一次性确认令牌 | `dsh-nc-workspace-fs@0.3.0-rc.3-20261216.1` |
 
-六个插件统一以 `0.2.3-alpha.4-<日期>.<序号>` 作为完整版本号：主三位版本号与第一个说明版本跟随 DeepSeek Harness（`0.2.3`、`alpha.4`），第二个说明版本标识构建（`YYYYMMDD.N`），`engines.dsh` 为 `^0.2.3-alpha.4`。
+六个插件统一以 `0.3.0-rc.3-<日期>.<序号>` 作为完整版本号：主三位版本号与第一个说明版本跟随 DeepSeek Harness（`0.3.0`、`rc.3`），第二个说明版本标识构建（`YYYYMMDD.N`），`engines.dsh` 为 `^0.3.0-rc.3`。
 
 安装请写**精确版本号**（如上表）：`^0.1.0`、`*` 这类范围不会匹配 prerelease 版本，而 `latest` 会随每次发布移动，只写包名可能装到与文档不同的构建。发布后 `latest` 指向最新发布版本，`next` 标签已弃用。
 

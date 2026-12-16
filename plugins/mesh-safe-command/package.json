@@ -1,6 +1,6 @@
 {
   "name": "dsh-mesh-safe-command",
-  "version": "0.2.3-alpha.4-20261210.1",
+  "version": "0.3.0-rc.3-20261216.1",
   "description": "Remote-invocable local command library over the mesh: pre-embedded policy gates, messageid one-time codes, invocation audit, draft area. Read-only mesh stays read-only; this plugin adds explicitly-gated local actions.",
   "license": "MIT",
   "author": "jackyanjiaqi",
@@ -60,7 +60,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": "^0.2.3-alpha.4"
+    "dsh": "^0.3.0-rc.3"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

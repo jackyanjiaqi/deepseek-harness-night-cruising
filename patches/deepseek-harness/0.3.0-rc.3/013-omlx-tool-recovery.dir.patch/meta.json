@@ -1,0 +1,20 @@
+{
+  "type": "dir-patch",
+  "added": [
+    "packages/core/agent-loop/src/agent.ts",
+    "packages/core/agent-loop/src/omlx-recovery.ts",
+    "packages/core/agent-loop/tests/tool-calls.spec.ts",
+    "packages/llm/llm-pi-ai/tests/completed-tool-arguments.spec.ts"
+  ],
+  "deleted": [
+    "packages/core/agent-loop/src/agent.ts",
+    "packages/core/agent-loop/tests/tool-calls.spec.ts",
+    "packages/llm/llm-pi-ai/tests/completed-tool-arguments.spec.ts"
+  ],
+  "modes": {},
+  "before": {
+    "packages/core/agent-loop/src/agent.ts": "100644 6b8ec17d40d1b3e8c224b27260fb7e5b241763ca",
+    "packages/core/agent-loop/tests/tool-calls.spec.ts": "100644 03da1f4024bbbf0cf95a325ec071964283830176",
+    "packages/llm/llm-pi-ai/tests/completed-tool-arguments.spec.ts": "100644 f3ed43930cf2feac0f07bd3408dfcb2cf41e62af"
+  }
+}

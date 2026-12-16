@@ -1,0 +1,183 @@
+diff --git a/packages/client/ui-workspace/src/client/contract/slots.ts b/packages/client/ui-workspace/src/client/contract/slots.ts
+index 4ec16270e8ef74cbfb0bc862f1b58f7182ed4a29..04b703779d19cfc9a062aebf66f50a217a5d8710 100644
+--- a/packages/client/ui-workspace/src/client/contract/slots.ts
++++ b/packages/client/ui-workspace/src/client/contract/slots.ts
+@@ -61,7 +61,7 @@ import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/cli
+ import type { WorkspaceShortcutState } from '../shortcuts.ts'
+ import type { SessionFilterContribution } from '../session-filters.ts'
+ import type { FileOpenerContribution } from '../file-openers.ts'
+-import type { DirectoryPickRequest, StartSessionOptions } from '../navigation.ts'
++import type { DirectoryPickRequest, SessionRevealRequest, StartSessionOptions } from '../navigation.ts'
+ import type {} from './toast.ts'
+ import type { createWorkspaceViewStore } from '../stores.ts'
+ 
+@@ -410,9 +410,13 @@ export type WorkspaceBrowserInjected = {
+     toast: HostObservable<RowToastState | null>
+     /** The remembered quick action id, or none; directory rows render it as a tail icon. */
+     quickAction: HostObservable<string | null>
++    /** A plugin-raised Session reveal request, or null. */
++    sessionReveal: HostObservable<SessionRevealRequest | null>
+   }
+   /** Toggle one contributed Session filter from the view-options menu. */
+   toggleSessionFilter: (id: string) => void
++  /** Clear the consumed reveal request by its sequence number. */
++  settleSessionReveal: (seq: number) => void
+   /** Open the browser search and focus its input. */
+   requestSearch: () => void
+   /** Request the existing directory picker. */
+diff --git a/packages/client/ui-workspace/src/client/index.ts b/packages/client/ui-workspace/src/client/index.ts
+index eb730e357df4891faf664ea1b3d91ab5dc996c15..127c457e06bfe61613229a931b5670f3d8fb20d2 100644
+--- a/packages/client/ui-workspace/src/client/index.ts
++++ b/packages/client/ui-workspace/src/client/index.ts
+@@ -490,6 +490,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
+     closeAddWorkspace: shortcutControls.closeAdd,
+     setDirectoryBusy: shortcutControls.directoryBusy,
+     notify,
++    settleSessionReveal: (seq) => { uiWorkspace.settleSessionReveal(seq) },
+     requestDirectoryAction: (action, path, root, displayTitle) => { directoryActionRequest.set({ action, path, root, displayTitle }) },
+     toggleSessionFilter: (id) => { sessionFilters.toggle(id) },
+     hooks: { workspaceActionRequest, directoryActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
+@@ -498,7 +499,8 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
+       workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog,
+       sessionFilters: { getSnapshot: () => sessionFilters.getSnapshot(), subscribe: listener => sessionFilters.subscribe(listener) },
+       fileOpeners: { getSnapshot: () => fileOpeners.getSnapshot(), subscribe: listener => fileOpeners.subscribe(listener) },
+-      toast: rowToast, quickAction: quickActionSource },
++      toast: rowToast, quickAction: quickActionSource,
++      sessionReveal: uiWorkspace.sessionRevealRequest },
+   })
+   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
+     createWorkspace: input => workspaces.create(input),
+diff --git a/packages/client/ui-workspace/src/client/navigation.ts b/packages/client/ui-workspace/src/client/navigation.ts
+index 24487b3561693d541d4ff126bc5e756961d1fb6d..3628e056396a5eb5b75e71ff83176f4c07011eee 100644
+--- a/packages/client/ui-workspace/src/client/navigation.ts
++++ b/packages/client/ui-workspace/src/client/navigation.ts
+@@ -56,6 +56,14 @@ export interface DirectoryPickRequest {
+   readonly onError: (message: string) => void
+ }
+ 
++/** One sidebar reveal request: open the Session and focus its row. */
++export interface SessionRevealRequest {
++  /** Session whose sidebar row should be revealed and focused. */
++  readonly sessionId: SessionId
++  /** Monotonic request identity; the browser settles exactly this request. */
++  readonly seq: number
++}
++
+ /** Workspace archive and directory operations consumed by Client UI domains. */
+ export interface UiWorkspace {
+   /**
+@@ -63,6 +71,12 @@ export interface UiWorkspace {
+    * @param target - known Session identity or durable direct-parent subagent address to display.
+    */
+   openSession(target: SessionTarget): void
++  /**
++   * Open a Session and reveal its row in the sidebar tree, expanding the
++   * owning group and moving keyboard focus to the row.
++   * @param sessionId - Session identity to reveal.
++   */
++  revealSession(sessionId: SessionId): void
+   /**
+    * Connect a Workspace and open its Session unless a later navigation supersedes it.
+    * @param workspaceId - target Workspace.
+@@ -223,6 +237,11 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+   private readonly directoryPick = createSnapshotStore<DirectoryPickRequest | null>(null)
+   /** Read-only view of {@link directoryPick} for the surface rendering the plugin hole. */
+   readonly pluginDirectoryPick: ObservableSnapshot<DirectoryPickRequest | null> = this.directoryPick
++  /** Sidebar reveal request; the browser consumes each request once. */
++  private readonly sessionReveal = createSnapshotStore<SessionRevealRequest | null>(null)
++  /** Read-only view of {@link sessionReveal} for the browser's reveal effect. */
++  readonly sessionRevealRequest: ObservableSnapshot<SessionRevealRequest | null> = this.sessionReveal
++  private revealSeq = 0
+   private mainReference: SessionReference | undefined
+   private readonly recentViews: RecentSessionViews
+   private restorationNavigation: AbortSignal | undefined
+@@ -351,6 +370,18 @@ class UiWorkspaceService extends Service implements UiWorkspace {
+     this.replaceMain(target, this.lifetime.signal, 'reveal')
+   }
+ 
++  revealSession(sessionId: SessionId): void {
++    this.openSession(sessionId)
++    this.revealSeq += 1
++    this.sessionReveal.set({ sessionId, seq: this.revealSeq })
++  }
++
++  /** Clear the reveal request once the browser has consumed it. */
++  settleSessionReveal(seq: number): void {
++    const current = this.sessionReveal.getSnapshot()
++    if (current !== null && current.seq === seq) this.sessionReveal.set(null)
++  }
++
+   openWorkspace(
+     workspaceId: WorkspaceId,
+     beforeOpen?: (sessionId: SessionId) => void,
+diff --git a/packages/client/ui-workspace/src/client/rows/Rows.tsx b/packages/client/ui-workspace/src/client/rows/Rows.tsx
+index 134281a1c8c0574d6764e74157b2234bbc8a8474..f1c61dfb1c082ebee2caa783dd1bae41c6d7946e 100644
+--- a/packages/client/ui-workspace/src/client/rows/Rows.tsx
++++ b/packages/client/ui-workspace/src/client/rows/Rows.tsx
+@@ -589,6 +589,7 @@ export function SessionNodeItem({
+   useEffect(() => {
+     if (onReveal === undefined) return
+     rowRef.current?.scrollIntoView({ block: 'nearest' })
++    rowRef.current?.focus({ preventScroll: true })
+     onReveal(node)
+   }, [node, onReveal])
+   const armRename = useCallback((e: MouseEvent<HTMLSpanElement>): void => {
+diff --git a/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx b/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+index e864a3686e6d275681c01346e88759b19dd724d7..def219262b3cc864a3c3512e152d9a9017dd8d69 100644
+--- a/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
++++ b/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+@@ -1003,6 +1003,7 @@ export function WorkspaceBrowser({
+   notify,
+   requestDirectoryAction,
+   useQuickAction,
++  settleSessionReveal, useSessionReveal,
+   renameWorkspace, useWorkspaceActionRequest, useDirectoryActionRequest, settleWorkspaceAction,
+   settleDirectoryAction, mkdirDirectory, removeDirectory,
+   deleteWorkspace,
+@@ -1064,6 +1065,7 @@ export function WorkspaceBrowser({
+   // combined predicate over the active ones. The registry snapshot is a hook
+   // source, so the browser re-derives when a plugin's state changes.
+   const sessionFilters = useSessionFilters(filters => filters)
++  const sessionReveal = useSessionReveal(value => value)
+   const fileOpenersSnapshot = useFileOpeners(rows => rows)
+   const availableSessionFilters = useMemo(
+     () => sessionFilters.filter(filter => filter.available()),
+@@ -1388,6 +1390,14 @@ export function WorkspaceBrowser({
+   useEffect(() => {
+     if (normalizedQuery !== '') setRevealSessionId(undefined)
+   }, [normalizedQuery])
++  useEffect(() => {
++    if (sessionReveal === null) return
++    setQuery('')
++    changeSearchExpanded(false)
++    setRevealSessionId(sessionReveal.sessionId)
++    if (!wide) expandSidebar()
++    settleSessionReveal(sessionReveal.seq)
++  }, [sessionReveal, changeSearchExpanded, expandSidebar, settleSessionReveal, wide])
+ 
+   // Rail search = expand + land in the search box: the flag arms before the
+   // expand request; once the shell flips wide the input mounts and takes focus.
+diff --git a/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx b/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
+index f6bc83f2378c9ac9abe8bdcf40f5028ed75c8bd1..a579e69f5277652ed3f0d467f58f753d4fb43066 100644
+--- a/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
++++ b/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
+@@ -144,6 +144,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
+   const controls = createWorkspaceShortcutControls()
+   const request = createSnapshotStore<WorkspaceActionRequest | null>(null)
+   const directoryRequest = createSnapshotStore<DirectoryActionRequest | null>(null)
++  const revealRequest = createSnapshotStore<import('../src/client/navigation.ts').SessionRevealRequest | null>(null)
+   lastDirectoryFlowOwner = null
+   const store = createWorkspaceViewStore().create()
+   const props: WorkspaceBrowserProps = {
+@@ -151,6 +152,11 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
+     settleWorkspaceAction: () => { request.set(null) },
+     useDirectoryActionRequest: bindSnapshotSelector(directoryRequest),
+     settleDirectoryAction: () => { directoryRequest.set(null) },
++    useSessionReveal: bindSnapshotSelector(revealRequest),
++    settleSessionReveal: (seq: number) => {
++      const current = revealRequest.getSnapshot()
++      if (current?.seq === seq) revealRequest.set(null)
++    },
+     mkdirDirectory: vi.fn(async () => '/created'),
+     removeDirectory: vi.fn(async () => ({ removed: '/removed' })),
+     useContextMenuOpener: selector => selector(null),

@@ -70,9 +70,9 @@ export const DEFAULT_CONFIG = {
   // Last-resort transport for networks that block UDP: ICE-TCP candidates.
   iceTcp: false,
   dataDir: '',
-  // Test-only: expose this Host's own sessions as a synthetic "local-test"
-  // peer in the panel tree, so the remote-workspace UI can be rendered against
-  // real session data without a WebRTC peer. Off by default.
+  // Auto-hide/show the formal local-session peer: when enabled, the panel's
+  // "本机" tag follows the presence of online remote sessions; when disabled,
+  // the tag stays under manual control. Off by default (local sessions shown).
   localSessionTest: false,
   // Optional MCP endpoint (streamable HTTP) that exposes the read-only mesh
   // operations to external MCP clients. Unset disables it.

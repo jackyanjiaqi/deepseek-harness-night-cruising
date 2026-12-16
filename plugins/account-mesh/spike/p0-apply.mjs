@@ -241,7 +241,8 @@ try {
   check('force=1 bypasses the transcript cache', forcedPage.cached === false)
   console.log('payload keys:', Object.keys(state).join(','))
 
-  // A real verified peer hides the local test peer from the tree and transcript.
+  // A real verified peer coexists with the formal local-session peer; the
+  // client's Local tag controls visibility, not the Host tree.
   const fakeMesh = {
     config: { localSessionTest: true },
     peerViews: () => [{ deviceId: 'real-peer-0001', name: 'real-peer', online: true, verified: true, trusted: true }],
@@ -254,10 +255,10 @@ try {
   const fakeRes = { headersSent: false, setHeader() {}, end(body) { fakeResponses.push(body) } }
   await fakeRoutes[0].handler({ method: 'GET', url: '/account-mesh/api/tree', headers: {} }, fakeRes)
   const hiddenTree = JSON.parse(fakeResponses[fakeResponses.length - 1])
-  check('real peer hides the local-test node', !hiddenTree.peers.some(peer => peer.deviceId === 'local-test'), JSON.stringify(hiddenTree))
+  check('real peer keeps the local-session node available in the tree', hiddenTree.peers.some(peer => peer.deviceId === 'local-test'), JSON.stringify(hiddenTree))
   await fakeRoutes[0].handler({ method: 'GET', url: '/account-mesh/api/transcript?peer=local-test&sessionId=session-1', headers: {} }, fakeRes)
   const hiddenTranscript = JSON.parse(fakeResponses[fakeResponses.length - 1])
-  check('real peer hides the local-test transcript', hiddenTranscript.error?.includes('hidden'), JSON.stringify(hiddenTranscript))
+  check('real peer still allows reading local-session transcripts', Array.isArray(hiddenTranscript.items), JSON.stringify(hiddenTranscript))
 
   // Night Cruising: the same plugin entry, a different edition. No native module
   // is reachable in this checkout, so start reports native-module-missing; enabling

@@ -11,7 +11,7 @@ Night Cruising 侧栏目录树需要三件 DSH 没有开放给浏览器的事：
 
 ## 安装
 
-在 DSH 里打开 **Plugins → Add plugin**，填入 `dsh-nc-workspace-fs@0.2.3-alpha.4-20261210.1`；或用 `plugin_manager` 的 `install_bundle`，target 同上。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
+在 DSH 里打开 **Plugins → Add plugin**，填入 `dsh-nc-workspace-fs@0.3.0-rc.3-20261216.1`；或用 `plugin_manager` 的 `install_bundle`，target 同上。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
 
 目录树的客户端半边随 Night Cruising 补丁提供（`010-workspace-directory-tree` 与 `012-workspace-directory-fs`）。原版 DSH 上路由可用，但没有人调用。
 
@@ -61,7 +61,7 @@ DSH 0.2.3 现有的浏览器可达能力都差一截：
 ## 安装
 
 ```sh
-dsh plugin add dsh-nc-workspace-fs@0.2.3-alpha.4-20261210.1
+dsh plugin add dsh-nc-workspace-fs@0.3.0-rc.3-20261216.1
 ```
 
 ## 在「设置 → 插件」里怎么认

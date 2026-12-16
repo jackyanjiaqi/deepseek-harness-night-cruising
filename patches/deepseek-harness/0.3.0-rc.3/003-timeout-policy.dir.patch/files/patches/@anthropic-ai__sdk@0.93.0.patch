@@ -1,0 +1,24 @@
+diff --git a/client.mjs b/client.mjs
+--- a/client.mjs
++++ b/client.mjs
+@@ -566,7 +566,7 @@
+         const abort = this._makeAbort(controller);
+         if (signal)
+             signal.addEventListener('abort', abort, { once: true });
+-        const timeout = setTimeout(abort, ms);
++        const timeout = undefined; // Local desktop: caller cancellation only.
+         const isReadableBody = (globalThis.ReadableStream && options.body instanceof globalThis.ReadableStream) ||
+             (typeof options.body === 'object' && options.body !== null && Symbol.asyncIterator in options.body);
+         const fetchOptions = {
+diff --git a/client.js b/client.js
+--- a/client.js
++++ b/client.js
+@@ -569,7 +569,7 @@
+         const abort = this._makeAbort(controller);
+         if (signal)
+             signal.addEventListener('abort', abort, { once: true });
+-        const timeout = setTimeout(abort, ms);
++        const timeout = undefined; // Local desktop: caller cancellation only.
+         const isReadableBody = (globalThis.ReadableStream && options.body instanceof globalThis.ReadableStream) ||
+             (typeof options.body === 'object' && options.body !== null && Symbol.asyncIterator in options.body);
+         const fetchOptions = {

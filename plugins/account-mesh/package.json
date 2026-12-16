@@ -1,6 +1,6 @@
 {
   "name": "dsh-account-mesh",
-  "version": "0.2.3-alpha.4-20261210.1",
+  "version": "0.3.0-rc.3-20261216.1",
   "description": "Read-only same-account mesh between DSH instances on the LAN, including Tailscale, over WebRTC data channels",
   "license": "MIT",
   "author": "jackyanjiaqi",
@@ -65,7 +65,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": "^0.2.3-alpha.4"
+    "dsh": "^0.3.0-rc.3"
   },
   "scripts": {
     "test": "node spike/p0-apply.mjs && node spike/p0-client.mjs && node spike/p0-security.mjs && node spike/cache-freshness.mjs && node spike/cache-ttl.mjs",

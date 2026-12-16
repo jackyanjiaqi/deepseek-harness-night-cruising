@@ -33,7 +33,7 @@
 | 双通道组网 | UDP 组播覆盖物理网段 + `tailscale status` 单播探测覆盖 tailnet（组播不跨 Tailscale） |
 | 无超时设计 | 没有 RPC / 连接 / 空闲期限，只有你主动取消、真实错误或链路状态变化会结束工作 |
 | 可选的 MCP 端点 | 配 `mcpPort` 后，同一套只读工具以 MCP streamable-HTTP 暴露给外部客户端 |
-| 关联远端会话 | 本地会话把远端会话作为只读语料关联；输入框自动填入 chip；左侧视图选项「仅显示已关联」（需 Night Cruising 宿主补丁，原生 DSH 自动隐藏该选项） |
+| 关联会话（含本机） | 本地会话可关联远端会话或本机会话；「本机」标签跟随在线远端会话与自动隐藏设置；输入框自动填入 chip，包含本机会话时显示「关联会话」；本机会话可一键跳到左侧会话栏（需 Night Cruising 宿主补丁） |
 
 ![手机端 DeepSeek 账号卡（方案 E · owner Remote）](docs/images/account-owner-remote.jpg)
 
@@ -44,10 +44,10 @@
 在 DSH 里打开 **Plugins → Add plugin**，填入：
 
 ```
-dsh-account-mesh@0.2.3-alpha.4-20261210.1
+dsh-account-mesh@0.3.0-rc.3-20261216.1
 ```
 
-或者用 `plugin_manager` 的 `install_bundle`，target 同样填 `dsh-account-mesh@0.2.3-alpha.4-20261210.1`。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
+或者用 `plugin_manager` 的 `install_bundle`，target 同样填 `dsh-account-mesh@0.3.0-rc.3-20261216.1`。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
 
 两个平台的原生加速模块随包安装（`native/` 里按平台命名），宿主只加载与本机匹配的那一个。缺少本机产物时会自动退回 JSONL 分段传输，连接与保险柜不受影响。
 

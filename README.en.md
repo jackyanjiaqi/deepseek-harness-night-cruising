@@ -12,7 +12,7 @@ Website · [deepseek-harness.partyplay.top](https://deepseek-harness.partyplay.t
 
 DeepSeek Harness (dsh) is a workbench for agents running long tasks. The stock distribution, however, spreads automatic timeouts everywhere: a deadline on model requests, an idle watchdog on streaming responses, connect and header limits on HTTP, a two-minute budget on tool calls. The task is making progress — and a timer cuts it down.
 
-Night Cruising is an **independently maintained desktop distribution**, pinned to DeepSeek Harness `0.2.2-rc.5` (commit `9c2670d3bce5275e0d1610272958121af87787bb`). It does three things:
+Night Cruising is an **independently maintained desktop distribution**, pinned to DeepSeek Harness `0.3.0-rc.3` (commit `181d6850adc0aee018af2e4d66def7f42f23e3be`). It does three things:
 
 1. **Removes automatic timeouts that interrupt in-flight work** — only your own cancellation, real errors and transport state changes remain. Model-request limits are removed outright, not raised.
 2. **Keeps operational deadlines adjustable** — tool calls, commands, persistent terminals, web fetch and LSP shutdown keep a boundary, all collected in the workspace's bottom "Night Cruising" bar: change and apply without restarting.
@@ -47,14 +47,14 @@ All six install independently; the distribution works fine without them.
 
 | Plugin | What it does | Install |
 | --- | --- | --- |
-| [dsh-account-mesh](plugins/account-mesh/README.en.md) | Read-only mesh between DSH instances on the same account: remote sessions, workspaces and files over WebRTC with Ed25519 auth | `dsh-account-mesh@0.2.3-alpha.4-20261210.1` |
-| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.en.md) | Independent subaccount sign-in, device discovery, WebRTC and encrypted relay, plus event tickets; entry under Settings → Subaccount mesh | `dsh-phone-subaccount-mesh@0.2.3-alpha.4-20261210.1` |
-| [dsh-doc-server](plugins/doc-server/README.en.md) | One document server per session: any working directory becomes a docs site with Markdown, Mermaid and a knowledge graph | `dsh-doc-server@0.2.3-alpha.4-20261210.1` |
-| [dsh-phone-approval](plugins/phone-approval/README.en.md) | Relays blocking approvals to your phone; the decision settles through the same path as a desktop click | `dsh-phone-approval@0.2.3-alpha.4-20261210.1` |
-| [dsh-mesh-safe-command](plugins/mesh-safe-command/README.en.md) | Local command library over the mesh: policy gates, one-time messageid codes and an invocation audit while the mesh stays read-only | `dsh-mesh-safe-command@0.2.3-alpha.4-20261210.1` |
-| [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.en.md) | Filesystem bridge for the sidebar directory tree: list with files, create and remove subdirectories; loopback only, removal needs a one-time token | `dsh-nc-workspace-fs@0.2.3-alpha.4-20261210.1` |
+| [dsh-account-mesh](plugins/account-mesh/README.en.md) | Read-only mesh between DSH instances on the same account: remote sessions, workspaces and files over WebRTC with Ed25519 auth | `dsh-account-mesh@0.3.0-rc.3-20261216.1` |
+| [dsh-phone-subaccount-mesh](plugins/phone-subaccount-mesh/README.en.md) | Independent subaccount sign-in, device discovery, WebRTC and encrypted relay, plus event tickets; entry under Settings → Subaccount mesh | `dsh-phone-subaccount-mesh@0.3.0-rc.3-20261216.1` |
+| [dsh-doc-server](plugins/doc-server/README.en.md) | One document server per session: any working directory becomes a docs site with Markdown, Mermaid and a knowledge graph | `dsh-doc-server@0.3.0-rc.3-20261216.1` |
+| [dsh-phone-approval](plugins/phone-approval/README.en.md) | Relays blocking approvals to your phone; the decision settles through the same path as a desktop click | `dsh-phone-approval@0.3.0-rc.3-20261216.1` |
+| [dsh-mesh-safe-command](plugins/mesh-safe-command/README.en.md) | Local command library over the mesh: policy gates, one-time messageid codes and an invocation audit while the mesh stays read-only | `dsh-mesh-safe-command@0.3.0-rc.3-20261216.1` |
+| [dsh-nc-workspace-fs](plugins/nc-workspace-fs/README.en.md) | Filesystem bridge for the sidebar directory tree: list with files, create and remove subdirectories; loopback only, removal needs a one-time token | `dsh-nc-workspace-fs@0.3.0-rc.3-20261216.1` |
 
-Every plugin uses `0.2.3-alpha.4-<date>.<n>` as its full version: the core version and the first qualifier follow the DeepSeek Harness release (`0.2.3`, `alpha.4`), the second qualifier identifies the build (`YYYYMMDD.N`), and `engines.dsh` is `^0.2.3-alpha.4`.
+Every plugin uses `0.3.0-rc.3-<date>.<n>` as its full version: the core version and the first qualifier follow the DeepSeek Harness release (`0.3.0`, `rc.3`), the second qualifier identifies the build (`YYYYMMDD.N`), and `engines.dsh` is `^0.3.0-rc.3`.
 
 Always install with the **exact version** shown above: ranges such as `^0.1.0` or `*` never match a prerelease version, and `latest` moves with every publish, so a bare name may install a different build than the one documented.
 

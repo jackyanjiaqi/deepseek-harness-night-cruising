@@ -15,7 +15,7 @@ Website · [deepseek-harness.partyplay.top](https://deepseek-harness.partyplay.t
 
 ## Install
 
-In DSH open **Plugins → Add plugin** and enter `dsh-mesh-safe-command@0.2.3-alpha.4-20261210.1`, or use `plugin_manager`'s `install_bundle` with the same target. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
+In DSH open **Plugins → Add plugin** and enter `dsh-mesh-safe-command@0.3.0-rc.3-20261216.1`, or use `plugin_manager`'s `install_bundle` with the same target. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
 
 Then open **Settings → Local command library**, toggle *Globally enabled (external)* (a blocking confirm restates the safety hint), and check the commands you want remotely callable in *Remote open set*.
 

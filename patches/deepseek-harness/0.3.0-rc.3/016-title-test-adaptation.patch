@@ -1,0 +1,103 @@
+diff --git a/packages/experimental/session-title-all-prompts-llm/tests/provider.spec.ts b/packages/experimental/session-title-all-prompts-llm/tests/provider.spec.ts
+index f5e1bf0160cb774402fbb7920379eaf4899848f6..4338dfb19d2f87d0e5a4e9e6aa126ab9a6acc47f 100644
+--- a/packages/experimental/session-title-all-prompts-llm/tests/provider.spec.ts
++++ b/packages/experimental/session-title-all-prompts-llm/tests/provider.spec.ts
+@@ -62,18 +62,12 @@ const TITLE_CONFIG = { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes:
+ const LLM_CONFIG = {
+   targetWords: 5,
+   targetCjkCharacters: 10,
+-  maxInputBytes: 1_000,
+-  maxOutputTokens: 32,
+-  timeoutMs: 1_000,
+   provider: 'title-route',
+   model: 'title-model',
+ } as const
+ const INHERITED_LLM_CONFIG = {
+   targetWords: 5,
+   targetCjkCharacters: 10,
+-  maxInputBytes: 1_000,
+-  maxOutputTokens: 32,
+-  timeoutMs: 1_000,
+ } as const
+ 
+ const SYSTEM_BASE = [
+@@ -294,7 +288,7 @@ describe('all-messages LLM title provider', () => {
+     ])
+     const maxTokensSession = await createLiveSession(maxTokens.ctx, { id: brandString<SessionId>('all-max-tokens-finish') })
+     appendHumanPrompt(maxTokensSession, 'first prompt')
+-    await expect(maxTokens.ctx.sessionTitle.refresh(maxTokensSession)).rejects.toThrow(/reached maxOutputTokens/)
++    await expect(maxTokens.ctx.sessionTitle.refresh(maxTokensSession)).rejects.toThrow(/truncated title output/)
+   })
+ 
+   it('rejects tool-call blocks and a successful response with no text', async () => {
+diff --git a/packages/session/session-title-first-prompt-llm/tests/loader-composition.spec.ts b/packages/session/session-title-first-prompt-llm/tests/loader-composition.spec.ts
+index d3e434d2afe65172ea2b3739aff2f2f850a2da89..9bf658d45533dc348f437630241e8e52eba49a14 100644
+--- a/packages/session/session-title-first-prompt-llm/tests/loader-composition.spec.ts
++++ b/packages/session/session-title-first-prompt-llm/tests/loader-composition.spec.ts
+@@ -138,9 +138,6 @@ async function promptThenRequest(
+ describe('session-title Loader composition', () => {
+   it('loads the service and one model provider with required deployment policy', async () => {
+     const ctx = await loadComposition([
+-      'maxInputBytes: 1000',
+-      'maxOutputTokens: 32',
+-      'timeoutMs: 1000',
+       "provider: 'title-route'",
+       "model: 'title-model'",
+     ])
+@@ -172,9 +169,6 @@ describe('session-title Loader composition', () => {
+     vi.stubEnv('PI_TITLE_KEY', 'test-key')
+     const server = await mockServer([{ events: anthropicTextEvents }])
+     const ctx = await loadComposition([
+-      'maxInputBytes: 4096',
+-      'maxOutputTokens: 64',
+-      'timeoutMs: 60000',
+     ], [
+       "- name: '@deepseek-ai/dsh-llm-pi-ai'",
+       '  config:',
+@@ -200,12 +194,12 @@ describe('session-title Loader composition', () => {
+       expect(ctx.sessionTitle.get(session)?.source.kind).toBe('provider')
+     }, { timeout: 10_000 })
+ 
+-    // The title request inherits the route but not its effort, so the
+-    // output cap holds the visible title instead of max-effort thinking.
++    // The title request inherits the route but not its effort; the provider's
++    // normal output limit applies because the title request adds no cap.
+     expect(server.requests).toHaveLength(1)
+     expect(server.requests[0]).toMatchObject({
+       model: 'adaptive-model',
+-      max_tokens: 64,
++      max_tokens: 128_000,
+       thinking: { type: 'adaptive' },
+       output_config: { effort: 'low' },
+     })
+diff --git a/packages/session/session-title-first-prompt-llm/tests/provider.spec.ts b/packages/session/session-title-first-prompt-llm/tests/provider.spec.ts
+index b481396d78c0d809acd230a12500a94b9c1c398f..8d0bc7438e4ea78ea2789a562983b7e23590722d 100644
+--- a/packages/session/session-title-first-prompt-llm/tests/provider.spec.ts
++++ b/packages/session/session-title-first-prompt-llm/tests/provider.spec.ts
+@@ -51,9 +51,6 @@ const TITLE_CONFIG = { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes:
+ const LLM_CONFIG = {
+   targetWords: 5,
+   targetCjkCharacters: 10,
+-  maxInputBytes: 1_000,
+-  maxOutputTokens: 32,
+-  timeoutMs: 1_000,
+   provider: 'title-route',
+   model: 'title-model',
+ } as const
+@@ -162,7 +159,6 @@ describe('first-prompt LLM title provider', () => {
+         route: { provider: 'title-route', model: 'title-model' },
+         system: SYSTEM,
+         messages: options.messages,
+-        maxTokens: 32,
+       })
+   })
+ 
+@@ -215,7 +211,7 @@ describe('first-prompt LLM title provider', () => {
+     ])
+     const maxTokensSession = await createLiveSession(maxTokens.ctx, { id: brandString<SessionId>('first-max-tokens-finish') })
+     appendHumanPrompt(maxTokensSession, 'first input')
+-    await expect(maxTokens.ctx.sessionTitle.refresh(maxTokensSession)).rejects.toThrow(/reached maxOutputTokens/)
++    await expect(maxTokens.ctx.sessionTitle.refresh(maxTokensSession)).rejects.toThrow(/truncated title output/)
+   })
+ 
+   it('rejects tool-call blocks and a successful response with no text', async () => {

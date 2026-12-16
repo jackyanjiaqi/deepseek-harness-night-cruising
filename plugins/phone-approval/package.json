@@ -1,6 +1,6 @@
 {
   "name": "dsh-phone-approval",
-  "version": "0.2.3-alpha.4-20261210.1",
+  "version": "0.3.0-rc.3-20261216.1",
   "description": "Independent plugin: relay DSH blocking approvals to a paired phone and apply the phone decision through the same browser-side pending interaction (no account-mesh dependency)",
   "license": "MIT",
   "author": "jackyanjiaqi",
@@ -58,7 +58,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": "^0.2.3-alpha.4"
+    "dsh": "^0.3.0-rc.3"
   },
   "scripts": {
     "check": "for f in index.js client.js src/*.js spike/*.mjs; do node --check \"$f\" || exit 1; done",

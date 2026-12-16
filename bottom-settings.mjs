@@ -42,6 +42,7 @@ export const BOTTOM_SETTINGS_ROUTE = '/night-cruising/timeouts'
  * @property {number} max highest accepted value
  * @property {string} consumer code path that reads the value
  * @property {boolean} [locked] repository-policy row, rendered read-only
+ * @property {boolean} [allowOff] `0` is a legal value that disables the timer
  */
 
 /**
@@ -59,6 +60,11 @@ export const BOTTOM_SETTING_GROUPS = [
     label: '等待与轮询',
     hint: '到期只返回当前状态，不终止在途任务。',
     entries: [
+      {
+        key: 'wait.foreground', label: '前台等待', unit: 'ms', default: 120_000, min: 1_000, max: 86_400_000,
+        hint: '工具调用等多久后把命令转为后台作业并回到模型；等待必须有上限。',
+        consumer: 'packages/shell/tool-bash/src/index.ts',
+      },
       {
         key: 'wait.job.default', label: '作业等待', unit: 'ms', default: 30_000, min: 1_000, max: 600_000,
         hint: 'job_output 未指定 timeout_ms 时的等待时长。',
@@ -91,11 +97,11 @@ export const BOTTOM_SETTING_GROUPS = [
     label: '工具执行',
     hint: '0 表示不限制，只保留用户主动取消。',
     entries: [
-      { key: 'tool.call', label: '工具调用', unit: 'ms', default: 0, min: 0, max: 86_400_000, hint: '工具声明的执行预算上限。', consumer: 'packages/guard/timeout-policy/src/index.ts' },
-      { key: 'tool.bash', label: '命令执行', unit: 'ms', default: 0, min: 0, max: 86_400_000, hint: '单条 Shell 命令的运行上限。', consumer: 'packages/shell/bash-local/src/index.ts' },
-      { key: 'tool.persistentBash', label: '持久终端命令', unit: 'ms', default: 0, min: 0, max: 86_400_000, hint: '持久 Bash/Pwsh 会话的单条命令上限。', consumer: 'packages/shell/tool-bash-persistent/src/index.ts' },
-      { key: 'tool.worktree', label: '工作树操作', unit: 'ms', default: 0, min: 0, max: 86_400_000, hint: '创建、清理工作树的上限。', consumer: 'packages/experimental/worktree/src/process.ts' },
-      { key: 'web.fetch', label: '网页抓取', unit: 'ms', default: 0, min: 0, max: 86_400_000, hint: '网页抓取请求的上限。', consumer: 'packages/web/web-fetch-http/src/provider.ts' },
+      { key: 'tool.call', label: '工具调用', unit: 'ms', default: 120_000, min: 0, max: 86_400_000, allowOff: true, hint: '工具声明的执行预算上限；0 表示不额外封顶。', consumer: 'packages/guard/timeout-policy/src/index.ts' },
+      { key: 'tool.bash', label: '命令执行', unit: 'ms', default: 120_000, min: 0, max: 86_400_000, allowOff: true, hint: '单条 Shell 命令的运行上限；0 表示只受用户取消。', consumer: 'packages/shell/bash-local/src/index.ts' },
+      { key: 'tool.persistentBash', label: '持久终端命令', unit: 'ms', default: 300_000, min: 0, max: 86_400_000, allowOff: true, hint: '持久 Bash/Pwsh 会话的单条命令上限；0 表示只受用户取消。', consumer: 'packages/shell/tool-bash-persistent/src/index.ts' },
+      { key: 'tool.worktree', label: '工作树操作', unit: 'ms', default: 120_000, min: 0, max: 86_400_000, allowOff: true, hint: '创建、清理工作树的上限；0 表示只受用户取消。', consumer: 'packages/experimental/worktree/src/process.ts' },
+      { key: 'web.fetch', label: '网页抓取', unit: 'ms', default: 30_000, min: 0, max: 86_400_000, allowOff: true, hint: '网页抓取请求的上限；0 表示只受用户取消。', consumer: 'packages/web/web-fetch-http/src/provider.ts' },
     ],
   },
   {
@@ -105,8 +111,17 @@ export const BOTTOM_SETTING_GROUPS = [
     entries: [
       { key: 'lsp.shutdown', label: 'LSP 关闭', unit: 'ms', default: 10_000, min: 1_000, max: 600_000, hint: '关闭语言服务器时的等待上限。', consumer: 'packages/lsp/lsp-stdio/src/instance.ts' },
       { key: 'lsp.grace', label: 'LSP 取消宽限', unit: 'ms', default: 5_000, min: 1_000, max: 600_000, hint: '取消请求后等待进程退出的宽限。', consumer: 'packages/lsp/lsp-stdio/src/instance.ts' },
-      { key: 'mcp.operation', label: 'MCP 启停/探测', unit: 'ms', default: 0, min: 0, max: 86_400_000, hint: 'MCP 启动、探测、关闭与清理的上限。', consumer: 'packages/mcp/mcp-client/src/deadline.ts' },
-      { key: 'mcp.tool', label: 'MCP 工具调用', unit: 'ms', default: 0, min: 0, max: 86_400_000, hint: 'MCP tools/call 的上限。', consumer: 'packages/mcp/mcp-client/src/connection.ts' },
+      { key: 'mcp.operation', label: 'MCP 启停/探测', unit: 'ms', default: 60_000, min: 0, max: 86_400_000, allowOff: true, hint: 'MCP 启动、探测、关闭与清理的上限；0 表示只受用户取消。', consumer: 'packages/mcp/mcp-client/src/deadline.ts' },
+      { key: 'mcp.tool', label: 'MCP 工具调用', unit: 'ms', default: 60_000, min: 0, max: 86_400_000, allowOff: true, hint: 'MCP tools/call 的上限；0 表示只受用户取消。', consumer: 'packages/mcp/mcp-client/src/connection.ts' },
+    ],
+  },
+  {
+    id: 'vault',
+    label: '托管保险柜',
+    hint: '目录选择与开柜票据的计时；到期自动拒绝本次申请，不终止在途模型请求。',
+    entries: [
+      { key: 'vault.approvalTimeout', label: '目录选择等待', unit: 'ms', default: 60_000, min: 5_000, max: 600_000, hint: '本机用户手动选择保险柜目录的倒计时；到期自动拒绝本次申请。', consumer: 'plugins/account-mesh/src/vault2.js' },
+      { key: 'vault.keyTtl', label: '开柜钥匙有效期', unit: 'ms', default: 600_000, min: 10_000, max: 86_400_000, hint: '远端数据所有者签发的开柜票据有效期；到期后需要重新申请。', consumer: 'plugins/account-mesh/src/vault2.js' },
     ],
   },
   {
