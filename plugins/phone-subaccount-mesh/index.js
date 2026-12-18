@@ -15,7 +15,7 @@ import { NetworkClient } from './src/network.js'
 export const name = 'phone-subaccount-mesh'
 export const inject = []
 const prefix = '/phone-subaccount-mesh'
-const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/style.css',['style.css','text/css']]])
+export const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/ticket-status.js',['ticket-status.js','text/javascript']],['/style.css',['style.css','text/css']]])
 
 async function readJson(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw problem(415,'json-required')
@@ -306,7 +306,14 @@ export class Runtime {
     if (route === '/api/contacts' && method === 'POST') return client.api('/mesh/contacts',{subId:body.subId,action:body.action})
     if(route==='/api/issued-tickets' && method==='GET')return client.api('/account/issued-tickets')
     if(route==='/api/room-registered' && method==='POST')return client.api('/host/rooms/registered',{roomId:body.roomId})
-    if(method==='POST' && ['/api/room-close','/api/room-chat','/api/pretest-offers','/api/trial'].includes(route)){
+    if(method==='POST' && route==='/api/room-close'){
+      if(body.devicePub!==client.id.devicePub)throw problem(409,'room-reconnected')
+      const room=client.room
+      if(!room)return client.closeRoom('host-interrupted')
+      if(body.epoch!==room.epoch || body.activityId!==room.activityId)throw problem(409,'room-reconnected')
+      return client.closeRoom('host-interrupted')
+    }
+    if(method==='POST' && ['/api/room-chat','/api/pretest-offers','/api/trial'].includes(route)){
       const room=client.room
       if(!room?.epoch || room.closed || body.epoch!==room.epoch || body.activityId!==room.activityId || body.devicePub!==client.id.devicePub)throw problem(409,'room-reconnected')
       if(route==='/api/trial'){
@@ -316,7 +323,6 @@ export class Runtime {
       }
     }
     if (route==='/api/room-open' && method==='POST')return client.openRoom(body.roomId,body.origin?.trim(),body)
-    if (route==='/api/room-close' && method==='POST')return client.closeRoom('host-interrupted')
     if (route==='/api/room-chat' && method==='POST'){
       if(!client.room?.epoch)throw problem(409,'room-offline')
       client.room.chat(client.id.displayName||client.id.subId,body.message);return {ok:true}
@@ -377,7 +383,7 @@ export function apply(ctx,options={}) {
             (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host))) throw problem(403,'origin-rejected')
         const body = req.method === 'POST' ? await readJson(req) : {}
         json(200,await runtime.route(req.method,route,url.searchParams,body))
-      } catch (e) {json(e.status || 500,{ok:false,code:e.status ? e.code : 'mesh-operation-failed'})}
+      } catch (e) {json(e.status || 500,{ok:false,code:e.status ? e.code : 'mesh-operation-failed',...(e.retryAt?{retryAt:e.retryAt}:{})})}
     }}))
   })
 }

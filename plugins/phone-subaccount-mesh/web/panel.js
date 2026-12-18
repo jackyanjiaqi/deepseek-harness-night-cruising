@@ -8,7 +8,14 @@ export function feedback(id,text,error=false) {
 export async function request(route,body,activeRevision){
   const res=await fetch('./api/'+route,{method:body?'POST':'GET',headers:body?{'content-type':'application/json'}:{},body:body&&JSON.stringify(route==='config'?body:{...body,activeRevision})})
   const data=await res.json()
-  if(!res.ok)throw Error(messages[data.code] || data.code)
+  if(!res.ok){
+    let text=messages[data.code] || data.code
+    if(data.code==='enrollment-in-progress' && data.retryAt){
+      const until=new Date(data.retryAt)
+      if(!Number.isNaN(until.getTime()))text+='（授权到期后可重试：'+until.toLocaleString()+'）'
+    }
+    throw Error(text)
+  }
   return data
 }
 export const messages = {
@@ -18,10 +25,15 @@ export const messages = {
   'room-device-in-use':'原房主设备仍在发布或仍有有效票。请先恢复原设备，待旧活动结束后再换设备。',
   'gateway-path-required':'请为房主网关指定可执行文件的绝对路径。',
   'gateway-unavailable':'房主网关启动失败，请核对程序版本、控制面与本机网络。',
+  'gateway-state-missing':'房主网关的本机身份状态缺失，无法恢复原固定地址，请恢复原网关状态目录。',
+  'enrollment-in-progress':'首次入网授权已提交但尚未确认，暂不能启动网关；请等待短期授权到期后重试。',
   'room-address-changed':'房间固定地址不匹配，请恢复原网关状态，避免重新分配地址。',
   'tailnet-offline':'房间网络节点离线，请检查网关和固定地址。',
   'headscale-unavailable':'房间网络服务暂时不可用，请稍后再试。',
   'issuer-blocked':'当前账号已被平台暂停新签票，请查看信用处置记录或联系平台。',
+  'invitation-rejected':'审核未通过，该邀请不能继续领取或下单，请重新发起邀请。',
+  'invitation-ended':'原审核部署已失效，请重新发起邀请。',
+  'invitation-reviewed':'该邀请已有审核结论，请重新发起邀请。',
   'room-state-unavailable':'缺少可验证的原牌局，需平台核对。',
   'EADDRINUSE':'登记端口正在使用，请恢复原端口或申请故障换线。',
   'room-recheck-failed':'候选线路复检失败，原登记保持有效。',

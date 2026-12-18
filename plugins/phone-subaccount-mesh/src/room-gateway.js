@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {access,constants,mkdir} from 'node:fs/promises'
+import {access,constants,mkdir,stat} from 'node:fs/promises'
 import {isAbsolute,join} from 'node:path'
 import {isIPv4} from 'node:net'
 import {problem} from './identity.js'
@@ -19,7 +19,15 @@ export async function startPublisher(client,roomId,bin){
   const id=createHash('sha256').update(JSON.stringify([client.config.origin,client.id.subId,roomId,info.tailnetId,info.control])).digest('hex')
   const state=join(client.config.dataDir,'gateways',id)
   await mkdir(state,{recursive:true,mode:0o700})
-  if(!info.registered && !info.authKey && !info.membershipId)throw problem(409,'enrollment-in-progress')
+  let saved=false
+  try{const record=await stat(join(state,'tailscaled.state'));saved=record.isFile()&&record.size>0}
+  catch(err){if(err.code!=='ENOENT')throw err}
+  if(!info.authKey && !saved){
+    if(info.registered)throw problem(409,'gateway-state-missing')
+    const retry=problem(409,'enrollment-in-progress')
+    if(info.retryAt)retry.retryAt=info.retryAt
+    throw retry
+  }
   const child=spawn(bin,['-managed','-state',state,'-control',info.control,'-name','nc-'+id.slice(0,20),
     '-publish','9443','-local',String(local)],{stdio:['pipe','pipe','ignore'],
       env:{HOME:process.env.HOME,PATH:process.env.PATH,TS_NO_LOGS_NO_SUPPORT:'true'}})

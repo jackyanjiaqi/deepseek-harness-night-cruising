@@ -57,11 +57,12 @@ export class NetworkClient {
         const result=await candidate.start(origin,options)
         if(this.room!==current)throw problem(409,'room-reconnected')
         this.room=candidate
+        this.candidate=null
         await current.stop().catch(()=>{})
         return result
       }catch(err){
         await candidate.stop().catch(()=>{})
-        if(samePort && this.room===current)await current.resumeListener()
+        if(samePort && this.room===current && !current.closed)await current.resumeListener()
         throw err
       }
       finally{this.candidate=null}
@@ -80,7 +81,7 @@ export class NetworkClient {
         origin=gateway.origin
       }
       const result=await room.start(origin,options)
-      if(this.room!==room || this.publisher?.exited)throw problem(409,'room-offline')
+      if(this.room!==room || this.stopped || this.publisher?.exited)throw problem(409,'room-offline')
       this.publisher?.activate()
       return result
     }catch(err){
@@ -89,10 +90,12 @@ export class NetworkClient {
       throw err
     }
   }
-  async closeRoom(reason){
-    const room=this.room,publisher=this.publisher
-    this.room=null;this.publisher=null
-    await Promise.all([room?.stop(reason),publisher?.stop()])
+  async closeRoom(reason,expected){
+    if(expected && this.room!==expected)return {ok:true}
+    const room=this.room,publisher=this.publisher,candidate=this.candidate
+    this.room=null;this.publisher=null;this.candidate=null
+    const rooms=[...new Set([room,candidate].filter(Boolean))]
+    await Promise.all([...rooms.map(item=>item.stop(reason)),publisher?.stop()])
     return {ok:true}
   }
   async offerPretest(input) {

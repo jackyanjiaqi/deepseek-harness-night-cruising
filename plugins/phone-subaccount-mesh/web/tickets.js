@@ -1,4 +1,5 @@
 import {el, fields, feedback, request, messages, bindAction, pollPanel} from './panel.js'
+import {queryText,retryOutcome} from './ticket-status.js'
 
 const from=new URLSearchParams(location.search).get('from')
 function back(){
@@ -211,7 +212,11 @@ offerForm.addEventListener('submit',async event=>{
     if(retrying){
       const {items}=await api('issued-tickets?'+new URLSearchParams({account:issuer,activeRevision:revision}))
       const found=items.find(t=>t.offerId===submittedGrant)
-      if(found && (found.delivery!=='bearer-ticket' || found.holderName))r={mode:found.delivery,offerId:found.offerId,ticketId:found.ticketId,collected:!!(found.holderName && found.ticketId)}
+      if(found){
+        const outcome=retryOutcome(found)
+        if(outcome?.blocked)throw Error(outcome.message||messages['invitation-rejected'])
+        if(outcome?.result)r=outcome.result
+      }
     }
     if(!r && (!where.epoch || preparedEpoch && preparedEpoch!==where.epoch))throw Error('房间已重连，请刷新后点击「用本场证书和摘要签票」。')
     if(key===subjectKey && submittedGrant===grantId)draftEpoch=where.epoch
@@ -235,7 +240,7 @@ el('query-issue').onclick=async()=>{
     const {items}=await api('issued-tickets?'+new URLSearchParams({account:who,activeRevision:site.activeRevision}))
     if(key!==subjectKey || grantId!==id)return
     const found=id?items.find(t=>t.offerId===id):items[0]
-    feedback('issue-result',found?found.label+' · 已签发'+(found.holderName&&found.ticketId?'、已领取':'')+' · '+(found.ticketId||found.offerId):'尚未查到签发记录')
+    feedback('issue-result',queryText(found))
   }catch(error){if(key===subjectKey)feedback('issue-result',error.message,true)}
 }
 function resetPreview(where){

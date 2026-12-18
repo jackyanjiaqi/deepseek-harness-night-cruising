@@ -19,6 +19,7 @@ async function json(req){
 export class GameRoom {
   constructor(client,roomId){
     this.client=client;this.roomId=roomId;this.sessions=new Map();this.handshakes=0;this.chats=[];this.table=new CardTable()
+    this.closed=false;this.stopping=null
   }
   state(){
     return {activityId:this.activityId,version:this.version,roomId:this.roomId,origin:this.origin,epoch:this.epoch,
@@ -31,23 +32,66 @@ export class GameRoom {
     return {dir,file:join(dir,sha(canonical([this.client.config.origin,this.client.id.subId,this.client.id.devicePub,this.activityId]))+'.json')}
   }
   async saveCheckpoint(){
+    if(!this.alive())return
     const state={activityId:this.activityId,epoch:this.epoch,version:this.version,deployment:this.probeDeployment,
       table:{version:this.table.version,cards:[...this.table.cards]}}
     const {dir,file}=this.checkpointPath()
     // Serialize local snapshots, including a candidate taking over on the same device.
     const write=async()=>{
-      if(this.closed)return
+      if(!this.alive())return
       await mkdir(dir,{recursive:true,mode:0o700})
+      if(!this.alive())return
       const temp=file+'.'+randomUUID()
-      try{await writeFile(temp,JSON.stringify(state),{mode:0o600,flag:'wx',flush:true});await rename(temp,file)}
+      try{
+        await writeFile(temp,JSON.stringify(state),{mode:0o600,flag:'wx',flush:true})
+        if(!this.alive())return
+        await rename(temp,file)
+      }
       finally{await rm(temp,{force:true})}
     }
     const previous=this.client.checkpointWrite || Promise.resolve()
     const next=previous.catch(()=>{}).then(write);this.client.checkpointWrite=next
     await next
   }
+  alive(){
+    if(this.closed || this.stopping || this.client.stopped || this.client.disposed)return false
+    if(this.client.room===this)return true
+    return this.client.candidate===this && this.client.room!=null
+  }
+  async closeServer(){
+    if(this.server?.listening){
+      this.server.closeAllConnections?.()
+      await new Promise(resolve=>this.server.close(()=>resolve()))
+    }
+  }
+  async registered(){
+    return this.client.api('/host/rooms/registered',{roomId:this.roomId})
+  }
+  async prepareIdentity(host,credentialId){
+    const identity=await roomIdentity(this.client,this.roomId,host,credentialId)
+    const files=new Map()
+    for(const [route,name] of Object.entries(assets))files.set(route,await readFile(new URL('../web/room/'+name,import.meta.url)))
+    const buildDigest=sha(await readFile(new URL('card-game.js',import.meta.url)))
+    return {identity,files,buildDigest}
+  }
+  async listenServer(port,bind){
+    await new Promise((resolve,reject)=>{this.server.once('error',reject);this.server.listen(port,bind,resolve)})
+  }
+  async publishRoom(body){
+    try{return await this.client.api('/host/rooms/open',body)}catch(err){
+      if(err.status && err.status<500)throw err
+      return this.client.api('/host/rooms/open',body)
+    }
+  }
+  startTimers(){
+    if(this.closed || this.stopping)return
+    this.heartbeat=setInterval(()=>{this.heartbeatOnce().catch(()=>{})},10000).unref()
+    this.timer=setInterval(()=>{for(const [k,s] of this.sessions)if(s.until<=Date.now()){s.link?.close();this.sessions.delete(k)}},15000).unref()
+  }
   async start(advertised,options={}){
-    const {items}=await this.client.api('/host/rooms/registered',{roomId:this.roomId})
+    if(!this.alive())throw problem(409,'room-offline')
+    const {items}=await this.registered()
+    if(!this.alive())throw problem(409,'room-offline')
     if(!options.activityId && !options.newActivity && items.length>1)throw problem(409,'room-activity-review')
     const saved=options.newActivity?null:options.activityId?items.find(a=>a.activityId===options.activityId):items[0]
     if(options.activityId && !saved)throw problem(409,'activity-unavailable')
@@ -57,6 +101,7 @@ export class GameRoom {
     if(saved){
       let local
       try{local=JSON.parse(await readFile(this.checkpointPath().file,'utf8'))}catch(e){if(e.code!=='ENOENT' && !(e instanceof SyntaxError))throw e}
+      if(!this.alive())throw problem(409,'room-offline')
       const matches=local?.activityId===saved.activityId && canonical(local.table)===canonical(saved.table)
       Object.assign(this.table,matches?local.table:saved.table)
     }
@@ -69,19 +114,22 @@ export class GameRoom {
       host=url.hostname.replace(/^\[|\]$/g,'')
     }
     const credentialId=options.rotateCredential?randomUUID():saved?.deployment.credentialId
-    this.identity=await roomIdentity(this.client,this.roomId,host,credentialId)
-    this.files=new Map()
-    for(const [route,name] of Object.entries(assets)){
-      this.files.set(route,await readFile(new URL('../web/room/'+name,import.meta.url)))
-    }
-    this.buildDigest=sha(await readFile(new URL('card-game.js',import.meta.url)))
+    const prepared=await this.prepareIdentity(host,credentialId)
+    if(!this.alive())throw problem(409,'room-offline')
+    this.identity=prepared.identity
+    this.files=prepared.files
+    this.buildDigest=prepared.buildDigest
     this.manifest=Object.fromEntries([...this.files].map(([route,bytes])=>[route,sha(bytes)]))
     this.manifestDigest=sha(canonical(this.manifest))
     this.server=https.createServer({cert:this.identity.cert,key:this.identity.key,minVersion:'TLSv1.2'},(req,res)=>this.serve(req,res))
     const bind=this.client.publisher?'127.0.0.1':process.env.NC_ROOM_BIND || saved?.deployment.bind || (external && !['localhost','127.0.0.1','::1'].includes(host)?(host.includes(':')?'::':'0.0.0.0'):'127.0.0.1')
     const port=this.client.publisher?.local??Number(process.env.NC_ROOM_PORT ?? (saved?.deployment.listenPort && !options.move?saved.deployment.listenPort:external?(new URL(external).port||443):0))
-    if(this.closed)throw problem(409,'room-offline')
-    await new Promise((resolve,reject)=>{this.server.once('error',reject);this.server.listen(port,bind,resolve)})
+    if(!this.alive())throw problem(409,'room-offline')
+    await this.listenServer(port,bind)
+    if(!this.alive()){
+      await this.closeServer()
+      throw problem(409,'room-offline')
+    }
     const alias=new URL(this.client.config.origin).hostname==='localhost'?'127.0.0.1':'localhost'
     this.origin=external || 'https://'+alias+':'+this.server.address().port
     const deployment={access:'ticket-first/v1',roomId:this.roomId,origin:this.origin,hostAccount:this.client.id.subId,hostDevice:this.client.id.devicePub,
@@ -91,23 +139,36 @@ export class GameRoom {
     this.probeDeployment={access:deployment.access,origin:this.origin,roomCert:this.identity.roomCert,certHash:this.identity.certHash,
       buildDigest:this.buildDigest,manifestDigest:this.manifestDigest,...(credentialId?{credentialId}:{}),bind,listenPort:this.server.address().port}
     const body={deployment,sig:this.identity.sign('room/publish/v1',deployment)}
-    let response
-    try{response=await this.client.api('/host/rooms/open',body)}catch(err){
-      if(err.status && err.status<500)throw err
-      response=await this.client.api('/host/rooms/open',body)
+    const response=await this.publishRoom(body)
+    if(!this.alive()){
+      if(response?.epoch)await this.client.api('/host/rooms/close',{epoch:response.epoch}).catch(()=>{})
+      await this.closeServer()
+      throw problem(409,'room-offline')
     }
     const {epoch,version,table}=response
     this.version=version
-    Object.assign(this.table,table)
-    this.heartbeat=setInterval(async()=>{
-      try{const heartbeat=await this.client.api('/host/rooms/heartbeat',{epoch});this.officialReview=heartbeat.officialReview}
-      catch(e){if(e.code==='room-reconnected')await this.stop().catch(()=>{})}
-    },10000).unref()
     this.epoch=epoch
+    Object.assign(this.table,table)
+    this.startTimers()
     await this.saveCheckpoint()
-    if(this.closed){await this.client.api('/host/rooms/close',{epoch});throw problem(409,'room-offline')}
-    this.timer=setInterval(()=>{for(const [k,s] of this.sessions)if(s.until<=Date.now()){s.link?.close();this.sessions.delete(k)}},15000).unref()
+    if(!this.alive()){
+      await this.stop().catch(()=>{})
+      throw problem(409,'room-offline')
+    }
     return this.state()
+  }
+  async heartbeatOnce(){
+    if(!this.alive())return
+    const epoch=this.epoch
+    try{
+      const heartbeat=await this.client.api('/host/rooms/heartbeat',{epoch})
+      if(!this.alive() || this.client.room!==this || this.epoch!==epoch)return
+      this.officialReview=heartbeat.officialReview
+    }catch(e){
+      if(e.code==='room-reconnected' && !this.closed && this.client.room===this &&
+          this.epoch===epoch && !this.client.candidate)
+        await this.client.closeRoom('host-interrupted',this).catch(()=>{})
+    }
   }
   async suspendListener(){
     this.suspended=true
@@ -124,12 +185,17 @@ export class GameRoom {
     })
     this.suspended=false
   }
-  async stop(reason){
-    this.closed=true;clearInterval(this.timer);clearInterval(this.heartbeat)
-    if(this.server?.listening){this.server.close();this.server.closeAllConnections()}
-    for(const s of this.sessions.values())s.link?.close()
-    this.sessions.clear()
-    if(this.epoch)await this.client.api('/host/rooms/close',{epoch:this.epoch,reason})
+  stop(reason){
+    if(this.stopping)return this.stopping
+    this.closed=true
+    this.stopping=(async()=>{
+      clearInterval(this.timer);clearInterval(this.heartbeat);this.timer=null;this.heartbeat=null
+      await this.closeServer()
+      for(const s of this.sessions.values())s.link?.close()
+      this.sessions.clear()
+      if(this.epoch)await this.client.api('/host/rooms/close',{epoch:this.epoch,reason})
+    })()
+    return this.stopping
   }
   chat(name,message){
     if(typeof message!=='string'||!message.trim()||message.length>1000)throw problem(400,'invalid-message')
