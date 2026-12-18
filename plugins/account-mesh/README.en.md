@@ -33,7 +33,7 @@ No relay server, nothing uploaded to a cloud: the two machines connect **directl
 | Two discovery channels | UDP multicast for the physical LAN + `tailscale status` unicast probing for the tailnet (multicast does not cross Tailscale) |
 | No timeouts | No RPC, connection or idle deadline — only your cancellation, a real error or a transport state change ends work |
 | Optional MCP endpoint | With `mcpPort` set, the same read-only tools are exposed to external clients over MCP streamable-HTTP |
-| Linked sessions (including local) | A local session can link remote sessions or local sessions; the Local tag follows online remote sessions and the auto-hide setting; the composer fills in a chip labelled **Linked sessions** when local sessions are included; local rows can jump to the left sidebar (requires the Night Cruising host patch) |
+| Linked sessions (including local) | A local session can link remote sessions or local sessions; the Local tag follows online remote sessions and the auto-hide setting; the composer chip says **Linked remote sessions** for remote-only links, **Linked sessions** for mixed links, and **Linked local sessions** for local-only links; the prompt text groups remote and local items and tells the agent to use `mesh_session_fetch` (with `peer: local-test` for local sessions); local rows can jump to the left sidebar (requires the Night Cruising host patch) |
 
 ![DeepSeek account card on the phone (scheme E, owner Remote)](docs/images/account-owner-remote.jpg)
 

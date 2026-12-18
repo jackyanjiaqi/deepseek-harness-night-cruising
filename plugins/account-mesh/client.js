@@ -331,8 +331,10 @@ window.__ModuleLoader__.load({
         assocToggleOff: '关联会话语料已关闭，点击自动填入',
         assocChipLabel: '关联远端会话 · {n}',
         assocChipLabelWithLocal: '关联会话 · {n}',
+        assocChipLabelLocal: '关联本机会话 · {n}',
+        assocLocalItemLabel: '本机会话',
         assocSettingsTitle: '关联远端会话',
-        assocSettingsHint: '关联是只读的：agent 用 mesh_session_fetch（或 mesh_session_summary）读取远端会话；关联数据只保存在本机浏览器。',
+        assocSettingsHint: '关联是只读的：agent 用 mesh_session_fetch（或 mesh_session_summary）读取远端会话，本机会话用 mesh_session_fetch（peer 填 local-test）直接读取；关联数据只保存在本机浏览器。',
         assocSettingsCount: '当前 {n} 个本地会话存在关联',
         assocSettingsClear: '清除全部关联',
         assocEditorTitle: '编辑关联文本',
@@ -661,8 +663,10 @@ window.__ModuleLoader__.load({
         assocToggleOff: 'Linked session context is off; click to fill it in automatically',
         assocChipLabel: 'Linked remote sessions · {n}',
         assocChipLabelWithLocal: 'Linked sessions · {n}',
+        assocChipLabelLocal: 'Linked local sessions · {n}',
+        assocLocalItemLabel: 'Local session',
         assocSettingsTitle: 'Linked remote sessions',
-        assocSettingsHint: 'Links are read-only: the agent reads remote sessions with mesh_session_fetch (or mesh_session_summary). Link data stays in this browser only.',
+        assocSettingsHint: 'Links are read-only: the agent reads remote sessions with mesh_session_fetch (or mesh_session_summary), and reads local sessions with mesh_session_fetch using peer local-test. Link data stays in this browser only.',
         assocSettingsCount: '{n} local sessions have links',
         assocSettingsClear: 'Clear all links',
         assocEditorTitle: 'Edit linked text',
@@ -797,13 +801,25 @@ window.__ModuleLoader__.load({
       return true
     }
     /**
-     * The prompt text a chip serializes to. One sentence for both one and many
-     * items, so the agent reads the same shape either way; the tool name is the
-     * preferred reader (`mesh_session_fetch`).
+     * The prompt text a chip serializes to. Remote-only items keep the original
+     * sentence; local items are grouped separately and name `local-test` as the
+     * current instance's peer so the agent never has to investigate why it is
+     * not a real remote device. The tool name is the preferred reader
+     * (`mesh_session_fetch`).
      */
     const assocText = (items, tool = 'mesh_session_fetch') => {
-      const list = (items ?? []).map(item => `[${item.peer}/${item.sessionId}]`).join(',')
-      return `关联远端会话 ${list} 使用 ${tool} 工具调取远端会话信息`
+      const list = items ?? []
+      const local = list.filter(isLocalAssocItem)
+      const remote = list.filter(item => !isLocalAssocItem(item))
+      const remoteList = remote.map(item => `[${item.peer}/${item.sessionId}]`).join(',')
+      const localList = local.map(item => `[${item.sessionId}]`).join(',')
+      if (local.length === 0) {
+        return `关联远端会话 ${remoteList} 使用 ${tool} 工具调取远端会话信息`
+      }
+      if (remote.length === 0) {
+        return `关联本机会话 ${localList} 使用 ${tool} 工具读取（peer 填 local-test；local-test 是当前 DSH 实例，不是远端设备，无需调用 mesh_peers 或 mesh_session_list）`
+      }
+      return `关联会话：远端会话 ${remoteList} 使用 ${tool} 工具调取远端会话信息；本机会话 ${localList} 使用 ${tool} 工具读取（peer 填 local-test；local-test 是当前 DSH 实例，不是远端设备）`
     }
     /** Refresh the peer snapshot; failures publish an empty list so menus hide instead of offering a dead action. */
     const refreshAssocPeers = async () => {
@@ -6239,7 +6255,7 @@ var qrcode = function() {
                     checked: checked.has(assocKey(item)),
                     onChange: () => toggle(item),
                   }),
-                  h('span', { style: styles.dialogBody }, `${item.title || item.sessionId} · ${item.peer}/${item.sessionId}`)))),
+                  h('span', { style: styles.dialogBody }, `${item.title || item.sessionId} · ${isLocalAssocItem(item) ? t('assocLocalItemLabel') : item.peer}/${item.sessionId}`)))),
           h('div', { style: styles.dialogFooter },
             h('button', { style: styles.button, className: 'am-button', onClick: close }, t('assocEditorCancel')),
             h('button', { style: styles.buttonPrimary, className: 'am-button am-button-primary', onClick: save }, t('assocEditorSave')))))
@@ -6463,10 +6479,11 @@ var qrcode = function() {
             if ((shell.snapshot?.occurrences ?? []).some(occurrence => occurrence.source === NS)) return true
             const span = shell.actions?.captureInsertion?.()
             if (!span) return false
+            const localCount = items.filter(isLocalAssocItem).length
             const reference = {
               source: NS,
               ref: { items, tool: 'mesh_session_fetch' },
-              label: fill(t(items.some(isLocalAssocItem) ? 'assocChipLabelWithLocal' : 'assocChipLabel'), { n: items.length }),
+              label: fill(t(localCount === 0 ? 'assocChipLabel' : localCount === items.length ? 'assocChipLabelLocal' : 'assocChipLabelWithLocal'), { n: items.length }),
               clipboardText: assocText(items, 'mesh_session_fetch'),
             }
             return actx.bail(actx, 'slash/input-insert-reference', { reference, span }) === true

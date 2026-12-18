@@ -894,6 +894,10 @@ export class Mesh {
 
   /** Client side: send one request and await the peer's response. */
   async call(peerId, op, params = {}, signal) {
+    // `local-test` is this Host's own formal local-session peer, not a remote
+    // device: serve its whitelisted read-only operations from the local
+    // DataPlane without a trust check, link, or RPC round trip.
+    if (peerId === 'local-test') return this.data.runOp(op, params)
     const entry = this.resolvePeer(peerId)
     if (!entry) throw rpcError('peer-unknown', `no peer matches ${peerId}`)
     if (!this.trust.isTrusted(entry.peer.deviceId)) throw rpcError('not-paired', `peer ${shortId(entry.peer.deviceId)} is not trusted`)
@@ -942,6 +946,16 @@ export class Mesh {
 
   /** Pull one remote session with JLC into memory and project it. */
   fetchSession(peerId, sessionId, options = {}) {
+    // Local sessions live in this Host's own DataPlane; page the projection
+    // directly instead of entering the JLC/export/vault pipeline.
+    if (peerId === 'local-test') {
+      return this.transfer.fetchJsonl({
+        peerId,
+        sessionId,
+        onProgress: options.onProgress,
+        call: (target, op, params) => this.data.runOp(op, params),
+      })
+    }
     if (isSubDevice(peerId)) {
       return this.transfer.fetchJsonl({peerId,sessionId,onProgress:options.onProgress,
         call:(target,op,params)=>this.readSubWorkspace(target,op,params)})

@@ -4,7 +4,7 @@
  */
 const PEER_PARAM = {
   type: 'string',
-  description: 'Peer device: full device id, short id shown by mesh_peers, or the peer display name.',
+  description: 'Peer device: full device id, short id shown by mesh_peers, or the peer display name. Use "local-test" for this DSH instance\'s own local sessions (not a remote device).',
 }
 
 function textRender(_args, value) {
@@ -79,7 +79,7 @@ export function registerTools(ctx, mesh, log) {
       define({
         name: 'mesh_session_list',
         description:
-          'List sessions on a peer device, newest first, with title, workspace directory, creation time, and live/persisted availability. Paged with limit/offset.',
+          'List sessions on a peer device, or this DSH instance\'s own local sessions when peer is "local-test", newest first, with title, workspace directory, creation time, and live/persisted availability. Paged with limit/offset.',
         properties: {
           peer: PEER_PARAM,
           limit: { type: 'integer', description: 'Page size, 1-500. Default 50.' },
@@ -107,7 +107,7 @@ export function registerTools(ctx, mesh, log) {
       define({
         name: 'mesh_session_fetch',
         description:
-          'Fetch one remote session end to end with the JLC block codec and return its projected transcript items. The archive and session bytes stay in local memory; nothing is written to disk. Requires the local Host to have the JLC native module loaded (any edition with dsh-account-mesh installed; the local display switch is Night-Cruising-only). Prefer this over paging sessions/events for a full-session read.',
+          'Fetch one session end to end and return its projected transcript items. A remote peer uses the JLC block codec (requires the local Host to have the JLC native module loaded); peer "local-test" reads this DSH instance\'s own local session directly without JLC. The archive and session bytes stay in local memory; nothing is written to disk. Prefer this over paging sessions/events for a full-session read.',
         properties: {
           peer: PEER_PARAM,
           sessionId: { type: 'string', description: 'Session id from mesh_session_list.' },
@@ -141,7 +141,7 @@ export function registerTools(ctx, mesh, log) {
       define({
         name: 'mesh_session_summary',
         description:
-          'Read one remote session end to end and return its full projected transcript as plain text (user/assistant messages, tool calls, tool results, errors) so the caller can summarise it. Pages internally through sessions/events; returns every item, not a truncated window.',
+          'Read one session end to end (peer "local-test" for this DSH instance\'s local sessions) and return its full projected transcript as plain text (user/assistant messages, tool calls, tool results, errors) so the caller can summarise it. Pages internally through sessions/events; returns every item, not a truncated window.',
         properties: {
           peer: PEER_PARAM,
           sessionId: { type: 'string', description: 'Session id from mesh_session_list.' },
@@ -187,7 +187,7 @@ export function registerTools(ctx, mesh, log) {
       define({
         name: 'mesh_session_read',
         description:
-          'Read one remote session\'s transcript window: user and assistant text, tool calls, and tool results, in seq order. Start at fromSeq 0 and continue with the returned nextSeq while hasMore is true.',
+          'Read one session\'s transcript window (peer "local-test" for this DSH instance\'s local sessions): user and assistant text, tool calls, and tool results, in seq order. Start at fromSeq 0 and continue with the returned nextSeq while hasMore is true.',
         properties: {
           peer: PEER_PARAM,
           sessionId: { type: 'string', description: 'Session id from mesh_session_list.' },
@@ -218,7 +218,7 @@ export function registerTools(ctx, mesh, log) {
       define({
         name: 'mesh_session_index',
         description:
-          'Compact index of one remote session: seq, time, role and byte size of every projected item, plus totalItems and totalBytes. Use it to size a session (or plan a read) without pulling reasoning bodies or tool-call arguments. Requires the peer to run a plugin version that supports sessions/index.',
+          'Compact index of one session (peer "local-test" for this DSH instance\'s local sessions): seq, time, role and byte size of every projected item, plus totalItems and totalBytes. Use it to size a session (or plan a read) without pulling reasoning bodies or tool-call arguments. A remote peer must run a plugin version that supports sessions/index.',
         properties: {
           peer: PEER_PARAM,
           sessionId: { type: 'string', description: 'Session id from mesh_session_list.' },

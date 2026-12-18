@@ -153,6 +153,23 @@ try {
   const list = await tools.find(tool => tool.name === 'mesh_session_list').execute({ peer: 'nobody' }, {}).then(() => null, error => error)
   check('unknown peer is refused by the tool', /no peer|offline|unknown/i.test(list?.message ?? ''), list?.message)
 
+  // `local-test` is this Host's own formal local-session peer: every read
+  // tool must reach the local DataPlane without a real peer link.
+  const localList = await tools.find(tool => tool.name === 'mesh_session_list').execute({ peer: 'local-test' }, {})
+  check('local session list reads this Host', localList.sessions?.some(session => session.id === 'session-1'), JSON.stringify(localList))
+  const localRead = await tools.find(tool => tool.name === 'mesh_session_read').execute({ peer: 'local-test', sessionId: 'session-1' }, {})
+  check('local session read reads this Host', localRead.items?.length === 3, JSON.stringify(localRead))
+  const localIndex = await tools.find(tool => tool.name === 'mesh_session_index').execute({ peer: 'local-test', sessionId: 'session-1' }, {})
+  check('local session index reads this Host', localIndex.totalItems === 3, JSON.stringify(localIndex))
+  const localSummary = await tools.find(tool => tool.name === 'mesh_session_summary').execute({ peer: 'local-test', sessionId: 'session-1' }, {})
+  check('local session summary reads this Host', typeof localSummary.transcript === 'string' && localSummary.transcript.includes('hello'), JSON.stringify(localSummary))
+  const localFetch = await tools.find(tool => tool.name === 'mesh_session_fetch').execute({ peer: 'local-test', sessionId: 'session-1' }, {})
+  check('local session fetch reads this Host without JLC', localFetch.itemCount === 3 && localFetch.vaultHit === false, JSON.stringify(localFetch))
+  const localPair = await tools.find(tool => tool.name === 'mesh_peer_pair').execute({ peer: 'local-test' }, {}).then(() => null, error => error)
+  check('pairing still refuses the local-test pseudo peer', /no peer matches local-test/i.test(localPair?.message ?? ''), localPair?.message)
+  const localForget = await tools.find(tool => tool.name === 'mesh_peer_forget').execute({ peer: 'local-test' }, {}).then(() => null, error => error)
+  check('forget still refuses the local-test pseudo peer', /no peer matches local-test/i.test(localForget?.message ?? ''), localForget?.message)
+
   check('panel routes registered', routes.length === 1 && routes[0].path === '/account-mesh')
   const responses = []
   const res = {

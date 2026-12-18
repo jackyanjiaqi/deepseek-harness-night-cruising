@@ -1,0 +1,661 @@
+diff --git a/packages/client/ui-workspace/README.md b/packages/client/ui-workspace/README.md
+index 6fc9f3493d3c1fbbbee2d3c08d0173518630f181..95b4aae020b4723e0672c4b8981627b8a60713c7 100644
+--- a/packages/client/ui-workspace/README.md
++++ b/packages/client/ui-workspace/README.md
+@@ -53,7 +53,7 @@ Choose **Add workspace** and select a directory to register it and open a Sessio
+ 
+ Hierarchy uses registered canonical paths only. It does not scan for projects or resolve symlink aliases. Nesting does not change Session working directories, logs, or Workspace membership. Deleting a parent Workspace leaves its child Workspaces registered and places them under their next registered ancestor, or at the root.
+ 
+-A directory-tree row opens its own menu family through the `workingDirectory` target, so a row that is also a Workspace keeps the official Workspace actions and gains the directory ones. **Expand / collapse all** and **Expand / collapse folders** sweep the subtree in one write and toggle together when every expandable row below is already open. **Copy absolute path** and **Copy relative path** write the row's path; the relative form appears only when a working directory contains the row, and is measured from the nearest one. **Pierce relative path** appears only when a working directory sits above the nearest one, and switches that root to the topmost registration so a nested working directory stops shielding higher ones. **Remove working directory** appears only for a row the user registered, drops the registration, and never touches physical files. One global quick-action memory records the last action run for any directory row; the menu marks that row with a trailing check and offers it again as a tail item, and the memory is deliberately not per-directory. Physical deletion of a subdirectory, creating a subdirectory, and per-file actions need a Host route DSH does not expose to the browser, so they are not offered.
++A directory-tree row opens its own menu family through the `workingDirectory` target, so a row that is also a Workspace keeps the official Workspace actions and gains the directory ones. **Expand / collapse all** and **Expand / collapse folders** sweep the subtree in one write and toggle together when every expandable row below is already open. **Copy absolute path** and **Copy relative path** write the row's path; the relative form appears only when a working directory contains the row, and is measured from the nearest one. **Pierce relative path** appears only when a working directory sits above the nearest one, and switches that root to the topmost registration so a nested working directory stops shielding higher ones. **Remove working directory** appears only for a row the user registered, drops the registration, and never touches physical files. One global quick-action memory records the last action run for any directory, Workspace, or file row; the menu marks that row with a trailing check and offers it again as a tail item, and the memory is deliberately not per-directory. File rows carry the same path actions (absolute, relative, and conditional pierce) through the `ncDirectoryFile` target and show the shared tail icon when the remembered action applies to files; directory-only actions never appear on file rows. Copy actions report success or failure through the global Workspace toast, and only a successful copy updates the quick-action memory. Physical deletion of a subdirectory, creating a subdirectory, and deleting a file need the `dsh-nc-workspace-fs` Host routes; directory deletion is offered while file deletion remains unsupported by that bridge.
+ 
+ On devices without hover, expanded Workspace rows keep their menu and New Session controls visible, and archived search results keep the Unarchive control visible.
+ 
+diff --git a/packages/client/ui-workspace/src/client/contract/slots.ts b/packages/client/ui-workspace/src/client/contract/slots.ts
+index 04b703779d19cfc9a062aebf66f50a217a5d8710..7ec18f69f1708723d142609d284eb8c6329533e7 100644
+--- a/packages/client/ui-workspace/src/client/contract/slots.ts
++++ b/packages/client/ui-workspace/src/client/contract/slots.ts
+@@ -494,6 +494,14 @@ export type RowToast =
+   | { kind: 'readingFailed' }
+   | { kind: 'sessionIdCopied' }
+   | { kind: 'sessionIdCopyFailed' }
++  /** A working-directory/file path copy succeeded or failed. */
++  | { kind: 'clipboardCopied' }
++  | { kind: 'clipboardCopyFailed' }
++  /** A quick expand/collapse sweep completed. */
++  | { kind: 'directoryTreeToggled'; scope: 'all' | 'dirs'; expanded: boolean }
++  /** A directory dialog created or removed a subdirectory. */
++  | { kind: 'directoryCreated'; name: string }
++  | { kind: 'directoryRemoved'; name: string }
+   | { kind: 'pinFailed' }
+   | { kind: 'unpinFailed' }
+   | { kind: 'archivedNotOpenable' }
+diff --git a/packages/client/ui-workspace/src/client/locales.ts b/packages/client/ui-workspace/src/client/locales.ts
+index b8ece56e451f1164f3c97b33d66e8ce258abed06..058d4bee64fcd65b282f9deaf46c47f44676a7b1 100644
+--- a/packages/client/ui-workspace/src/client/locales.ts
++++ b/packages/client/ui-workspace/src/client/locales.ts
+@@ -104,6 +104,14 @@ export const zh = {
+   'toast.workspaceSessionsArchiveFailed': '归档失败，请稍后重试',
+   'toast.workingDirectoryAdded': '已添加工作目录「{path}」',
+   'toast.workingDirectoryConverted': '已将工作区转化成工作目录「{path}」',
++  'toast.clipboardCopied': '已成功复制到剪贴板',
++  'toast.clipboardCopyFailed': '复制失败，请重试',
++  'toast.directoryAllExpanded': '已展开所有目录和文件',
++  'toast.directoryAllCollapsed': '已收起所有目录和文件',
++  'toast.directoryDirsExpanded': '已展开所有目录',
++  'toast.directoryDirsCollapsed': '已收起所有目录',
++  'toast.directoryCreated': '已创建子目录「{name}」',
++  'toast.directoryRemoved': '已删除「{name}」',
+   'menu.pinSession': '置顶会话',
+   'menu.unpinSession': '取消置顶',
+   'menu.sessionId': '复制 Session ID',
+@@ -287,6 +295,14 @@ export const en = {
+   'toast.workspaceSessionsArchiveFailed': 'Archive failed. Try again later.',
+   'toast.workingDirectoryAdded': 'Added working directory “{path}”',
+   'toast.workingDirectoryConverted': 'Converted the workspace into a working directory “{path}”',
++  'toast.clipboardCopied': 'Copied to clipboard',
++  'toast.clipboardCopyFailed': 'Copy failed. Try again.',
++  'toast.directoryAllExpanded': 'Expanded all directories and files',
++  'toast.directoryAllCollapsed': 'Collapsed all directories and files',
++  'toast.directoryDirsExpanded': 'Expanded all directories',
++  'toast.directoryDirsCollapsed': 'Collapsed all directories',
++  'toast.directoryCreated': 'Created subdirectory “{name}”',
++  'toast.directoryRemoved': 'Removed “{name}”',
+   'menu.pinSession': 'Pin session',
+   'menu.unpinSession': 'Unpin session',
+   'menu.sessionId': 'Copy Session ID',
+@@ -467,6 +483,14 @@ export const ja = {
+   'toast.workspaceSessionsArchiveFailed': 'アーカイブに失敗しました。後でもう一度お試しください。',
+   'toast.workingDirectoryAdded': '作業ディレクトリ「{path}」を追加しました',
+   'toast.workingDirectoryConverted': 'ワークスペースを作業ディレクトリ「{path}」に変換しました',
++  'toast.clipboardCopied': 'クリップボードにコピーしました',
++  'toast.clipboardCopyFailed': 'コピーに失敗しました。もう一度お試しください。',
++  'toast.directoryAllExpanded': 'すべてのディレクトリとファイルを展開しました',
++  'toast.directoryAllCollapsed': 'すべてのディレクトリとファイルを折りたたみました',
++  'toast.directoryDirsExpanded': 'すべてのディレクトリを展開しました',
++  'toast.directoryDirsCollapsed': 'すべてのディレクトリを折りたたみました',
++  'toast.directoryCreated': 'サブディレクトリ「{name}」を作成しました',
++  'toast.directoryRemoved': '「{name}」を削除しました',
+   'menu.pinSession': 'セッションをピン留め',
+   'menu.unpinSession': 'セッションのピン留めを解除',
+   'menu.sessionId': 'セッションIDをコピー',
+@@ -647,6 +671,14 @@ export const es = {
+   'toast.workspaceSessionsArchiveFailed': 'No se pudo archivar. Inténtalo de nuevo más tarde.',
+   'toast.workingDirectoryAdded': 'Se añadió el directorio de trabajo «{path}»',
+   'toast.workingDirectoryConverted': 'Se convirtió el espacio de trabajo en directorio de trabajo «{path}»',
++  'toast.clipboardCopied': 'Copiado al portapapeles',
++  'toast.clipboardCopyFailed': 'La copia falló. Inténtalo de nuevo.',
++  'toast.directoryAllExpanded': 'Se expandieron todos los directorios y archivos',
++  'toast.directoryAllCollapsed': 'Se contrajeron todos los directorios y archivos',
++  'toast.directoryDirsExpanded': 'Se expandieron todos los directorios',
++  'toast.directoryDirsCollapsed': 'Se contrajeron todos los directorios',
++  'toast.directoryCreated': 'Se creó el subdirectorio «{name}»',
++  'toast.directoryRemoved': 'Se eliminó «{name}»',
+   'menu.pinSession': 'Fijar sesión',
+   'menu.unpinSession': 'Desfijar sesión',
+   'menu.sessionId': 'Copiar ID de sesión',
+@@ -827,6 +859,14 @@ export const fr = {
+   'toast.workspaceSessionsArchiveFailed': 'L’archivage a échoué. Réessayez plus tard.',
+   'toast.workingDirectoryAdded': 'Répertoire de travail « {path} » ajouté',
+   'toast.workingDirectoryConverted': 'L’espace de travail a été converti en répertoire de travail « {path} »',
++  'toast.clipboardCopied': 'Copié dans le presse-papiers',
++  'toast.clipboardCopyFailed': 'La copie a échoué. Réessayez.',
++  'toast.directoryAllExpanded': 'Tous les répertoires et fichiers ont été développés',
++  'toast.directoryAllCollapsed': 'Tous les répertoires et fichiers ont été réduits',
++  'toast.directoryDirsExpanded': 'Tous les répertoires ont été développés',
++  'toast.directoryDirsCollapsed': 'Tous les répertoires ont été réduits',
++  'toast.directoryCreated': 'Sous-répertoire « {name} » créé',
++  'toast.directoryRemoved': '« {name} » supprimé',
+   'menu.pinSession': 'Épingler la session',
+   'menu.unpinSession': 'Désépingler la session',
+   'menu.sessionId': "Copier l'ID de session",
+@@ -1007,6 +1047,14 @@ export const de = {
+   'toast.workspaceSessionsArchiveFailed': 'Archivieren fehlgeschlagen. Versuchen Sie es später erneut.',
+   'toast.workingDirectoryAdded': 'Arbeitsverzeichnis „{path}“ hinzugefügt',
+   'toast.workingDirectoryConverted': 'Arbeitsbereich in Arbeitsverzeichnis „{path}“ umgewandelt',
++  'toast.clipboardCopied': 'In die Zwischenablage kopiert',
++  'toast.clipboardCopyFailed': 'Kopieren fehlgeschlagen. Versuchen Sie es erneut.',
++  'toast.directoryAllExpanded': 'Alle Verzeichnisse und Dateien ausgeklappt',
++  'toast.directoryAllCollapsed': 'Alle Verzeichnisse und Dateien eingeklappt',
++  'toast.directoryDirsExpanded': 'Alle Verzeichnisse ausgeklappt',
++  'toast.directoryDirsCollapsed': 'Alle Verzeichnisse eingeklappt',
++  'toast.directoryCreated': 'Unterverzeichnis „{name}“ erstellt',
++  'toast.directoryRemoved': '„{name}“ entfernt',
+   'menu.pinSession': 'Sitzung anheften',
+   'menu.unpinSession': 'Sitzung lösen',
+   'menu.sessionId': 'Sitzungs-ID kopieren',
+@@ -1187,6 +1235,14 @@ export const ru = {
+   'toast.workspaceSessionsArchiveFailed': 'Не удалось заархивировать. Повторите попытку позже.',
+   'toast.workingDirectoryAdded': 'Рабочий каталог «{path}» добавлен',
+   'toast.workingDirectoryConverted': 'Рабочая область преобразована в рабочий каталог «{path}»',
++  'toast.clipboardCopied': 'Скопировано в буфер обмена',
++  'toast.clipboardCopyFailed': 'Не удалось скопировать. Попробуйте еще раз.',
++  'toast.directoryAllExpanded': 'Все каталоги и файлы раскрыты',
++  'toast.directoryAllCollapsed': 'Все каталоги и файлы свернуты',
++  'toast.directoryDirsExpanded': 'Все каталоги раскрыты',
++  'toast.directoryDirsCollapsed': 'Все каталоги свернуты',
++  'toast.directoryCreated': 'Создан подкаталог «{name}»',
++  'toast.directoryRemoved': 'Удалено «{name}»',
+   'menu.pinSession': 'Закрепить сеанс',
+   'menu.unpinSession': 'Открепить сеанс',
+   'menu.sessionId': 'Копировать идентификатор сеанса',
+@@ -1367,6 +1423,14 @@ export const pt = {
+   'toast.workspaceSessionsArchiveFailed': 'Não foi possível arquivar. Tente novamente mais tarde.',
+   'toast.workingDirectoryAdded': 'Diretório de trabalho «{path}» adicionado',
+   'toast.workingDirectoryConverted': 'O espaço de trabalho foi convertido em diretório de trabalho «{path}»',
++  'toast.clipboardCopied': 'Copiado para a área de transferência',
++  'toast.clipboardCopyFailed': 'Falha na cópia. Tente novamente.',
++  'toast.directoryAllExpanded': 'Todos os diretórios e arquivos expandidos',
++  'toast.directoryAllCollapsed': 'Todos os diretórios e arquivos recolhidos',
++  'toast.directoryDirsExpanded': 'Todos os diretórios expandidos',
++  'toast.directoryDirsCollapsed': 'Todos os diretórios recolhidos',
++  'toast.directoryCreated': 'Subdiretório «{name}» criado',
++  'toast.directoryRemoved': '«{name}» removido',
+   'menu.pinSession': 'Fixar sessão',
+   'menu.unpinSession': 'Desafixar sessão',
+   'menu.sessionId': 'Copiar ID da sessão',
+diff --git a/packages/client/ui-workspace/src/client/rows/DirectoryDialogs.tsx b/packages/client/ui-workspace/src/client/rows/DirectoryDialogs.tsx
+index c1096cc12c4c129cd096fa5d37124844a3b535cb..64977447566e130e062e226e574a62ab02e4e5a1 100644
+--- a/packages/client/ui-workspace/src/client/rows/DirectoryDialogs.tsx
++++ b/packages/client/ui-workspace/src/client/rows/DirectoryDialogs.tsx
+@@ -5,7 +5,7 @@ import type { DirectoryActionRequest, WorkspaceBrowserProps } from '../contract/
+ import type { WorkspaceFsRemoval } from '../workspace-fs.ts'
+ import css from './WorkspaceBrowser.module.css'
+ 
+-type Props = Pick<WorkspaceBrowserProps, 'settleDirectoryAction' | 't' | 'mkdirDirectory' | 'removeDirectory'> & {
++type Props = Pick<WorkspaceBrowserProps, 'settleDirectoryAction' | 't' | 'mkdirDirectory' | 'removeDirectory' | 'notify'> & {
+   request: DirectoryActionRequest
+   /** Start a Session inside a freshly created directory (the compound action). */
+   startSessionInDirectory: (path: string) => void
+@@ -18,7 +18,7 @@ type Props = Pick<WorkspaceBrowserProps, 'settleDirectoryAction' | 't' | 'mkdirD
+  * @param props - captured request, the bridge, and the dismissal callback.
+  * @returns the active dialog, or null when no request is pending.
+  */
+-export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, settleDirectoryAction, startSessionInDirectory, t }: Props) {
++export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, settleDirectoryAction, startSessionInDirectory, notify, t }: Props) {
+   const composingRef = useRef(false)
+   const [draft, setDraft] = useState('')
+   const [busy, setBusy] = useState(false)
+@@ -47,6 +47,7 @@ export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, set
+         .then((created) => {
+           settleDirectoryAction()
+           setDraft('')
++          notify({ kind: 'directoryCreated', name: trimmed })
+           // The compound action starts a Session inside the directory it just
+           // created; the caller owns that second step.
+           if (request.action === 'mkdir-session') startSessionInDirectory(created)
+@@ -62,9 +63,10 @@ export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, set
+           return
+         }
+         settleDirectoryAction()
++        notify({ kind: 'directoryRemoved', name: request.displayTitle })
+       })
+       .catch(failure)
+-  }, [busy, challenge, mkdirDirectory, removeDirectory, request.action, request.path, request.root, settleDirectoryAction, startSessionInDirectory, trimmed])
++  }, [busy, challenge, mkdirDirectory, notify, removeDirectory, request.action, request.displayTitle, request.path, request.root, settleDirectoryAction, startSessionInDirectory, trimmed])
+ 
+   const blocked = busy || (request.action === 'mkdir' && trimmed === '')
+   return (
+@@ -115,4 +117,4 @@ export function DirectoryDialogs({ request, mkdirDirectory, removeDirectory, set
+       {error !== null && <div className={css.renameError} role="alert">{error}</div>}
+     </Modal>
+   )
+-}
+\ No newline at end of file
++}
+diff --git a/packages/client/ui-workspace/src/client/rows/FileNodeItem.tsx b/packages/client/ui-workspace/src/client/rows/FileNodeItem.tsx
+index 2c75f391bb741a50d93a66231a904294f9082342..8eb57a574a2155eeadaf8a029eaac4947bd54e19 100644
+--- a/packages/client/ui-workspace/src/client/rows/FileNodeItem.tsx
++++ b/packages/client/ui-workspace/src/client/rows/FileNodeItem.tsx
+@@ -8,7 +8,9 @@
+  * target in the file-openers step; this row provides the leaf surface and the
+  * click hook they bind to.
+  */
++import type { ReactNode } from 'react'
+ import type { ContextMenuTriggerProps } from '@deepseek-ai/dsh-client-ui-context-menu/client'
++import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+ import type { UnifiedTreeNode } from '../unified-tree.ts'
+ import css from './Rows.module.css'
+ 
+@@ -22,6 +24,8 @@ export interface FileNodeItemProps {
+   readonly onOpen: (node: UnifiedTreeNode) => void
+   /** Context-menu trigger props for the `ncDirectoryFile` target; spread on the row. */
+   readonly menuTrigger?: ContextMenuTriggerProps
++  /** Tail quick action shared with directory rows, when the remembered action applies to files. */
++  readonly quickAction?: { readonly glyph: ReactNode; readonly label: string; readonly run: () => void } | undefined
+ }
+ 
+ /**
+@@ -29,7 +33,7 @@ export interface FileNodeItemProps {
+  * @param props - the file node, its depth, and the open action.
+  * @returns the row element.
+  */
+-export function FileNodeItem({ node, depth, onOpen, menuTrigger }: FileNodeItemProps) {
++export function FileNodeItem({ node, depth, onOpen, menuTrigger, quickAction }: FileNodeItemProps) {
+   return (
+     <div
+       className={css.projectRow}
+@@ -45,6 +49,21 @@ export function FileNodeItem({ node, depth, onOpen, menuTrigger }: FileNodeItemP
+       <span className={css.projectText}>
+         <span className={css.title}>{node.name}</span>
+       </span>
++      {quickAction !== undefined && (
++        <Tooltip label={quickAction.label} side="top" delayMs={400} portal>
++          <button
++            type="button"
++            className={css.quickAction}
++            aria-label={quickAction.label}
++            onClick={(event) => {
++              event.stopPropagation()
++              quickAction.run()
++            }}
++          >
++            {quickAction.glyph}
++          </button>
++        </Tooltip>
++      )}
+     </div>
+   )
+-}
+\ No newline at end of file
++}
+diff --git a/packages/client/ui-workspace/src/client/rows/UnifiedTree.tsx b/packages/client/ui-workspace/src/client/rows/UnifiedTree.tsx
+index a7c400c525511588db178bd0c8d03f3b0ca526a8..59c8a7da9628f328a66724da623da37aae5a8c61 100644
+--- a/packages/client/ui-workspace/src/client/rows/UnifiedTree.tsx
++++ b/packages/client/ui-workspace/src/client/rows/UnifiedTree.tsx
+@@ -51,6 +51,8 @@ export interface QuickActionRow {
+   readonly name: string
+   readonly expanded: boolean
+   readonly isDirectory: boolean
++  readonly isFile: boolean
++  readonly isReal: boolean
+   readonly sessionCount: number
+ }
+ 
+@@ -128,11 +130,23 @@ function UnifiedTreeNodeRow({ node, depth, onToggle, roots, groupsByWorkspace, s
+     // browser root threads in; a file with no matching opener is a no-op. The
+     // ncDirectoryFile menu target rides the same row's right-click trigger.
+     const root = nearestRoot(node.path, roots)
++    const fileQuickAction = seats.quickAction !== null
++      && (seats.quickAction === 'nc-wd.copy-absolute' || (seats.quickAction === 'nc-wd.copy-relative' && root !== undefined))
++      ? {
++        glyph: quickActionGlyph(seats.quickActionIcon(seats.quickAction)),
++        label: seats.quickActionLabel(seats.quickAction),
++        run: () => seats.onQuickRun({
++          path: node.path, name: node.name, expanded: false, isDirectory: false,
++          isFile: true, isReal: false, sessionCount: 0,
++        }),
++      }
++      : undefined
+     return (
+       <FileNodeItem
+         node={node}
+         depth={depth}
+         onOpen={seats.onOpenFile}
++        {...(fileQuickAction === undefined ? {} : { quickAction: fileQuickAction })}
+         menuTrigger={getTriggerProps({
+           kind: 'ncDirectoryFile',
+           value: { path: node.path, name: node.name, workingRoot: root },
+@@ -164,7 +178,8 @@ function UnifiedTreeNodeRow({ node, depth, onToggle, roots, groupsByWorkspace, s
+               label: seats.quickActionLabel(seats.quickAction),
+               run: () => seats.onQuickRun({
+                 path: node.path, name: node.name, expanded: node.expanded,
+-                isDirectory: node.isDirectory, sessionCount: node.sessionCount,
++                isDirectory: node.isDirectory, isFile: node.isFile, isReal: node.isReal,
++                sessionCount: node.sessionCount,
+               }),
+             },
+           })}
+@@ -347,4 +362,4 @@ export function UnifiedTree(props: UnifiedTreeProps) {
+       ))}
+     </div>
+   )
+-}
+\ No newline at end of file
++}
+diff --git a/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx b/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+index def219262b3cc864a3c3512e152d9a9017dd8d69..db2ab009feab09fc54ccbf90cc389cfa320d585a 100644
+--- a/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
++++ b/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+@@ -1200,21 +1200,28 @@ export function WorkspaceBrowser({
+   const runQuickAction = useCallback((row: QuickActionRow): void => {
+     if (quickAction === null) return
+     const root = nearestWorkingDirectoryRoot(row.path, workingDirectoryRoots)
++    const copyPath = (text: string): void => {
++      void writeClipboard(text).then(ok => { notify({ kind: ok ? 'clipboardCopied' : 'clipboardCopyFailed' }) })
++    }
+     if (quickAction === 'nc-wd.expand-all' || quickAction === 'nc-wd.expand-dirs') {
++      if (row.isFile) return
++      const expanded = !row.expanded
+       actions.setDirectoryExpanded(row.path, !row.expanded)
+       if (!row.expanded) void loadChildren(row.path)
++      notify({ kind: 'directoryTreeToggled', scope: quickAction === 'nc-wd.expand-dirs' ? 'dirs' : 'all', expanded })
+       return
+     }
+-    if (quickAction === 'nc-wd.copy-absolute') { void writeClipboard(row.path); return }
++    if (quickAction === 'nc-wd.copy-absolute') { copyPath(row.path); return }
+     if (quickAction === 'nc-wd.copy-relative' && root !== undefined) {
+-      void writeClipboard(relativePathUnder(root, row.path) ?? row.path)
++      copyPath(relativePathUnder(root, row.path) ?? row.path)
+       return
+     }
++    if (row.isFile) return
+     if (quickAction === 'nc-wd.new-subdir') requestDirectoryAction('mkdir', row.path, root ?? row.path, row.name)
+-    else if (quickAction === 'nc-wd.delete-child' && !row.isDirectory && row.sessionCount === 0) {
++    else if (quickAction === 'nc-wd.delete-child' && !row.isReal && row.sessionCount === 0) {
+       requestDirectoryAction('remove', row.path, root ?? row.path, row.name)
+     }
+-  }, [actions, loadChildren, quickAction, requestDirectoryAction, workingDirectoryRoots])
++  }, [actions, loadChildren, notify, quickAction, requestDirectoryAction, workingDirectoryRoots])
+   const directoryFilter = useStore(s => s.directoryFilter ?? {})
+   const unifiedNodes = useMemo(() => deriveUnifiedTree({
+     workspaces, registry: directoryRegistry, entriesByPath, chainTargets,
+@@ -1791,6 +1798,7 @@ export function WorkspaceBrowser({
+ 
+       {directoryActionRequest !== null && <DirectoryDialogs key={`${directoryActionRequest.action}/${directoryActionRequest.path}`}
+         request={directoryActionRequest} mkdirDirectory={mkdirDirectory} removeDirectory={removeDirectory}
++        notify={notify}
+         settleDirectoryAction={settleDirectoryAction}
+         startSessionInDirectory={startSessionInDirectory} t={t} />}
+ 
+diff --git a/packages/client/ui-workspace/src/client/toast/register.ts b/packages/client/ui-workspace/src/client/toast/register.ts
+index b718951e106d9c02a96356d3d90c66597a4edc10..43ee2410fbb2b67143bf33e8dd358fe7a53ee491 100644
+--- a/packages/client/ui-workspace/src/client/toast/register.ts
++++ b/packages/client/ui-workspace/src/client/toast/register.ts
+@@ -64,6 +64,41 @@ export function registerToasts(
+         display: (_notice, t) => ({ text: t('toast.sessionIdCopyFailed'), tone: 'warning' }),
+       }),
+     }, ToastEntry<PropsRuntime<'workspace.toast', 'sessionIdCopyFailed'>>)
++    yield ctx.slots.register({
++      name: 'workspace.toast', key: 'clipboardCopied', locale: 'workspace',
++      inject: (): ToastDisplayInjected<'clipboardCopied'> => ({
++        display: (_notice, t) => ({ text: t('toast.clipboardCopied'), tone: 'success' }),
++      }),
++    }, ToastEntry<PropsRuntime<'workspace.toast', 'clipboardCopied'>>)
++    yield ctx.slots.register({
++      name: 'workspace.toast', key: 'clipboardCopyFailed', locale: 'workspace',
++      inject: (): ToastDisplayInjected<'clipboardCopyFailed'> => ({
++        display: (_notice, t) => ({ text: t('toast.clipboardCopyFailed'), tone: 'warning' }),
++      }),
++    }, ToastEntry<PropsRuntime<'workspace.toast', 'clipboardCopyFailed'>>)
++    yield ctx.slots.register({
++      name: 'workspace.toast', key: 'directoryTreeToggled', locale: 'workspace',
++      inject: (): ToastDisplayInjected<'directoryTreeToggled'> => ({
++        display: (notice, t) => ({
++          text: t(notice.scope === 'dirs'
++            ? (notice.expanded ? 'toast.directoryDirsExpanded' : 'toast.directoryDirsCollapsed')
++            : (notice.expanded ? 'toast.directoryAllExpanded' : 'toast.directoryAllCollapsed')),
++          tone: 'success',
++        }),
++      }),
++    }, ToastEntry<PropsRuntime<'workspace.toast', 'directoryTreeToggled'>>)
++    yield ctx.slots.register({
++      name: 'workspace.toast', key: 'directoryCreated', locale: 'workspace',
++      inject: (): ToastDisplayInjected<'directoryCreated'> => ({
++        display: (notice, t) => ({ text: t('toast.directoryCreated', { name: notice.name }), tone: 'success' }),
++      }),
++    }, ToastEntry<PropsRuntime<'workspace.toast', 'directoryCreated'>>)
++    yield ctx.slots.register({
++      name: 'workspace.toast', key: 'directoryRemoved', locale: 'workspace',
++      inject: (): ToastDisplayInjected<'directoryRemoved'> => ({
++        display: (notice, t) => ({ text: t('toast.directoryRemoved', { name: notice.name }), tone: 'success' }),
++      }),
++    }, ToastEntry<PropsRuntime<'workspace.toast', 'directoryRemoved'>>)
+     yield ctx.slots.register({
+       name: 'workspace.toast', key: 'pinFailed', locale: 'workspace',
+       inject: (): ToastDisplayInjected<'pinFailed'> => ({
+diff --git a/packages/client/ui-workspace/src/client/working-directory-menus.ts b/packages/client/ui-workspace/src/client/working-directory-menus.ts
+index 398ad3f1ba331042a5f7661e0311b913cc17ff4b..412f881db573e0acee6ef65e22b6a9725d873f6b 100644
+--- a/packages/client/ui-workspace/src/client/working-directory-menus.ts
++++ b/packages/client/ui-workspace/src/client/working-directory-menus.ts
+@@ -88,6 +88,17 @@ export function registerWorkingDirectoryMenus(
+     return walk(host.nodes())
+   }
+   const remember = (id: QuickActionId): void => { memory.set(id) }
++  /**
++   * Write one path to the clipboard, report the outcome globally, and only
++   * remember the action when the host accepted the write. Shared by menu
++   * items and the tail quick item so both paths give the same feedback.
++   */
++  const copyPath = async (id: QuickActionId, text: string): Promise<boolean> => {
++    const ok = await writeClipboard(text)
++    host.notify({ kind: ok ? 'clipboardCopied' : 'clipboardCopyFailed' })
++    if (ok) remember(id)
++    return ok
++  }
+   /**
+    * Mark one quick-capable row the way the design asks: the hand glyph in the
+    * icon column plus a small "quick" suffix, instead of the framework's trailing
+@@ -104,6 +115,7 @@ export function registerWorkingDirectoryMenus(
+     }
+     visit(node)
+     host.setExpandedPaths(entries)
++    host.notify({ kind: 'directoryTreeToggled', scope: directoriesOnly ? 'dirs' : 'all', expanded: expand })
+     remember(directoriesOnly ? 'nc-wd.expand-dirs' : 'nc-wd.expand-all')
+   }
+   const disposers: (() => void)[] = []
+@@ -184,10 +196,10 @@ export function registerWorkingDirectoryMenus(
+       const relative = root === undefined ? undefined : relativePathUnder(root, path)
+       return [
+         { id: 'nc-wd.copy-absolute', ...quickRow('nc-wd.copy-absolute', t('menu.wd.copyAbsolute')),
+-          run: () => { void writeClipboard(path).then(() => { remember('nc-wd.copy-absolute') }) } },
++          run: () => { void copyPath('nc-wd.copy-absolute', path) } },
+         ...(relative === undefined ? [] : [{
+           id: 'nc-wd.copy-relative', ...quickRow('nc-wd.copy-relative', t('menu.wd.copyRelative')),
+-          run: () => { void writeClipboard(relative).then(() => { remember('nc-wd.copy-relative') }) },
++          run: () => { void copyPath('nc-wd.copy-relative', relative) },
+         }]),
+         ...(hasHigherRoot ? [{
+           id: 'nc-wd.pierce-relative', label: t('menu.wd.pierceRelative'),
+@@ -261,11 +273,54 @@ export function registerWorkingDirectoryMenus(
+         else if (remembered === 'nc-wd.new-subdir') host.requestDirectoryAction('mkdir', path, root ?? path, displayTitle)
+         else if (remembered === 'nc-wd.delete-child' && kind !== 'real' && (node?.sessionCount ?? 0) === 0) {
+           host.requestDirectoryAction('remove', path, root ?? path, displayTitle)
+-        } else if (remembered === 'nc-wd.copy-absolute') void writeClipboard(path)
+-        else if (remembered === 'nc-wd.copy-relative' && root !== undefined) void writeClipboard(relativePathUnder(root, path) ?? path)
++        } else if (remembered === 'nc-wd.copy-absolute') void copyPath('nc-wd.copy-absolute', path)
++        else if (remembered === 'nc-wd.copy-relative' && root !== undefined) void copyPath('nc-wd.copy-relative', relativePathUnder(root, path) ?? path)
+       }
+       return [{ id: 'nc-wd.quick', label: t('menu.wd.quick', { action: label }), separatorBefore: true, run }]
+     },
+   })
++  // File rows in the unified tree share the same path rules and quick-action
++  // memory as directory rows; directory-only actions stay off file rows.
++  const fileHasHigherRoot = (workingRoot: string | undefined): boolean =>
++    workingRoot !== undefined && host.roots().some(root => normalizedDirectoryPath(root) !== normalizedDirectoryPath(workingRoot) && root.length < workingRoot.length)
++  disposers.push(ctx.effect(() => ctx.contextMenus.register({
++    id: 'nc-wd.paths:file', target: 'ncDirectoryFile', order: 400,
++    resolve: ({ path, workingRoot }) => {
++      const relative = workingRoot === undefined ? undefined : relativePathUnder(workingRoot, path)
++      return [
++        { id: 'nc-wd.copy-absolute', ...quickRow('nc-wd.copy-absolute', t('menu.wd.copyAbsolute')),
++          run: () => { void copyPath('nc-wd.copy-absolute', path) } },
++        ...(relative === undefined ? [] : [{
++          id: 'nc-wd.copy-relative', ...quickRow('nc-wd.copy-relative', t('menu.wd.copyRelative')),
++          run: () => { void copyPath('nc-wd.copy-relative', relative) },
++        }]),
++        ...(fileHasHigherRoot(workingRoot) ? [{
++          id: 'nc-wd.pierce-relative', label: t('menu.wd.pierceRelative'),
++          run: () => {
++            const root = workingRoot ?? path
++            const record = host.registry().directories.find(entry => normalizedDirectoryPath(entry.path) === normalizedDirectoryPath(root))
++            host.setPierce(root, record?.pierceRelative !== true)
++          },
++        }] : []),
++      ]
++    },
++  }), 'working-directory: file paths menu'))
++  disposers.push(ctx.effect(() => ctx.contextMenus.register({
++    id: 'nc-wd.quick:file', target: 'ncDirectoryFile', order: 900,
++    resolve: ({ path, workingRoot }) => {
++      const remembered = memory.getSnapshot()
++      if (remembered === 'nc-wd.copy-absolute') {
++        return [{ id: 'nc-wd.quick', label: t('menu.wd.quick', { action: t('menu.wd.copyAbsolute') }), separatorBefore: true,
++          run: () => { void copyPath('nc-wd.copy-absolute', path) } }]
++      }
++      if (remembered === 'nc-wd.copy-relative' && workingRoot !== undefined) {
++        const relative = relativePathUnder(workingRoot, path)
++        if (relative === undefined) return []
++        return [{ id: 'nc-wd.quick', label: t('menu.wd.quick', { action: t('menu.wd.copyRelative') }), separatorBefore: true,
++          run: () => { void copyPath('nc-wd.copy-relative', relative) } }]
++      }
++      return []
++    },
++  }), 'working-directory: file quick action menu'))
+   return { dispose: () => { for (const dispose of disposers) dispose() }, quickAction: memory }
+ }
+diff --git a/packages/client/ui-workspace/tests/apply.client.spec.ts b/packages/client/ui-workspace/tests/apply.client.spec.ts
+index 2cf59bb8e328c7bf850abf258e6f2f6d9701c63e..35334b4db55dcbbd7ec9e14d8fc4a4b15fb0542a 100644
+--- a/packages/client/ui-workspace/tests/apply.client.spec.ts
++++ b/packages/client/ui-workspace/tests/apply.client.spec.ts
+@@ -351,11 +351,16 @@ describe('ui-workspace apply', () => {
+     expect(rowToastEntry.store).toBeUndefined()
+     expect(b.slots.entries('workspace.toast').map(row => row.options.key)).toEqual([
+       'readingFailed',
+-      'sessionIdCopied', 'sessionIdCopyFailed', 'pinFailed', 'unpinFailed', 'archivedNotOpenable',
++      'sessionIdCopied', 'sessionIdCopyFailed',
++      'clipboardCopied', 'clipboardCopyFailed', 'directoryTreeToggled', 'directoryCreated', 'directoryRemoved',
++      'pinFailed', 'unpinFailed', 'archivedNotOpenable',
+       'defaultWorkspaceFailed', 'shortcutForkFailed', 'createFailed', 'forkRequiresOpen', 'archived', 'stoppedAndArchived',
+       'workspaceSessionsArchived', 'workspaceSessionsActive', 'workspaceSessionsArchiveFailed',
+       'workingDirectoryAdded',
+     ])
++    const clipboardToast = faceOf(b.slots.entries('workspace.toast').find(row => row.options.key === 'clipboardCopied')!) as ToastDisplayInjected<'clipboardCopied'>
++    expect(clipboardToast.display({ kind: 'clipboardCopied', seq: 1 }, b.locale.bind('workspace'), () => {}).text)
++      .toBe('已成功复制到剪贴板')
+     for (const registration of b.slots.entries('workspace.toast')) {
+       expect(registration.locale).toBe('workspace')
+       expect(registration.store).toBe(['archived', 'stoppedAndArchived', 'workspaceSessionsArchived'].includes(String(registration.options.key)) ? browser.store : undefined)
+diff --git a/packages/client/ui-workspace/tests/working-directory-menus.client.spec.ts b/packages/client/ui-workspace/tests/working-directory-menus.client.spec.ts
+index d5c7e8e2083da8505c8e0165ed0032ef456a9c4e..7e86ecc7c19b845c3630a73d2282e3dea0461ade 100644
+--- a/packages/client/ui-workspace/tests/working-directory-menus.client.spec.ts
++++ b/packages/client/ui-workspace/tests/working-directory-menus.client.spec.ts
+@@ -1,5 +1,5 @@
+ // @vitest-environment jsdom
+-import { describe, expect, it } from 'vitest'
++import { describe, expect, it, vi } from 'vitest'
+ import type { MenuContribution } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+ import { QUICK_ACTION_STORE_KEY, registerWorkingDirectoryMenus, type WorkingDirectoryMenuHost } from '../src/client/working-directory-menus.ts'
+ import type { DirectoryNode } from '../src/client/directory-tree.ts'
+@@ -16,6 +16,15 @@ const record = (path: string, pierceRelative = false): WorkingDirectoryRecord =>
+   id: `wd-${path}`, path, title: '', createdAt: '2026-12-07T00:00:00.000Z', pierceRelative,
+ })
+ 
++/** Stub the async clipboard and report whether the host accepted the write. */
++const stubClipboard = (accepted: boolean) => {
++  const writeText = vi.fn(async () => {
++    if (!accepted) throw new Error('clipboard denied')
++  })
++  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
++  return writeText
++}
++
+ interface Resolved { readonly id: string; readonly label: string; readonly marked?: boolean; readonly run?: () => void }
+ 
+ type Contribution = MenuContribution<'workingDirectory'>
+@@ -277,5 +286,47 @@ describe('working directory menus', () => {
+     expect(quick[0]?.label).toBe('menu.wd.quick')
+     quick[0]?.run?.()
+     expect(branch.expanded['/srv/games']).toBe(false)
++    expect(branch.notices).toContainEqual({ kind: 'directoryTreeToggled', scope: 'dirs', expanded: false })
++  })
++
++  it('offers path actions and quick settings on file rows through ncDirectoryFile', async () => {
++    const fileValue = { path: '/srv/games/levels/readme.md', name: 'readme.md', workingRoot: '/srv/games' }
++    const branch = harness([node('/srv/games', 'real', [node('/srv/games/levels', 'virtual')])], ['/srv/games'])
++    const actions = await branch.resolve('nc-wd.paths:file', fileValue)
++    expect(actions.map(action => action.id)).toEqual(['nc-wd.copy-absolute', 'nc-wd.copy-relative'])
++    // No containing working directory: only the absolute address is available.
++    const loose = harness([], [])
++    expect((await loose.resolve('nc-wd.paths:file', { ...fileValue, workingRoot: undefined })).map(action => action.id))
++      .toEqual(['nc-wd.copy-absolute'])
++    // A higher registered root exposes the same pierce action as directory rows.
++    const nested = harness([], ['/srv', '/srv/games'])
++    expect((await nested.resolve('nc-wd.paths:file', fileValue)).map(action => action.id))
++      .toEqual(['nc-wd.copy-absolute', 'nc-wd.copy-relative', 'nc-wd.pierce-relative'])
++    // Directory-only remembered actions never add a file quick item.
++    expect(await branch.resolve('nc-wd.quick:file', fileValue)).toEqual([])
++  })
++
++  it('copies a file path with global toast feedback and remembers only successful copies', async () => {
++    const fileValue = { path: '/srv/games/levels/readme.md', name: 'readme.md', workingRoot: '/srv/games' }
++    const branch = harness([node('/srv/games', 'real')], ['/srv/games'])
++    const accepted = stubClipboard(true)
++    const absolute = (await branch.resolve('nc-wd.paths:file', fileValue)).find(action => action.id === 'nc-wd.copy-absolute')
++    absolute?.run?.()
++    await vi.waitFor(() => { expect(branch.notices).toContainEqual({ kind: 'clipboardCopied' }) })
++    expect(accepted).toHaveBeenCalledWith('/srv/games/levels/readme.md')
++    expect(branch.quickAction.getSnapshot()).toBe('nc-wd.copy-absolute')
++
++    const quick = await branch.resolve('nc-wd.quick:file', fileValue)
++    expect(quick).toHaveLength(1)
++    expect(quick[0]?.label).toBe('menu.wd.quick')
++    quick[0]?.run?.()
++    await vi.waitFor(() => { expect(accepted).toHaveBeenCalledTimes(2) })
++
++    const denied = harness([node('/srv/games', 'real')], ['/srv/games'])
++    stubClipboard(false)
++    const relative = (await denied.resolve('nc-wd.paths:file', fileValue)).find(action => action.id === 'nc-wd.copy-relative')
++    relative?.run?.()
++    await vi.waitFor(() => { expect(denied.notices).toContainEqual({ kind: 'clipboardCopyFailed' }) })
++    expect(denied.quickAction.getSnapshot()).toBeNull()
+   })
+ })
+diff --git a/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx b/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
+index c1f97b3c387aedca45129a27a598744a2e08209e..a7350439775b2659db252e8689c34b3d63ac6f1b 100644
+--- a/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
++++ b/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx
+@@ -640,6 +640,53 @@ describe('WorkspaceBrowser', () => {
+     }
+   })
+ 
++  it('renders the shared tail quick action on file rows and reports clipboard feedback', async () => {
++    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
++      const text = String(url)
++      if (text.endsWith('/api/health')) {
++        return new Response(JSON.stringify({ ok: true, version: '0.1.0' }), { status: 200 })
++      }
++      if (text.includes('/api/list')) {
++        return new Response(JSON.stringify({
++          ok: true,
++          entries: [{ name: 'readme.md', path: '/projects/readme.md', type: 'file' }],
++        }), { status: 200 })
++      }
++      throw new Error(`unexpected fetch: ${text}`)
++    })
++    vi.stubGlobal('fetch', fetchMock)
++    const clipboard = { writeText: vi.fn(async () => {}) }
++    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboard })
++    try {
++      const quick = createSnapshotStore<string | null>('nc-wd.copy-absolute')
++      const notify = vi.fn()
++      const b = mount({
++        useSessions: hook(sessionState([])),
++        useWorkspaces: hook(workspaceState([])),
++        useQuickAction: bindSnapshotSelector(quick),
++        notify,
++      })
++      act(() => { b.store.actions.addWorkingDirectory('/projects', 'projects') })
++      fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
++      fireEvent.click(screen.getByRole('menuitem', { name: '按目录-工作区树' }))
++      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith('/nc-ws-fs/api/health', expect.anything()) })
++      await act(async () => { await Promise.resolve() })
++      fireEvent.click(screen.getByText('projects'))
++      const fileName = await screen.findByText('readme.md')
++      const fileRow = fileName.closest('[role="treeitem"]') as HTMLElement
++      const tail = within(fileRow).getByRole('button', { name: t('menu.wd.copyAbsolute') })
++      fireEvent.click(tail)
++      await waitFor(() => { expect(notify).toHaveBeenCalledWith({ kind: 'clipboardCopied' }) })
++      expect(clipboard.writeText).toHaveBeenCalledWith('/projects/readme.md')
++
++      // A directory-only remembered action never grows a file-row tail button.
++      act(() => { quick.set('nc-wd.expand-all') })
++      expect(within(fileRow).queryByRole('button', { name: t('menu.wd.expandAll') })).toBeNull()
++    } finally {
++      vi.unstubAllGlobals()
++    }
++  })
++
+   it('registers a working directory from the header and reports a Workspace conversion', () => {
+     const notify = vi.fn()
+     const b = mount({

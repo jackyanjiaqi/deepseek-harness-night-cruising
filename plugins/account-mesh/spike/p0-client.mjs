@@ -1216,6 +1216,24 @@ try {
   check('the chip offers no @ candidates', (await chipSource.candidates()).length === 0)
   const chipText = await chipSource.codec.serialize({ items: [{ peer: 'p', sessionId: 's' }], tool: 'mesh_session_fetch' })
   check('the chip serializes to the required prompt text', chipText === '关联远端会话 [p/s] 使用 mesh_session_fetch 工具调取远端会话信息')
+  const mixedChipText = await chipSource.codec.serialize({ items: [
+    { peer: 'p', sessionId: 's' },
+    { peer: 'local-test', deviceId: 'local-test', sessionId: 'local-s', local: true },
+  ], tool: 'mesh_session_fetch' })
+  check('the chip separates remote and local sessions in mixed links',
+    mixedChipText === '关联会话：远端会话 [p/s] 使用 mesh_session_fetch 工具调取远端会话信息；本机会话 [local-s] 使用 mesh_session_fetch 工具读取（peer 填 local-test；local-test 是当前 DSH 实例，不是远端设备）', mixedChipText)
+  const localChipText = await chipSource.codec.serialize({ items: [
+    { peer: 'local-test', deviceId: 'local-test', sessionId: 'local-s', local: true },
+  ], tool: 'mesh_session_fetch' })
+  check('the chip uses local-only wording without remote phrasing',
+    localChipText === '关联本机会话 [local-s] 使用 mesh_session_fetch 工具读取（peer 填 local-test；local-test 是当前 DSH 实例，不是远端设备，无需调用 mesh_peers 或 mesh_session_list）', localChipText)
+  check('local-only wording avoids the remote prompt phrases',
+    !localChipText.includes('关联远端会话') && !localChipText.includes('调取远端会话信息'))
+  const legacyLocalChipText = await chipSource.codec.serialize({ items: [
+    { peer: 'local-test', sessionId: 'legacy-local' },
+  ], tool: 'mesh_session_fetch' })
+  check('legacy local items without the local flag still use local wording',
+    legacyLocalChipText.startsWith('关联本机会话 [legacy-local]'))
 
   // Bottom icon: links present -> toggle; no links -> nothing.
   const toggleEntry = registrations.find(entry => entry.options.id === 'account-mesh.association')
@@ -1370,7 +1388,7 @@ try {
   associationStateStore.set(savedAssociation)
   workspaceTagStore.set(tagsBeforeLocal)
   check('local association items use the generic chip label',
-    clientSource.includes('assocChipLabelWithLocal') && clientSource.includes('items.some(isLocalAssocItem)'))
+    clientSource.includes('assocChipLabelWithLocal') && clientSource.includes('assocChipLabelLocal') && clientSource.includes('isLocalAssocItem'))
   check('jump to linked sessions uses bare local session ids',
     clientSource.includes('isLocalAssocItem(item) ? item.sessionId :'))
 
