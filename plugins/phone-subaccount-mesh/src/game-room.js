@@ -1,3 +1,4 @@
+import {launch,readProfile,storeProfile} from './game-source.js'
 import https from 'node:https'
 import {readFile,mkdir,rename,writeFile,rm} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -24,7 +25,7 @@ export class GameRoom {
   state(){
     return {activityId:this.activityId,version:this.version,roomId:this.roomId,origin:this.origin,epoch:this.epoch,
       bind:this.probeDeployment?.bind,listenPort:this.probeDeployment?.listenPort,certHash:this.identity?.certHash,
-      buildDigest:this.buildDigest,manifestDigest:this.manifestDigest,table:{cards:this.table.cards,version:this.table.version},
+      buildDigest:this.buildDigest,manifestDigest:this.manifestDigest,game:this.source?.game,profileName:this.profile?.name,table:{...this.table},
       chats:this.chats.slice(-30),officialReview:this.officialReview}
   }
   checkpointPath(){
@@ -34,7 +35,7 @@ export class GameRoom {
   async saveCheckpoint(){
     if(!this.alive())return
     const state={activityId:this.activityId,epoch:this.epoch,version:this.version,deployment:this.probeDeployment,
-      table:{version:this.table.version,cards:[...this.table.cards]}}
+      profileId:this.profile?.id,table:structuredClone({...this.table})}
     const {dir,file}=this.checkpointPath()
     // Serialize local snapshots, including a candidate taking over on the same device.
     const write=async()=>{
@@ -98,11 +99,12 @@ export class GameRoom {
     if(saved && options.expectedEpoch!==undefined && options.expectedEpoch!==saved.epoch)throw problem(409,'room-reconnected')
     if(saved && !saved.table)throw problem(409,'room-state-unavailable')
     this.activityId=saved?.activityId || randomUUID()
+    let local
     if(saved){
-      let local
       try{local=JSON.parse(await readFile(this.checkpointPath().file,'utf8'))}catch(e){if(e.code!=='ENOENT' && !(e instanceof SyntaxError))throw e}
       if(!this.alive())throw problem(409,'room-offline')
       const matches=local?.activityId===saved.activityId && canonical(local.table)===canonical(saved.table)
+      if(saved.deployment.game)this.table={}
       Object.assign(this.table,matches?local.table:saved.table)
     }
     const external=advertised || process.env.NC_ROOM_PUBLIC_ORIGIN || saved?.deployment.origin
@@ -119,8 +121,26 @@ export class GameRoom {
     this.identity=prepared.identity
     this.files=prepared.files
     this.buildDigest=prepared.buildDigest
+    const profileId=options.profileId || (saved?.deployment.game && local?.profileId)
+    if(saved && (!!profileId!==!!saved.deployment.game))throw problem(409,'room-deployment-mismatch')
+    if(profileId){
+      const profile=this.profile=await readProfile(this.client,profileId)
+      if(profile.roomId!==this.roomId || (options.profileId && profile.revision!==options.profileRevision) ||
+        (saved && profile.buildDigest && saved.deployment.buildDigest!==profile.buildDigest))throw problem(409,'source-changed')
+      if(options.move && this.client.room?.source){
+        if(this.client.room.profile.revision!==profile.revision)throw problem(409,'source-changed')
+        this.source=this.client.room.source.retain()
+      }else this.source=await launch(profile.raw,profile.revision)
+      if(!this.alive()){await this.source.release();throw problem(409,'room-offline')}
+      this.files=this.source.files
+      this.buildDigest=this.source.buildDigest
+      if(!saved)this.table={version:0,game:{}}
+      this.source.child?.exit.then(()=>this.client.closeRoom('host-interrupted',this)).catch(()=>{})
+    }
     this.manifest=Object.fromEntries([...this.files].map(([route,bytes])=>[route,sha(bytes)]))
     this.manifestDigest=sha(canonical(this.manifest))
+    this.cacheKey=randomBytes(32)
+    if(this.source && saved && (saved.deployment.buildDigest!==this.buildDigest||saved.deployment.manifestDigest!==this.manifestDigest))throw problem(409,'room-deployment-mismatch')
     this.server=https.createServer({cert:this.identity.cert,key:this.identity.key,minVersion:'TLSv1.2'},(req,res)=>this.serve(req,res))
     const bind=this.client.publisher?'127.0.0.1':process.env.NC_ROOM_BIND || saved?.deployment.bind || (external && !['localhost','127.0.0.1','::1'].includes(host)?(host.includes(':')?'::':'0.0.0.0'):'127.0.0.1')
     const port=this.client.publisher?.local??Number(process.env.NC_ROOM_PORT ?? (saved?.deployment.listenPort && !options.move?saved.deployment.listenPort:external?(new URL(external).port||443):0))
@@ -134,9 +154,10 @@ export class GameRoom {
     this.origin=external || 'https://'+alias+':'+this.server.address().port
     const deployment={access:'ticket-first/v1',roomId:this.roomId,origin:this.origin,hostAccount:this.client.id.subId,hostDevice:this.client.id.devicePub,
       roomCert:this.identity.roomCert,buildDigest:this.buildDigest,manifestDigest:this.manifestDigest}
+    if(this.source)deployment.game=this.source.game
     Object.assign(deployment,{activityId:this.activityId,requestId:randomUUID(),expectedEpoch:saved?.epoch??null,
       expectedVersion:saved?.version??null,...(credentialId?{credentialId}:{}),bind,listenPort:this.server.address().port,move:!!options.move,reason:options.reason||''})
-    this.probeDeployment={access:deployment.access,origin:this.origin,roomCert:this.identity.roomCert,certHash:this.identity.certHash,
+    this.probeDeployment={...(deployment.game?{game:deployment.game}:{}),access:deployment.access,origin:this.origin,roomCert:this.identity.roomCert,certHash:this.identity.certHash,
       buildDigest:this.buildDigest,manifestDigest:this.manifestDigest,...(credentialId?{credentialId}:{}),bind,listenPort:this.server.address().port}
     const body={deployment,sig:this.identity.sign('room/publish/v1',deployment)}
     const response=await this.publishRoom(body)
@@ -151,6 +172,7 @@ export class GameRoom {
     Object.assign(this.table,table)
     this.startTimers()
     await this.saveCheckpoint()
+    if(this.profile)await storeProfile(this.client,{...this.profile,buildDigest:this.buildDigest,origin:this.origin,activityId:this.activityId,linked:true})
     if(!this.alive()){
       await this.stop().catch(()=>{})
       throw problem(409,'room-offline')
@@ -160,6 +182,7 @@ export class GameRoom {
   async heartbeatOnce(){
     if(!this.alive())return
     const epoch=this.epoch
+    try{await this.source?.check()}catch{await this.client.closeRoom('host-interrupted',this);return}
     try{
       const heartbeat=await this.client.api('/host/rooms/heartbeat',{epoch})
       if(!this.alive() || this.client.room!==this || this.epoch!==epoch)return
@@ -191,6 +214,7 @@ export class GameRoom {
     this.stopping=(async()=>{
       clearInterval(this.timer);clearInterval(this.heartbeat);this.timer=null;this.heartbeat=null
       await this.closeServer()
+      await this.source?.release()
       for(const s of this.sessions.values())s.link?.close()
       this.sessions.clear()
       if(this.epoch)await this.client.api('/host/rooms/close',{epoch:this.epoch,reason})
@@ -241,10 +265,20 @@ export class GameRoom {
       if(this.closed || this.suspended || !this.client.presence)throw problem(409,'room-offline')
       const check={pass,action:value.action==='play'?'play':action,...(s.visitId?{visitId:s.visitId}:{}),
         ...(value.action==='play'?{move:{card:value.card,version:value.version}}:{})}
-      const {name,visitId,table,played}=await this.client.api('/host/rooms/check',{...check,roomSig:this.identity.sign('room/check/v1',check)})
+      const validate=body=>this.client.api('/host/rooms/check',{...body,roomSig:this.identity.sign('room/check/v1',body)})
+      let {name,visitId,table,played}=await validate(check)
+      if(value.action==='interact'){
+        if(!this.source)throw problem(400,'invalid-action')
+        const {version,operationId,input,deviceSig}=value
+        if(version===table.version){
+          const result=await this.source.step(table,input)
+          ;({table,played}=await validate({...check,action:'interact',move:{version,operationId,input,deviceSig,result}}))
+        }
+      }
       if(this.closed || this.suspended || !this.client.presence)throw problem(409,'room-offline')
       if(entering){s.pass=pass;s.visitId=visitId;s.until=pass.exp*1000}
       if(table && table.version>this.table.version){Object.assign(this.table,table);await this.saveCheckpoint()}
+      if(value.action==='preload-key')return seal(s.key,f.nonce,f.seq,'room',{key:this.cacheKey.toString('base64url')})
       if(value.action==='asset'){
         const asset=this.files.get(value.path)
         if(!asset)throw problem(404,'unknown-asset')
@@ -267,10 +301,19 @@ export class GameRoom {
           },'ticket-room-v1')
         }
         for(const packet of value.packets||[])s.link.apply(packet)
-      }else if(!['enter','read','chat','play'].includes(value.action))throw problem(400,'invalid-action')
-      return seal(s.key,f.nonce,f.seq,'room',{...(entering?{manifest:this.manifest,visitId:s.visitId}:{}),name,carrier,chats:this.chats,cards:this.table.cards,version:this.table.version,
+      }else if(!['enter','read','chat','play','interact'].includes(value.action))throw problem(400,'invalid-action')
+      return seal(s.key,f.nonce,f.seq,'room',{...(entering?{manifest:this.manifest,visitId:s.visitId}:{}),name,carrier,chats:this.chats,game:this.table.game,cards:this.table.cards,version:this.table.version,
         rtc:rtcAvailable,signals:value.action==='signal'?s.signals.splice(0):[],error})
     }finally{s.busy=false}
+  }
+  async preload(record){
+    const permit=verifyPlatformRecord(record,this.client.config.pin,'dsh-preload','room/preload')
+    if(permit.exp*1000<=Date.now() || permit.epoch!==this.epoch || permit.activityId!==this.activityId ||
+      permit.origin!==this.origin || permit.hostAccount!==this.client.id.subId || permit.certHash!==this.identity.certHash ||
+      permit.manifestDigest!==this.manifestDigest)throw problem(403,'ticket-required')
+    const key=await crypto.subtle.importKey('raw',this.cacheKey,'AES-GCM',false,['encrypt'])
+    const bundle=Object.fromEntries([...this.files].filter(([path])=>!this.source||path==='/').map(([path,bytes])=>[path,bytes.toString('base64')]))
+    return seal(key,this.manifestDigest,1,'preload',bundle)
   }
   async serve(req,res){
     const platform=this.client.config.origin
@@ -284,6 +327,7 @@ export class GameRoom {
         if(record.exp*1000<=Date.now() || record.activityId!==this.activityId ||
           (this.epoch?record.epoch!==this.epoch:record.epoch!=null) ||
           record.digest!==sha(canonical(this.probeDeployment)))throw problem(403,'room-recheck-failed')
+        await this.source?.check()
         if(record.tableVersion!==this.table.version)throw problem(409,'room-table-changed')
         res.setHeader('content-type','application/json')
         res.end(JSON.stringify({sig:this.identity.sign('room/recheck/v1',input)}));return
@@ -292,7 +336,7 @@ export class GameRoom {
       const path=new URL(req.url,this.origin).pathname
       // HTTPS authenticates the publisher. No navigation, HEAD, range or static-file
       // handler serves room bytes. Only the checked session's encrypted asset action does.
-      if(!['/hello','/frame'].includes(path) || !['POST','OPTIONS'].includes(req.method)){
+      if(!['/hello','/frame','/preload'].includes(path) || !['POST','OPTIONS'].includes(req.method)){
         res.writeHead(403);res.end();return
       }
       if(req.headers.host!==new URL(this.origin).host)throw problem(403,'invalid-room-origin')
@@ -305,7 +349,7 @@ export class GameRoom {
         res.writeHead(204,{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'content-type'});res.end();return
       }
       const input=await json(req)
-      const result=path==='/hello'?await this.hello(input):await this.frame(input,'https')
+      const result=path==='/preload'?await this.preload(input):path==='/hello'?await this.hello(input):await this.frame(input,'https')
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result))
     }catch(err){if(!res.destroyed){res.writeHead(err.status||400,{'Content-Type':'application/json'});res.end(JSON.stringify({code:err.code||'invalid-room-request'}))}}
   }

@@ -14,7 +14,7 @@ archive=$(npm pack --silent)
 dsh plugin --profile web add "file:$PWD/$archive"
 ```
 
-Or, once published, enter `dsh-phone-subaccount-mesh@0.3.0-rc.3-20261216.1` in **Plugins → Add plugin** / `plugin_manager`'s `install_bundle`. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
+Or, once published, enter `dsh-phone-subaccount-mesh@0.3.0-rc.3-20261220.1` in **Plugins → Add plugin** / `plugin_manager`'s `install_bundle`. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
 
 For source acceptance testing, start the subaccount backend with `npm run local`, then `npm ci && npm run local` here. The launcher uses the plugin's own DSH profile and defaults to port 8790; open the local launch link printed in the terminal, or `/phone-subaccount-mesh/` from the DSH settings entry **Subaccount mesh**.
 

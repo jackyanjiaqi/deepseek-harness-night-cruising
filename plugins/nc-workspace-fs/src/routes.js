@@ -14,6 +14,8 @@
  * admission check every request passes, and the one-time confirmation token
  * every non-empty removal must present. See README.md.
  */
+import {scriptRunner} from './script-runner.js'
+import {localOwner,inspectEntry} from './script-plan.js'
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -150,16 +152,22 @@ function createTokenStore() {
  */
 export function registerRoutes(ctx, config = {}, log = { info() {}, warn() {} }, version = null) {
   const tokens = createTokenStore()
-  return ctx.webServer.register({
+  const scripts=scriptRunner(ctx)
+  const unregister=ctx.webServer.register({
     kind: 'prefix',
     path: BASE,
-    handler: async (req, res) => {
+    handler: async (req, res, peer) => {
       try {
         const rejection = ctx.get('connection')?.requestRejection?.({ headers: req.headers })
         if (rejection) return json(res, 403, { ok: false, error: 'unauthorized', code: 'nc-ws-fs/unauthorized' })
         const url = new URL(req.url ?? '/', 'http://nc-workspace-fs.local')
         const route = url.pathname.slice(BASE.length) || '/'
 
+        if (route.startsWith('/api/scripts/')) {
+          if(!localOwner(req,peer))return json(res,403,{ok:false,code:'owner-required'})
+          const result=await scripts.command(route.slice('/api/scripts/'.length),await readBody(req))
+          return json(res,200,{ok:true,...result})
+        }
         if (route === '/api/health' && req.method === 'GET') {
           return json(res, 200, { ok: true, version })
         }
@@ -190,7 +198,14 @@ export function registerRoutes(ctx, config = {}, log = { info() {}, warn() {} },
           entries.sort((left, right) => (left.type === right.type
             ? left.name.localeCompare(right.name)
             : left.type === 'directory' ? -1 : 1))
-          return json(res, 200, { ok: true, path: real, truncated: entries.length >= MAX_LIST_ENTRIES, entries })
+          const scriptAccess=peer?.principal?.kind==='owner' &&
+            ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket?.remoteAddress)
+          if(scriptAccess)for(const item of entries){
+            if(item.name==='package.json' && item.type==='file'){
+              item.tasks=await inspectEntry({root,path:item.path}).then(i=>i.summary.tasks).catch(()=>[])
+            }
+          }
+          return json(res, 200, { ok: true, ...(scriptAccess?{scriptAccess:scripts.grant(root,real)}:{}), path: real, truncated: entries.length >= MAX_LIST_ENTRIES, entries })
         }
 
         if (route === '/api/mkdir' && req.method === 'POST') {
@@ -242,11 +257,12 @@ export function registerRoutes(ctx, config = {}, log = { info() {}, warn() {} },
 
         return json(res, 404, { ok: false, error: '未知路由', code: 'nc-ws-fs/unknown-route' })
       } catch (error) {
-        const status = error instanceof RouteError ? error.status : 500
-        const code = error instanceof RouteError ? error.code : 'nc-ws-fs/internal'
+        const status = error.status || 500
+        const code = error.status ? error.code : 'nc-ws-fs/internal'
         if (status >= 500) log.warn('nc-workspace-fs: route failed:', error)
         return json(res, status, { ok: false, error: error instanceof Error ? error.message : String(error), code })
       }
     },
   })
+  return ()=>{scripts.dispose();unregister()}
 }

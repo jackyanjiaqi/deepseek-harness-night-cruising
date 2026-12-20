@@ -21,12 +21,56 @@
     <p id="issuer-notice" class="hint" role="status">正在读取签发身份…</p>
   </section>
   <p id="result" role="status"></p>
+  <dialog id="game-guide"><header class="card-head"><h2>启动指南</h2><button type="button" id="guide-close">关闭</button></header>
+<label>项目类型<select id="guide-kind"><option value="npm">npm 前端项目</option><option value="script">Node.js 脚本</option><option value="shell">Shell 脚本</option><option value="static">静态网页</option><option value="python">Python 与其他程序</option></select></label>
+<label>给当前会话的指引 · 可编辑<textarea id="guide-text" rows="16"></textarea></label>
+<p role="status" id="guide-status"></p>
+<footer class="actions"><button type="button" id="guide-copy">复制</button> <button type="button" class="primary" id="guide-insert">填入输入框</button></footer></dialog>
   <div id="ticket-workflow" hidden>
     <section class="card">
-      <header class="card-head"><h2>发布 HTTPS 房间</h2></header>
-      <div class="fields"><form id="open-room" class="inline-form"><label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_\-]+" maxlength="100"></label><label>对外 HTTPS 地址（可选）<input name="origin" type="url" placeholder="https://房主地址:9443"></label><label>发布方式<select name="mode"><option value="restore">启动或恢复原房间</option><option value="new">另开独立活动</option><option value="move">申请故障换线</option></select></label><label><input type="checkbox" name="rotateCredential">更新房间凭据</label><label>换线原因<input name="reason" maxlength="500"></label><button>发布房间</button></form>
+      <header class="card-head"><h2>发布 HTTPS 房间</h2><button id="guide-button" type="button">启动指南</button></header>
+    <section id="game-settings" aria-label="游戏来源">
+  <div class="fields paired">
+    <label>游戏来源<select id="game-kind"><option value="">请选择游戏</option><option value="npm">npm 任务</option><option value="script">本机脚本</option><option value="static">静态页面</option><option value="cards">内置纸牌示例</option></select></label>
+    <label>已保存配置<select id="game-profiles"><option value="">选择配置</option></select></label>
+  </div>
+  <div id="game-config" hidden>
+    <div class="fields paired">
+      <label>工作区根目录<input id="game-root" placeholder="/Users/me/game"></label>
+      <label>本机入口<input id="game-path" placeholder="package.json 或 server.mjs"></label>
+      <div id="game-npm"><label>查找 npm 任务<input type="search" id="game-search" placeholder="按任务名过滤"></label><label>npm 任务<select id="game-task"></select></label></div>
+      <div><button type="button" id="game-scan">检测入口</button> <button type="button" id="game-example">填入星图示例</button></div>
+    </div>
+    <p class="hint" id="game-summary"></p>
+    <label id="game-static" hidden>资源根 · 相对工作区目录，留空用首页所在目录<input id="game-asset-root" placeholder="dist"></label>
+    <div id="game-service">
+      <div class="fields paired">
+        <label>本机协议<select id="game-tls"><option value="1">HTTPS · 独立临时证书</option><option value="">HTTP · 仅回环</option></select></label>
+        <label>回环端口<input type="number" id="game-port" min="1024" max="65535" value="8101"></label>
+        <label>游戏首页<input id="game-page" placeholder="play/index.html"></label><label>就绪路径<input id="game-ready" value="ready"></label>
+      </div>
+      <details><summary>调整参数映射和 npm 穿透</summary>
+        <label>同目录脚本清单<select id="game-script"><option value="">手动配置</option></select></label>
+        <button id="game-export" type="button">新建项目脚本清单</button>
+        <p class="hint">仅写入入口、名称、任务和文件参数。不覆盖已有的 .dsh-nc-scripts.json，也不授予执行权限。</p>
+        <div id="game-map"></div>
+        <label>固定参数 · 每行一项<textarea id="game-args" rows="2"></textarea></label>
+        <div id="game-npm-layers"><div id="game-layers"></div>
+        <label>手动指定总分隔符数量<input id="game-forwarding" type="number" min="1" placeholder="留空按上方逐层设置"></label>
+        <p class="hint">选择不传参数时，将服务字段全部改用环境变量。固定参数列表应为空。</p></div>
+        <label>其他构建依赖 · 相对入口目录，每行一项<textarea id="game-sources" rows="2"></textarea></label>
+      </details>
+    </div>
+    <label>资源清单 · 相对入口目录或源站根，每行一项，首页自动加入<textarea id="game-resources" rows="3" placeholder="play/star.js&#10;play/star.css"></textarea></label>
+    <label>配置名称<input id="game-name" placeholder="项目名 · 正式"></label>
+    <p class="hint">脚本以当前系统用户身份运行。请核对文件、npm 前后置任务和参数。游戏服务须支持受保护的回环接口。详见启动指南。</p>
+    <div class="actions"><button type="button" id="game-plan">预览配置</button> <button type="button" id="game-save">仅保存为新配置</button> <button type="button" id="game-verify">验证启动</button> <button type="button" id="game-unlink" hidden>解除关联</button></div>
+    <pre id="game-preview" role="status"></pre>
+  </div>
+</section>
+      <div class="fields"><form id="open-room" class="inline-form"><label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_\-]+" maxlength="100"></label><label>对外 HTTPS 地址（可选）<input name="origin" type="url" placeholder="https://房主地址:9443"></label><label>发布方式<select name="mode"><option value="restore">启动或恢复原房间</option><option value="new">另开独立活动</option><option value="move">申请故障换线</option></select></label><label><input type="checkbox" name="rotateCredential">更新房间凭据</label><label>换线原因<input name="reason" maxlength="500"></label><button class="primary">保存并发布</button></form>
       <div id="live-room" hidden><p><a id="room-url" target="_blank" rel="noopener noreferrer"></a></p><p id="room-listener" class="hint"></p><details><summary>部署摘要</summary><pre id="room-digests"></pre></details><p id="room-pin" class="hint"></p>
-      <button id="use-room">用本场证书和摘要签票</button> <button id="change-line">申请故障换线</button> <button id="close-room">中断直播</button><p id="table-state"></p><button id="trial">本机试玩</button><iframe id="live-frame" title="正式牌桌" sandbox="allow-scripts"></iframe>
+      <button id="use-room">用本场证书和摘要签票</button> <button id="change-line">申请故障换线</button> <button id="close-room">中断直播</button><p id="table-state"></p><details id="game-log" hidden><summary>本机服务日志</summary><pre id="game-log-output"></pre></details><button id="trial">本机试玩</button><iframe id="live-frame" title="正式牌桌" sandbox="allow-scripts"></iframe>
       <ul id="room-chats" class="entries"></ul><form id="room-chat" class="inline-form"><label class="growing">房主消息<input name="message" maxlength="1000" required></label><button>发送到房间</button></form></div>
       <p class="hint">留空仅本机访问。跨设备测试请填写玩家能访问的房主地址和端口，使用与账号后台不同的主机名。房间仅在持票设备通过验证并核销后下发网页和游戏资源。直接打开地址会收到 403。</p></div></section>
     <details id="issue-ticket" class="card ticket" hidden>

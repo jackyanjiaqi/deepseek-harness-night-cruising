@@ -1,6 +1,6 @@
 {
   "name": "dsh-doc-server",
-  "version": "0.3.0-rc.3-20261216.1",
+  "version": "0.3.0-rc.3-20261220.1",
   "description": "Per-session document service: a faithful cmd_tools/doc-server runner with a Conversation View tab, workspace-file locate menus, settings roster, and agent links.",
   "license": "MIT",
   "author": "deepseek-harness-night-cruising",

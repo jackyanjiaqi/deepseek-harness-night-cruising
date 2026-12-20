@@ -5,17 +5,19 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { DomainStore } from './src/domain.js'
 import { SubjectTable } from './src/subjects.js'
-import { digest, problem, signIn, checkAccessToken } from './src/identity.js'
+import { digest, platformOrigin, problem, signIn, checkAccessToken } from './src/identity.js'
 import manifest from './package.json' with {type:'json'}
 import { discoverSite, readSettings, siteDispatcher, siteProfile, siteSettings, writeSettings } from './src/settings.js'
 import { RememberedSessions, exchange, unlockDevice } from './src/remembered.js'
+import {gameCommand} from './src/game-source.js'
+import {localOwner} from './src/script-plan.js'
 import {CardTable} from './src/card-game.js'
 import { NetworkClient } from './src/network.js'
 
 export const name = 'phone-subaccount-mesh'
 export const inject = []
 const prefix = '/phone-subaccount-mesh'
-export const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/ticket-status.js',['ticket-status.js','text/javascript']],['/style.css',['style.css','text/css']]])
+export const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/game-config.js',['game-config.js','text/javascript']],['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/ticket-status.js',['ticket-status.js','text/javascript']],['/style.css',['style.css','text/css']]])
 
 async function readJson(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw problem(415,'json-required')
@@ -128,11 +130,26 @@ export class Runtime {
     return {...this.config?.settings,...this.sites,revision:this.revision,activeRevision:this.config?.revision ?? null,error:this.settingsError}
   }
   async configureSite(input) {
-    if ((input.action ?? 'save')!=='save' || input.registrationPublicKey?.trim?.()) return this.saveSite(input)
+    const action=input.action ?? 'save'
+    if (action!=='save' && action!=='discover') return this.saveSite(input)
     const revision=Object.hasOwn(input,'revision') ? input.revision : this.revision
     if (revision!==this.revision) throw problem(409,'settings-changed')
+    if (action==='save' && input.registrationPublicKey?.trim?.()) {
+      const id=Object.hasOwn(input,'id') ? input.id : this.sites.activeId
+      const saved=this.sites.profiles.find(p=>p.id===id)
+      // Older forms post every field, including the key filled in for the previous origin.
+      if (!saved || input.manualPublicKey===true || input.registrationPublicKey.trim()!==saved.registrationPublicKey)
+        return this.saveSite(input)
+      let origin
+      try { origin=platformOrigin(input.platformOrigin.trim()) }
+      catch { throw problem(400,'invalid-platform-origin') }
+      if (origin===saved.platformOrigin) return this.saveSite(input)
+    }
     const site=await discoverSite(input)
     if (this.disposed) throw problem(503,'plugin-stopped')
+    if (revision!==this.revision) throw problem(409,'settings-changed')
+    // Preview only. Adopting a replacement for an existing pin requires an explicit save.
+    if (action==='discover') return {platformOrigin:site.platformOrigin,registrationPublicKey:site.registrationPublicKey}
     if (this.sites.profiles.some(p=>p.platformOrigin===site.platformOrigin && p.registrationPublicKey!==site.registrationPublicKey))
       throw problem(409,'platform-key-changed')
     return this.saveSite({...input,...site,revision})
@@ -262,7 +279,7 @@ export class Runtime {
     if (route === '/api/state' && method === 'GET') return {version:manifest.version,supportsDirectTickets:true,configured:!!this.config,platform:this.config?.origin,activeRevision:this.config?.revision,sessionNotice:this.sessionNotice,pendingAccounts:[...this.unverified.values()].map(id=>({subId:id.subId,displayName:id.displayName,busy:this.pending.has('refresh/'+id.subId)})),accounts:[...this.clients.values()].map(c=>c.state())}
     if (route === '/api/ticket-state' && method === 'GET') {
       return {
-        version:manifest.version, supportsDirectTickets:true, configured:!!this.config,
+        version:manifest.version, gameProtocol:'nc-web/v1', supportsDirectTickets:true, configured:!!this.config,
         platform:this.config?.origin, activeRevision:this.config?.revision,
         accounts:[...this.clients.values()].map(client=>({
           subId:client.id.subId, displayName:client.id.displayName, devicePub:client.id.devicePub,
@@ -287,6 +304,7 @@ export class Runtime {
     }
     const client = this.clients.get(subId)
     if (!client) throw problem(401,'account-login-required')
+    if(method==='POST'&&route.startsWith('/api/game/'))return gameCommand(client,route.slice(10),body)
     if(route==='/api/reconnect' && method==='POST')return this.reconnect(client)
     if(route==='/api/logout' && method==='POST'){
       await this.signOutSaved(client.id)
@@ -317,12 +335,24 @@ export class Runtime {
       const room=client.room
       if(!room?.epoch || room.closed || body.epoch!==room.epoch || body.activityId!==room.activityId || body.devicePub!==client.id.devicePub)throw problem(409,'room-reconnected')
       if(route==='/api/trial'){
+        if(room.source){
+          if(body.reset || !room.trial)room.trial={version:0,game:{}}
+          const prior=room.trial
+          if(body.version===prior.version){
+            const game=await room.source.step(prior,body.input)
+            if(prior===room.trial)room.trial={version:prior.version+1,game}
+          }
+          return room.trial
+        }
         if(body.reset || !room.trial)room.trial=new CardTable()
         if(body.card!==undefined)room.trial.play(body.card,body.version)
         return {cards:room.trial.cards,version:room.trial.version}
       }
     }
-    if (route==='/api/room-open' && method==='POST')return client.openRoom(body.roomId,body.origin?.trim(),body)
+    if (route==='/api/room-open' && method==='POST'){
+      if(body.profileId && (!client.presence||body.devicePub!==client.id.devicePub))throw problem(409,'room-reconnected')
+      return client.openRoom(body.roomId,body.origin?.trim(),body)
+    }
     if (route==='/api/room-chat' && method==='POST'){
       if(!client.room?.epoch)throw problem(409,'room-offline')
       client.room.chat(client.id.displayName||client.id.subId,body.message);return {ok:true}
@@ -362,12 +392,13 @@ export function apply(ctx,options={}) {
         const url = new URL(req.url,'http://localhost')
         if (url.pathname === prefix) {res.writeHead(302,{Location:prefix+'/'});res.end();return}
         const route = url.pathname.slice(prefix.length)
+        if((route.startsWith('/api/game/')||route==='/api/room-open')&&!localOwner(req,peer))throw problem(403,'local-owner-required')
         if(req.method==='GET' && route==='/preview'){
           const room=runtime.clients.get(url.searchParams.get('account'))?.room
           if(!room?.epoch || room.epoch!==url.searchParams.get('epoch'))throw problem(409,'room-reconnected')
           const nonce=randomUUID()
-          res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts`)
-          const html=room.files.get('/').toString().replace('<title>', '<meta name="room-platform" content="'+(req.socket.encrypted?'https':'http')+'://'+new URL('http://'+req.headers.host).host+'"><title>')
+          res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts`)
+          const html=room.source?room.files.get('/').toString().replaceAll('__NC_NONCE__',nonce):room.files.get('/').toString().replace('<title>', '<meta name="room-platform" content="'+(req.socket.encrypted?'https':'http')+'://'+new URL('http://'+req.headers.host).host+'"><title>')
             .replace('<link rel="stylesheet" href="/room.css">',()=>'<style nonce="'+nonce+'">'+room.files.get('/room.css')+'</style>')
             .replace(/<script type="module" src="(\/wire.js|\/room.js)"><\/script>/g,(_,file)=>'<script type="module" nonce="'+nonce+'" src="data:text/javascript;base64,'+room.files.get(file).toString('base64')+'"></script>')
           res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return

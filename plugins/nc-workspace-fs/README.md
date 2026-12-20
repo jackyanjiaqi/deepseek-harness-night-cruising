@@ -11,7 +11,7 @@ Night Cruising 侧栏目录树需要三件 DSH 没有开放给浏览器的事：
 
 ## 安装
 
-在 DSH 里打开 **Plugins → Add plugin**，填入 `dsh-nc-workspace-fs@0.3.0-rc.3-20261216.1`；或用 `plugin_manager` 的 `install_bundle`，target 同上。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
+在 DSH 里打开 **Plugins → Add plugin**，填入 `dsh-nc-workspace-fs@0.3.0-rc.3-20261220.1`；或用 `plugin_manager` 的 `install_bundle`，target 同上。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
 
 目录树的客户端半边随 Night Cruising 补丁提供（`010-workspace-directory-tree` 与 `012-workspace-directory-fs`）。原版 DSH 上路由可用，但没有人调用。
 
@@ -61,7 +61,7 @@ DSH 0.2.3 现有的浏览器可达能力都差一截：
 ## 安装
 
 ```sh
-dsh plugin add dsh-nc-workspace-fs@0.3.0-rc.3-20261216.1
+dsh plugin add dsh-nc-workspace-fs@0.3.0-rc.3-20261220.1
 ```
 
 ## 在「设置 → 插件」里怎么认
@@ -102,3 +102,9 @@ npm run check
 - 允许根由调用方声明，见上文安全模型。要让包含性成为真正的授权边界，需要把 Night Cruising 的工作目录注册表从浏览器本地搬到 Host 侧；那会改动官方 workspace 控制器，本轮没做。
 - 没有文件写入、移动、重命名。脚本落盘（`.dsh-nc-scripts.json` 与可执行脚本）是后续需求，未包含在本轮。
 - 只在 NC 异化版上有意义：消费方是 NC 补丁 011 引入的 `workingDirectory` 菜单族。原版 DSH 上路由可用，但没有界面会调用它。
+
+## 本机文件行启动
+
+NC 宿主补丁 019 在 `ncDirectoryFile` 右键菜单提供脚本启动。仅对本机所有者的工作目录列表签发目录授权。菜单预览参数后，经一次性确认才运行，停用插件会回收脚本进程组。刷新列表可重新读取 package.json 任务。普通文件单击、会话附件以及远端工作区不包含执行操作。
+
+安装子账号插件后增加「启动指南」和「房间启动」。独立启动只供本地开发，不登记房间。请先停止同目录的普通服务，再在签票页验证脚本。独立脚本可能按项目设置对外监听，启动前请检查前后置任务和绑定地址。

@@ -123,3 +123,68 @@ test('address-only setup pins the discovered identity key and rejects silent rep
   assert.deepEqual(paths,['/.well-known/dsh-subaccount.json','/.well-known/dsh-subaccount.json','/auth/email/challenge'])
   assert.equal(app.settingsState().registrationPublicKey,settings.registrationPublicKey)
 })
+
+test('editing a saved origin discovers its own key, even when the old form posts the previous pin',async t=>{
+  const home=mkdtempSync(path.join(tmpdir(),'subaccount-edit-'))
+  const previous=process.env.DSH_HOME
+  process.env.DSH_HOME=home
+  const app=new Runtime()
+  const newKey=()=>generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64url')
+  const requests=[]
+  const servers=[]
+  async function endpoint(){
+    const site={key:newKey()}
+    const server=createServer((req,res)=>{
+      requests.push([site.url,req.url])
+      res.writeHead(200,{'Content-Type':'application/json'})
+      res.end(JSON.stringify({registrationPublicKey:site.key}))
+    })
+    servers.push(server)
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+    site.url='http://127.0.0.1:'+server.address().port
+    return site
+  }
+  t.after(async()=>{
+    app.dispose()
+    await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))))
+    if(previous===undefined)delete process.env.DSH_HOME
+    else process.env.DSH_HOME=previous
+    rmSync(home,{recursive:true,force:true})
+  })
+  const a=await endpoint(),b=await endpoint()
+  const config=body=>app.route('POST','/api/config',null,body)
+  const initial=await config({id:null,platformOrigin:a.url})
+  const original=initial.profiles[0]
+  const renamed=await config({...original,label:'A',platformOrigin:a.url+'/account-center/'})
+  assert.equal(renamed.registrationPublicKey,a.key)
+  assert.equal(requests.length,1)
+  const edit={...renamed.profiles[0],action:'save',revision:renamed.revision,platformOrigin:b.url}
+  const bytes=readFileSync(app.settingsFile,'utf8')
+  const next=b.key
+  b.key=null
+  await assert.rejects(config(edit),{code:'platform-key-unavailable'})
+  assert.equal(readFileSync(app.settingsFile,'utf8'),bytes)
+  assert.deepEqual(app.settingsState(),renamed)
+  b.key=next
+  const changed=await config(edit)
+  assert.equal(changed.activeId,initial.activeId)
+  assert.equal(changed.registrationPublicKey,b.key)
+  assert.equal(changed.platformOrigin,b.url)
+  assert.deepEqual(requests.map(([url])=>url),[a.url,b.url,b.url])
+  assert.ok(requests.every(([,path])=>path==='/.well-known/dsh-subaccount.json'))
+
+  // A profile already pinned to the wrong key may preview a replacement, never silently adopt it.
+  b.key=newKey()
+  const current={...changed.profiles[0],revision:changed.revision}
+  await assert.rejects(config({...current,registrationPublicKey:''}),{code:'platform-key-changed'})
+  const preview=await config({...current,action:'discover'})
+  assert.equal(preview.registrationPublicKey,b.key)
+  assert.deepEqual(app.settingsState(),changed)
+  const fixed=await config({...current,registrationPublicKey:preview.registrationPublicKey})
+  assert.equal(fixed.registrationPublicKey,b.key)
+  await assert.rejects(config({...current,action:'discover'}),{code:'settings-changed'})
+  const count=requests.length
+  const manual=await config({...fixed.profiles[0],platformOrigin:a.url,manualPublicKey:true})
+  assert.equal(manual.registrationPublicKey,b.key)
+  assert.equal(requests.length,count)
+})

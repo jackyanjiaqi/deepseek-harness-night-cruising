@@ -1,4 +1,5 @@
-import {X509Certificate} from 'node:crypto'
+import {generateKeyPairSync,X509Certificate} from 'node:crypto'
+import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -52,7 +53,7 @@ async function checkPanelStyle() {
 if(await inFrame("!d.querySelector('[name=platformOrigin]').value")){
   await checkPanelStyle()
   if(await inFrame("!!d.querySelector('[name=registrationPublicKey]').value || !!d.querySelector('[name=tlsCertificate]').value"))throw Error('Expected an empty site')
-  const setField=(name,value)=>inFrame(`(d.querySelector('[name="${name}"]').value=${JSON.stringify(value)})`)
+  const setField=(name,value)=>inFrame(`(()=>{const field=d.querySelector('[name="${name}"]');field.value=${JSON.stringify(value)};field.dispatchEvent(new Event('input'));return true})()`)
   const importFile=(id,name,contents)=>inFrame(`(()=>{const input=d.getElementById('${id}');const files=new DataTransfer();files.items.add(new File([${typeof contents==='string'?JSON.stringify(contents):'new Uint8Array('+JSON.stringify([...contents])+')'}],'${name}'));input.files=files.files;input.dispatchEvent(new Event('change'));return true})()`)
   await setField('platformOrigin',process.env.NC_TEST_ORIGIN+'/account-center/')
   await setField('registrationPublicKey','invalid')
@@ -84,6 +85,47 @@ if(await inFrame("!d.querySelector('[name=platformOrigin]').value")){
   await postAction('activate-profile')
   await until(()=>inFrame("d.getElementById('platform').textContent.includes("+JSON.stringify(process.env.NC_TEST_ORIGIN)+")"))
   await selectProfile(backup)
+  const generateKey=()=>generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64url')
+  let published=generateKey()
+  const local=createServer((req,res)=>{
+    if(req.url!=='/.well-known/dsh-subaccount.json'){res.writeHead(404);res.end();return}
+    res.writeHead(200,{'content-type':'application/json'})
+    res.end(JSON.stringify({registrationPublicKey:published}))
+  })
+  try{
+    await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
+    const url='http://127.0.0.1:'+local.address().port
+    const keyIs=key=>inFrame("d.getElementById('public-key').value==="+JSON.stringify(key))
+    const save=()=>inFrame("d.getElementById('site-form').requestSubmit()")
+    await setField('platformOrigin',url)
+    if(!await keyIs(''))throw Error('old key retained after port change')
+    await setField('platformOrigin','http://127.0.0.1:8787/account-center/')
+    if(!await keyIs(process.env.NC_TEST_PUBLIC_KEY))throw Error('original pin not restored on returning to the same origin')
+    await setField('platformOrigin',url)
+    await save()
+    await until(()=>keyIs(published))
+    const previous=published
+    published=generateKey()
+    await inFrame("d.getElementById('key-options').open=true")
+    await postAction('discover-key')
+    await until(()=>keyIs(published))
+    await inFrame("d.defaultView.confirm=message=>{d.body.dataset.prompt=message;return false}")
+    await save()
+    const prompt=await inFrame('d.body.dataset.prompt')
+    if(!prompt?.includes(previous)||!prompt.includes(published))throw Error('replacement did not show both keys')
+    await selectProfile(original)
+    await selectProfile(backup)
+    if(!await keyIs(previous))throw Error('cancelled key replacement was saved')
+    await postAction('discover-key')
+    await until(()=>keyIs(published))
+    await inFrame("d.defaultView.confirm=()=>true")
+    await save()
+    await until(()=>inFrame("!d.getElementById('site-fields').disabled && d.getElementById('site-result').textContent==='站点与证书已保存。'"))
+    await selectProfile(original)
+    await selectProfile(backup)
+    if(!await keyIs(published))throw Error('confirmed key replacement was not saved')
+    console.log('PASS',edition,'port change, original pin restoration, key preview, cancel and confirm replacement')
+  }finally{local.close()}
   await postAction('remove-profile')
   await until(()=>inFrame("d.getElementById('profile-select').options.length===2 && d.getElementById('tls-cert').value.includes('BEGIN CERTIFICATE')"))
   console.log('PASS',edition,'saved alternate backend, explicit activation, switched back with its TLS certificate and removed inactive profile')

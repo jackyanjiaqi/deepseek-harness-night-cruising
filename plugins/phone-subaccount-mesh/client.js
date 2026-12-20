@@ -27,7 +27,31 @@ window.__ModuleLoader__.load({
           !!ctx.slots.entriesOfSlot?.('main').some(entry => entry.options.key === primaryPanel)
 
         let openDeviceSettings=false
-        let previousPanel=null
+        let previousPanel=null,ticketFrame,pendingEntry
+        function deliver(){
+          if(ticketFrame?.contentDocument?.readyState!=='complete'||!pendingEntry)return
+          ticketFrame.contentWindow.postMessage({type:'nc-select-game',choice:pendingEntry},location.origin)
+          pendingEntry=null
+        }
+        ctx.effect(()=>{
+          let disposed=false
+          const bridge={
+            open(choice){
+              if(disposed || !ctx.slots.entriesOfSlot?.('main')?.some(entry=>entry.options.key===panelId))return
+              pendingEntry=choice
+              layout()?.selectPanel(panelId)
+              deliver()
+            }
+          }
+          fetch(page+'api/ticket-state',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(state=>{
+            if(!disposed && state?.gameProtocol==='nc-web/v1' && typeof layout()?.selectPanel==='function')window.ncTicketGames=bridge
+          }).catch(()=>{})
+          return ()=>{
+            disposed=true
+            if(window.ncTicketGames===bridge)delete window.ncTicketGames
+            pendingEntry=null
+          }
+        })
         ctx.inject?.(['layout'],child=>child.effect(()=>{
           const info=child.layout?.panelInfo
           if(!info?.subscribe)return
@@ -69,7 +93,7 @@ window.__ModuleLoader__.load({
                 !!ctx.slots.entriesOfSlot?.('main')?.some(entry=>entry.options.key===panelId))
               doc.documentElement.classList.toggle('ticket-panel', ticketPanel)
               syncTheme()
-              if(ticketPanel)return
+              if(ticketPanel){ticketFrame=frame;deliver();return}
               const fit = () => { frame.style.height = Math.ceil(main.getBoundingClientRect().height)+'px' }
               sizeObserver = new ResizeObserver(fit)
               sizeObserver.observe(main)
@@ -80,6 +104,14 @@ window.__ModuleLoader__.load({
             themeObserver.observe(document.documentElement, {attributes:true})
             function navigate(event){
               if(event.source!==frame.contentWindow || event.origin!==location.origin)return
+              if(ticketPanel&&event.data?.type==='nc-insert-guide'&&typeof event.data.text==='string'){
+                const actions=ctx.get('uiSession')?.adapter?.current?.getSnapshot?.()?.props?.inputActions
+                let ok=false
+                try{ok=!!actions?.insertText(event.data.text,actions.captureInsertion())}catch{}
+                frame.contentWindow.postMessage({type:'nc-insert-result',ok},location.origin)
+                if(ok)layout()?.selectPanel(null)
+                return
+              }
               if(event.data==='subaccount-open-device-settings' && ticketPanel){
                 const shell=ctx.slots.entriesOfSlot?.('sidebar.settings')?.[0]
                 const section=ctx.slots.entriesOfSlot?.('settings.section')?.some(entry=>entry.options.id===settingsId)
@@ -110,6 +142,7 @@ window.__ModuleLoader__.load({
             frame.addEventListener('load', fitPage)
             fitPage()
             return () => {
+              if(ticketFrame===frame)ticketFrame=null
               window.removeEventListener('message',navigate)
               frame.removeEventListener('load', fitPage)
               sizeObserver?.disconnect()

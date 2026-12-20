@@ -40,9 +40,12 @@ const profileSelect=el('profile-select')
 let catalog
 const api=(route,body)=>request(route,body,catalog?.activeRevision)
 let editorVersion=0
+let editorOrigin='',manualPublicKey=false
 function editProfile(id) {
   editorVersion++
   const profile=catalog.profiles.find(p=>p.id===id)
+  editorOrigin=profile?.platformOrigin ?? ''
+  manualPublicKey=false
   for(const name of ['label','platformOrigin','registrationPublicKey','tlsCertificate']){
     siteForm.elements[name].value=profile?.[name] ?? ''
   }
@@ -62,6 +65,24 @@ function showSettings(settings,id=settings.activeId) {
   el('sign-in').disabled=!settings.activeId
 }
 profileSelect.onchange=()=>editProfile(profileSelect.value)
+function syncOrigin(){
+  let origin
+  try{origin=new URL(el('site-url').value).origin}catch{return}
+  if(!editorOrigin){editorOrigin=origin;return}
+  if(origin===editorOrigin)return
+  editorOrigin=origin
+  editorVersion++
+  manualPublicKey=false
+  const saved=catalog.profiles.find(p=>p.id===profileSelect.value && p.platformOrigin===origin)
+  el('public-key').value=saved?.registrationPublicKey ?? ''
+  const hadTLS=!!el('tls-cert').value
+  el('tls-cert').value=saved?.tlsCertificate ?? ''
+  el('tls-options').open=!!saved?.tlsCertificate
+  feedback('site-result',saved?'已恢复该站点保存的公钥和证书。':
+    '站点已更改，保存时将自动获取新站点的公钥。'+(hadTLS && origin.startsWith('https:')?'如需私有 TLS 证书，请重新导入。':''))
+}
+el('site-url').addEventListener('input',syncOrigin)
+el('public-key').addEventListener('input',()=>{manualPublicKey=true})
 async function importPublicFile(file) {
   const bytes=new Uint8Array(await file.arrayBuffer())
   // X.509 DER begins with an ASN.1 SEQUENCE. Preserve the bytes for server validation.
@@ -86,6 +107,7 @@ for(const [id,name] of [['key-file','registrationPublicKey'],['tls-file','tlsCer
       const value=await importPublicFile(file)
       if(version!==editorVersion)return
       siteForm.elements[name].value=value
+      if(name==='registrationPublicKey')manualPublicKey=true
       feedback('site-result','已读取 '+file.name+'，保存后生效。')
     } catch {feedback('site-result','文件读取失败，请重新选择。',true)}
     finally {
@@ -96,7 +118,11 @@ for(const [id,name] of [['key-file','registrationPublicKey'],['tls-file','tlsCer
   }
 }
 async function changeProfile(action) {
-  if(pendingImports)return
+  if(pendingImports || el('site-fields').disabled)return
+  if(action==='save' || action==='discover'){
+    if(!siteForm.reportValidity())return
+    syncOrigin()
+  }
   const id=profileSelect.value || null
   const profile=catalog.profiles.find(p=>p.id===id)
   const input=fields(siteForm)
@@ -108,11 +134,27 @@ async function changeProfile(action) {
     if(!window.confirm('切换到 '+(profile.label || profile.platformOrigin)+'？当前后台的子账号将退出登录。'))return
   }
   if(action==='remove' && !window.confirm('从列表移除 '+(profile.label || profile.platformOrigin)+'？'))return
-  if(action==='save' && profile && input.registrationPublicKey.trim() && input.registrationPublicKey.trim()!==profile.registrationPublicKey &&
-      !window.confirm('将更换此后台信任的平台公钥。已核实新公钥并继续保存？'))return
-  const data={...(action==='save'?input:{}),id,action,revision:catalog.revision}
+  const pinned=profile?.platformOrigin===editorOrigin ? profile : catalog.profiles.find(p=>p.platformOrigin===editorOrigin)
+  if(action==='save' && pinned && input.registrationPublicKey.trim() &&
+      input.registrationPublicKey.trim()!==pinned.registrationPublicKey &&
+      !window.confirm('将更换 '+editorOrigin+' 信任的平台公钥。\n原公钥：'+pinned.registrationPublicKey+
+        '\n新公钥：'+input.registrationPublicKey.trim()+'\n请通过可信渠道核实。确认更换并保存？'))return
+  const data={id,action,revision:catalog.revision}
+  if(action==='save')Object.assign(data,input,{manualPublicKey})
   el('site-fields').disabled=true
   try {
+    if(action==='discover'){
+      const {platformOrigin,tlsCertificate}=input
+      feedback('site-result','正在获取站点公钥…')
+      const site=await api('config',{...data,platformOrigin,tlsCertificate})
+      el('public-key').value=site.registrationPublicKey
+      manualPublicKey=false
+      const changed=pinned && site.registrationPublicKey!==pinned.registrationPublicKey
+      feedback('site-result',changed?'公钥与原记录不同，请核实后再保存。当前配置未变。':
+        pinned?'站点公钥与原记录一致。':'已取得站点公钥，保存后生效。',!!changed)
+      return
+    }
+    if(action==='save')feedback('site-result',input.registrationPublicKey.trim()?'正在保存…':'正在获取站点公钥并保存…')
     const settings=await api('config',data)
     const added=settings.profiles.find(p=>!catalog.profiles.some(old=>old.id===p.id))
     if(catalog.activeRevision!==settings.activeRevision){
@@ -129,6 +171,7 @@ async function changeProfile(action) {
 }
 siteForm.addEventListener('submit',event=>{event.preventDefault();void changeProfile('save')})
 el('activate-profile').onclick=()=>changeProfile('activate')
+el('discover-key').onclick=()=>changeProfile('discover')
 el('remove-profile').onclick=()=>changeProfile('remove')
 api('config').then(settings=>{
   showSettings(settings)

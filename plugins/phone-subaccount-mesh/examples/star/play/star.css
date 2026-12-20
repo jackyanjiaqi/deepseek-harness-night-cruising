@@ -1,0 +1,3 @@
+body { margin:0; min-height:100vh; display:grid; place-items:center; color:#e5ecfc; background:radial-gradient(ellipse at 20% 10%,#334770,#0b1328 80%); text-align:center; font:16px system-ui }
+#sky { color:#ffdf85; font-size:24px; max-width:240px; line-height:2 }
+button { font:inherit; border:0; border-radius:30px; padding:12px 24px; color:#152343; background:#f3db9e; cursor:pointer }

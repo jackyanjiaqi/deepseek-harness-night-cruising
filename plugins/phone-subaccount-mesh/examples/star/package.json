@@ -1,0 +1,9 @@
+{
+  "name": "nc-stars",
+  "private": true,
+  "scripts": {
+    "serve": "npm run serve:game",
+    "serve:game": "node server.mjs",
+    "test": "node --check server.mjs"
+  }
+}

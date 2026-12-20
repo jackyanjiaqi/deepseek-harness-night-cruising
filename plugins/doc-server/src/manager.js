@@ -7,6 +7,7 @@
  * Sessions. Servers are started lazily from the "文档服务" view, the
  * workspace-file context menu, or the `doc_server` agent tool.
  */
+import {reserve} from './publication.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
@@ -234,6 +235,8 @@ export class DocServerManager {
       ignoreDirs: this.ignoreDirs,
     })
     const server = createDocServer(docConfig)
+    server.releasePreview = reserve(root,'preview')
+    server.once('close',()=>server.releasePreview())
     try {
       await new Promise((resolve, reject) => {
         const onError = (error) => {
@@ -293,6 +296,9 @@ export class DocServerManager {
   /** Switch one running instance's root without changing its port or URL. */
   async switchRoot(instance, root) {
     if (instance.config.root === root) return
+    const release = reserve(root,'preview')
+    instance.server.releasePreview()
+    instance.server.releasePreview = release
     const previousRoot = instance.config.root
     instance.config.root = root
     // Cache identity is absolute, so this only frees the old root's entries;
@@ -553,6 +559,8 @@ export class DocServerManager {
       ignoreDirs: this.ignoreDirs,
     })
     const server = createDocServer(docConfig)
+    server.releasePreview = reserve(root,'preview')
+    server.once('close',()=>server.releasePreview())
     try {
       await new Promise((resolve, reject) => {
         const onError = (error) => {

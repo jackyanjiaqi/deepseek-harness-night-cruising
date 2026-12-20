@@ -34,10 +34,10 @@ agent 写了十几份设计文档、几十篇日记、一堆截图，你要读�
 在 DSH 里打开 **Plugins → Add plugin**，填入：
 
 ```
-dsh-doc-server@0.3.0-rc.3-20261216.1
+dsh-doc-server@0.3.0-rc.3-20261220.1
 ```
 
-或者用 `plugin_manager` 的 `install_bundle`，target 填 `dsh-doc-server@0.3.0-rc.3-20261216.1`。安装后刷新页面即可。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
+或者用 `plugin_manager` 的 `install_bundle`，target 填 `dsh-doc-server@0.3.0-rc.3-20261220.1`。安装后刷新页面即可。请写**精确版本号**：不带版本号或写 `@latest` 会装到旧版，`^0.1.0` 这类范围也不会匹配 prerelease 版本。
 
 如果你用的是夜间巡航版，并且希望「右键定位后自动切到文档服务标签」，需要先应用仓库里的会话视图选择补丁（`patches/deepseek-harness/0.2.2-rc.5/011-view-selection.patch`）。没有补丁时，定位与跳转仍会更新 URL，只是需要你手动点一下标签。
 
@@ -80,3 +80,7 @@ agent 会调 `doc_server({ action: "open", file: "docs/DETAIL.md" })`，对话�
 ## 许可
 
 MIT
+
+## 与持票游戏共存
+
+同一 DSH 宿主中的新版文档服务和子账号房间会检查目录重叠。已通过普通文档服务公开的目录须先停服，才能发布持票游戏。直播期间不能在同一目录、上级目录或下级目录另开文档服务。此检查不管理外部进程。

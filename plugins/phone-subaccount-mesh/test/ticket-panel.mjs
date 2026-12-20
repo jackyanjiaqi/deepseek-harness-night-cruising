@@ -53,6 +53,7 @@ try{
   })
   assert(Math.min(...gutters)>=16 && Math.abs(gutters[0]-gutters[1])<=1,'签票标题需要居中，并保留左右边距')
   await frame.locator('#open-room [name=roomId]').fill('panel-test')
+  await frame.locator('#game-kind').selectOption('cards')
   await frame.locator('#open-room button').click()
   await frame.locator('#use-room').click()
   const form=frame.locator('#pretest')
@@ -115,6 +116,8 @@ try{
   const time=ms=>{const d=new Date(ms);return new Date(ms-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
   for(const drop of [false,true]){
     await frame.locator('#use-room').click()
+    // Public listings need an official decision. This panel-only suite has no reviewer.
+    await form.locator('[name=delivery]').selectOption('bearer-ticket')
     await form.locator('[name=label]').fill(drop?'丢回包':'延迟回包')
     await form.locator('[name=start]').fill(time(Date.now()-60000))
     await form.locator('[name=end]').fill(time(Date.now()+3600000))
@@ -133,24 +136,28 @@ try{
     const saved=await issued.promise
     await switchTo('听众')
     if(drop){
-      await player.goto(platform+'/account-center/#board')
-      await player.locator('[data-listing-id="'+saved.offerId+'"]').click()
+      assert.equal(await player.evaluate(async claimCode=>{
+        const me=await (await fetch('/account/me')).json()
+        return (await fetch('/account/tickets/collect',{method:'POST',headers:{'content-type':'application/json','x-csrf-token':me.csrfToken},body:JSON.stringify({claimCode})})).ok
+      },saved.claimCode),true)
+      await player.goto(platform+'/account-center/#tickets')
       await player.getByRole('button',{name:'绑定本机',exact:true}).waitFor()
     }
     release.resolve();await handled.promise
-    assert(!(await frame.locator('#issue-result').innerText()).includes('已发布'))
+    assert(!(await frame.locator('#issue-result').innerText()).includes('已签发'))
     await switchTo('房主')
     if(drop){
       await frame.locator('#query-issue').click()
       await frame.locator('#issue-result').filter({hasText:'已签发、已领取'}).waitFor()
       await form.locator('button').click()
       await frame.locator('#issue-result').filter({hasText:/^已签发、已领取$/}).waitFor()
-    }else await frame.locator('#issue-result').filter({hasText:'已发布至布告板'}).waitFor()
+    }else await frame.locator('#issue-result').filter({hasText:'已签发领取码'}).waitFor()
   }
   const oldEpoch=originalScope.epoch
   page.once('dialog',dialog=>dialog.accept())
   await frame.locator('#close-room').click();await frame.locator('#open-room').waitFor()
   await frame.locator('#open-room [name=roomId]').fill('panel-test')
+  await frame.locator('#game-kind').selectOption('cards')
   await frame.locator('#open-room button').click();await frame.locator('#live-room').waitFor()
   const panel=page.frames().find(f=>f.url().includes('view=tickets'))
   const stale=await panel.evaluate(async scope=>{
@@ -164,6 +171,32 @@ try{
   assert(originalScope.epoch===oldEpoch && stale.every(([status,code])=>status===409 && code==='room-reconnected'))
   await frame.locator('#live-room').waitFor()
   assert.deepEqual(forbiddenRequests,[])
+  page.once('dialog',d=>d.accept())
+  await frame.locator('#close-room').click()
+  await frame.locator('#game-kind').selectOption('npm')
+  await frame.locator('#game-example').click()
+  await frame.locator('#game-preview').filter({hasText:'serve:game'}).waitFor()
+  await frame.locator('#guide-button').click()
+  await frame.locator('#guide-text').fill('请保留草稿')
+  await frame.locator('#guide-close').click()
+  assert.equal(await frame.locator('#live-room').isVisible(),false)
+  await frame.locator('#open-room [name=roomId]').fill('stars')
+  await frame.locator('#game-verify').click()
+  await frame.locator('#result').filter({hasText:'试运行已停止'}).waitFor({timeout:12500})
+  await frame.locator('#open-room button').click()
+  await frame.locator('#table-state').filter({hasText:'星图'}).waitFor()
+  await frame.locator('#game-log summary').click()
+  await frame.locator('#game-log-output').filter({hasText:'星图已在回环端口'}).waitFor()
+  await frame.locator('#trial').click()
+  const stars=frame.frameLocator('#live-frame')
+  await stars.locator('#light').click()
+  await stars.getByText('已点亮 1 颗').waitFor()
+  await frame.locator('#trial').click()
+  await stars.getByText('已点亮 0 颗').waitFor()
+  page.once('dialog',d=>d.accept())
+  await frame.locator('#close-room').click()
+  await frame.locator('#open-room').waitFor()
+  console.log('PASS DSH npm verify, publish, separate local trial and interrupt')
   await player.close()
   await frame.locator('#panel-back').click()
   await page.locator('iframe[src*="view=tickets"]').waitFor({state:'detached'})

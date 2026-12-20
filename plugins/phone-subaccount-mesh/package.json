@@ -1,6 +1,6 @@
 {
   "name": "dsh-phone-subaccount-mesh",
-  "version": "0.3.0-rc.3-20261216.1",
+  "version": "0.3.0-rc.3-20261220.1",
   "description": "Independent DSH subaccount identity, peer discovery and encrypted messaging",
   "license": "MIT",
   "author": "jackyanjiaqi",
@@ -33,6 +33,7 @@
   "files": [
     "index.js",
     "src",
+    "examples",
     "web",
     "cordis.patch.yml",
     "README.md",

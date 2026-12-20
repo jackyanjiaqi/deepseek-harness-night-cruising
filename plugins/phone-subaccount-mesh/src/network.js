@@ -44,7 +44,14 @@ export class NetworkClient {
       expiresAt:this.id.expiresAt,remembered:!!this.id.sealed,
       roomUpdate:this.roomUpdate,room:this.room?.epoch?this.room.state():null,webRTC:rtcAvailable,inbox:[...this.inbox],directPeers:[...this.links].filter(([,v])=>v.link.ready).map(([id])=>id)}
   }
-  async openRoom(roomId,origin,options={}) {
+  openRoom(roomId,origin,options={}) {
+    const key=JSON.stringify([roomId,origin,options])
+    if(this.opening?.key===key)return this.opening.promise
+    const promise=this.startRoom(roomId,origin,options).finally(()=>{if(this.opening?.promise===promise)this.opening=null})
+    if(!this.opening)this.opening={key,promise}
+    return promise
+  }
+  async startRoom(roomId,origin,options) {
     if(this.publisher && origin && origin!==this.publisher.origin)throw problem(409,'room-address-changed')
     if(options.move && this.room?.epoch){
       const current=this.room
@@ -103,6 +110,13 @@ export class NetworkClient {
     if(!live)throw problem(409,'room-offline')
     if(input.epoch!==undefined && input.epoch!==live.epoch)throw problem(409,'room-reconnected')
     if(live.buildDigest!==input.buildDigest || live.manifestDigest!==input.manifestDigest)throw problem(409,'room-deployment-mismatch')
+    if(live.source){
+      try{await live.source.check()}catch{
+        await this.closeRoom('host-interrupted',live)
+        throw problem(409,'room-offline')
+      }
+      if(live!==this.room||live.closed)throw problem(409,'room-reconnected')
+    }
     const identity=live.identity
     const purpose=input.delivery==='free-board'?'subaccount/issue-free-board':
       input.delivery==='bearer-ticket'?'subaccount/issue-bearer-ticket':'subaccount/issue-private-pretest'

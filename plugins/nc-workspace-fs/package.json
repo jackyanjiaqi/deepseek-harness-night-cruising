@@ -1,6 +1,6 @@
 {
   "name": "dsh-nc-workspace-fs",
-  "version": "0.3.0-rc.3-20261216.1",
+  "version": "0.3.0-rc.3-20261220.1",
   "description": "Night Cruising workspace filesystem bridge: loopback-only list / mkdir / remove routes for the sidebar directory tree, filling the directory-listing and directory-removal verbs DSH does not expose to the browser.",
   "license": "MIT",
   "author": "deepseek-harness-night-cruising",

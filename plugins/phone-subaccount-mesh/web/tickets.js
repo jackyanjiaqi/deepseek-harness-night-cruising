@@ -1,3 +1,4 @@
+import {configureGame} from './game-config.js'
 import {el, fields, feedback, request, messages, bindAction, pollPanel} from './panel.js'
 import {queryText,retryOutcome} from './ticket-status.js'
 
@@ -13,7 +14,7 @@ el('ticket-settings').onclick=()=>{
 }
 el('panel-back').onclick=back
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){event.preventDefault();back()}
+  if(event.key==='Escape'&&!el('game-guide').open){event.preventDefault();back()}
 })
 
 let site,issuer
@@ -24,6 +25,16 @@ let grantId,draftEpoch,currentRoom,subjectKey='',supportsDirectTickets=false,tri
 const drafts=new Map(),requests=new Map(),profiles=new Map()
 function context(){
   return {account:account(),devicePub:issuer?.devicePub,epoch:currentRoom?.epoch,activityId:currentRoom?.activityId}
+}
+const launcher=configureGame(api,context)
+el('game-log').ontoggle=async()=>{
+  const current=context()
+  el('game-log-output').textContent=''
+  if(!el('game-log').open)return
+  try{
+    const {logs}=await api('game/logs',current)
+    if(current.epoch===currentRoom?.epoch)el('game-log-output').textContent=logs||'尚无服务输出'
+  }catch(e){feedback('result',e.message,true)}
 }
 function writeDraft(key,draft){
   drafts.set(key,draft)
@@ -97,7 +108,12 @@ async function refresh(){
     !a.online?'签发身份已离线，请前往「设置 → 子账号互联 → 设备管理」重连。':a.roomUpdate||''
   const issueTicket=el('issue-ticket')
   issueTicket.hidden=!a?.online
+  if(currentRoom?.epoch!==a?.room?.epoch){el('game-log').open=false;el('game-log-output').textContent=''}
   currentRoom=a?.room
+  el('game-log').hidden=currentRoom?.game?.kind!=='service'
+  for(const k of ['roomId','buildDigest','manifestDigest'])offerForm.elements[k].readOnly=!!currentRoom
+  launcher.update(state,a).catch(e=>feedback('result',e.message,true))
+  el('game-settings').hidden=!!currentRoom
   const review=currentRoom?.officialReview,reviewLine=el('official-review')
   reviewLine.hidden=!currentRoom
   reviewLine.textContent=review?'本次发布的官方审核'+(review.passed?'已通过':'未通过')+' · '+new Date(review.decidedAt).toLocaleString():'本次发布待官方审核'
@@ -134,12 +150,13 @@ async function refresh(){
   el('open-room').hidden=!!currentRoom && el('open-room').dataset.moving!==currentRoom.epoch
   el('live-room').hidden=!currentRoom
   if(currentRoom){
+    if(currentRoom.game&&!trialContext)el('live-frame').title='正式游戏'
     const source='./preview?'+new URLSearchParams({account:a.subId,epoch:currentRoom.epoch})
     if(trialContext && trialContext.epoch!==currentRoom.epoch)resetPreview(null)
     if(el('live-frame').getAttribute('src')!==source)el('live-frame').src=source
     else updateLiveFrame()
     el('room-url').href=currentRoom.origin;el('room-url').textContent=currentRoom.origin
-    el('table-state').textContent='正式牌桌 · 第 '+currentRoom.table.version+' 手 · '+(currentRoom.table.cards.join('、')||'已结束')
+    el('table-state').textContent=currentRoom.game?[currentRoom.profileName,currentRoom.game.entry,currentRoom.game.page,'版本 '+currentRoom.table.version,'场次 '+currentRoom.epoch].join(' · '):'正式牌桌 · 第 '+currentRoom.table.version+' 手 · '+(currentRoom.table.cards.join('、')||'已结束')
     el('room-listener').textContent='监听地址 '+(currentRoom.bind||'')+' · 端口 '+(currentRoom.listenPort||'')+' · 票面版本 '+currentRoom.version
     el('room-digests').textContent='构建 SHA-256 · '+currentRoom.buildDigest+'\n资源清单 SHA-256 · '+currentRoom.manifestDigest
     el('room-pin').textContent='证书 SHA-256 · '+currentRoom.certHash
@@ -168,7 +185,10 @@ bind('open-room','submit',async()=>{
   if(opts.mode==='move' && displayedEpoch && saved?.epoch!==displayedEpoch)throw Error(messages['room-reconnected'])
   if(opts.mode==='move' && (!saved || !opts.reason.trim()))throw Error('请选择已登记房间并填写候选地址及故障原因。')
   if(opts.mode==='move')feedback('result','正在等待平台复检候选线路…')
-  await api('room-open',{...opts,origin:opts.origin||saved?.deployment.origin,rotateCredential:opts.mode==='move' && opts.rotateCredential==='on',account:who,activityId:saved?.activityId,expectedEpoch:saved?.epoch,newActivity:opts.mode==='new',move:opts.mode==='move'})
+  const game=await launcher.prepare(opts,saved)
+  if(who!==account()||revision!==site.activeRevision)return
+  await api('room-open',{...opts,...game,devicePub:issuer.devicePub,origin:opts.origin||saved?.deployment.origin,rotateCredential:opts.mode==='move' && opts.rotateCredential==='on',account:who,activityId:saved?.activityId,expectedEpoch:saved?.epoch,newActivity:opts.mode==='new',move:opts.mode==='move'})
+  launcher.changed()
   delete el('open-room').dataset.moving
   return opts.mode==='move'?'平台已批准换线，门票将自动更新。':'房间已启动'
 })
@@ -246,8 +266,10 @@ el('query-issue').onclick=async()=>{
 function resetPreview(where){
   trialContext=where
   const old=el('live-frame'),fresh=old.cloneNode(false)
-  fresh.removeAttribute('src');fresh.title=where?'独立纸牌试玩':'正式牌桌';old.replaceWith(fresh)
-  el('trial').textContent=where?'返回正式牌桌':'本机试玩'
+  fresh.removeAttribute('src')
+  fresh.title=currentRoom?.game?(where?'独立游戏试玩':'正式游戏'):(where?'独立纸牌试玩':'正式牌桌')
+  old.replaceWith(fresh)
+  el('trial').textContent=where?(currentRoom?.game?'返回正式游戏':'返回正式牌桌'):'本机试玩'
   return fresh
 }
 el('trial').onclick=()=>{
@@ -262,7 +284,7 @@ addEventListener('message',async e=>{
   if(where.epoch!==currentRoom.epoch || where.account!==account())return
   if(!['room-ready','trial-play'].includes(e.data?.type))return
   try{
-    const state=await api('trial',{...where,...(e.data.type==='room-ready'?{reset:true}:{card:e.data.card,version:e.data.version})})
+    const state=await api('trial',{...where,...(e.data.type==='room-ready'?{reset:true}:{card:e.data.card,input:e.data.input,version:e.data.version})})
     if(trialContext===where)frame.contentWindow.postMessage({type:'trial-state',state:{...state,chats:[],rtc:false}},'*')
   }catch(err){if(trialContext===where)feedback('result',err.message,true)}
 })

@@ -46,7 +46,8 @@
               <label for="public-key">手动指定公钥</label>
               <textarea id="public-key" name="registrationPublicKey" rows="2" placeholder="留空即可从站点获取" spellcheck="false" aria-describedby="key-help"></textarea>
               <div class="import-row">
-                <span id="key-help" class="hint">旧版后台可手动导入 issuer.pub 或 PEM 公钥</span>
+                <span id="key-help" class="hint">更改站点后保存时自动获取。旧版后台可导入 issuer.pub 或 PEM 公钥。</span>
+                <button id="discover-key" type="button">重新获取</button>
                 <label class="file-button"><input id="key-file" type="file" accept=".pub,.pem,.crt,.cer,.txt"><span>导入公钥</span></label>
               </div>
             </div>

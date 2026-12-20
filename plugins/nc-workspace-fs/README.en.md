@@ -26,7 +26,7 @@ Website · [deepseek-harness.partyplay.top](https://deepseek-harness.partyplay.t
 
 ## Install
 
-In DSH open **Plugins → Add plugin** and enter `dsh-nc-workspace-fs@0.3.0-rc.3-20261216.1`, or use `plugin_manager`'s `install_bundle` with the same target. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
+In DSH open **Plugins → Add plugin** and enter `dsh-nc-workspace-fs@0.3.0-rc.3-20261220.1`, or use `plugin_manager`'s `install_bundle` with the same target. Always name the **exact version**: a bare name or `@latest` installs the older release, and ranges such as `^0.1.0` never match a prerelease version.
 
 The tree's client half ships with Night Cruising (patches `010-workspace-directory-tree` and `012-workspace-directory-fs`). On stock DSH the routes work but nothing calls them.
 

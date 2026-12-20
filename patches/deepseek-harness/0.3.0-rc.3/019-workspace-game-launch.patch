@@ -1,0 +1,187 @@
+diff --git a/packages/client/ui-workspace/src/client/file-open-menus.ts b/packages/client/ui-workspace/src/client/file-open-menus.ts
+index 8b21d7a3ce..9b791f0255 100644
+--- a/packages/client/ui-workspace/src/client/file-open-menus.ts
++++ b/packages/client/ui-workspace/src/client/file-open-menus.ts
+@@ -14,6 +14,7 @@ import type { Context } from '@deepseek-ai/cordis'
+ import type { MenuAction } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+ import type { FileOpenersHookHost } from './file-openers-hooks.ts'
+ import type { FileOpenerTarget } from './file-openers.ts'
++import { scriptMenus } from './workspace-fs.ts'
+ import { extensionOf } from './file-openers-hooks.ts'
+ 
+ /** Basename of a path (the last segment), for the session file menu target. */
+@@ -59,6 +60,13 @@ export function registerFileOpenMenus(ctx: Context, host: FileOpenersHookHost):
+     }),
+   }), 'workspace: file open menu (sidebar)'))
+ 
++  disposers.push(ctx.effect(() => ctx.contextMenus.register({
++    id: 'nc-script.sidebar',
++    target: 'ncDirectoryFile',
++    order: 270,
++    resolve: ({ path, name, workingRoot }) => scriptMenus(path, name, workingRoot),
++  }), 'workspace: local launch actions'))
++
+   // Session file menu: session identity present, working directory not carried.
+   disposers.push(ctx.effect(() => ctx.contextMenus.register({
+     id: 'nc-file-open.session',
+diff --git a/packages/client/ui-workspace/src/client/workspace-fs.ts b/packages/client/ui-workspace/src/client/workspace-fs.ts
+index dc172ac6f2..8b4351aa84 100644
+--- a/packages/client/ui-workspace/src/client/workspace-fs.ts
++++ b/packages/client/ui-workspace/src/client/workspace-fs.ts
+@@ -79,18 +79,11 @@ export interface WorkspaceFsBridge {
+  * @returns the bridge surface.
+  */
+ export function createWorkspaceFsBridge(): WorkspaceFsBridge {
+-  let probed = false
++  let probing: Promise<boolean> | undefined
+   let present = false
+   const probe = async (): Promise<boolean> => {
+-    if (probed) return present
+-    probed = true
+-    try {
+-      await request('/api/health')
+-      present = true
+-    } catch {
+-      present = false
+-    }
+-    return present
++    probing ??= request('/api/health').then(() => { present = true; return true }, () => { probing = undefined; return false })
++    return probing
+   }
+   const guard = async (): Promise<void> => {
+     if (!(await probe())) throw new WorkspaceFsUnavailable()
+@@ -102,6 +95,7 @@ export function createWorkspaceFsBridge(): WorkspaceFsBridge {
+       await guard()
+       const query = new URLSearchParams({ root, path })
+       const payload = await request(`/api/list?${query.toString()}`)
++      rememberScripts(root, payload)
+       return (payload.entries ?? []) as readonly WorkspaceFsEntry[]
+     },
+     mkdir: async (root, path, name) => {
+@@ -127,3 +121,126 @@ export function createWorkspaceFsBridge(): WorkspaceFsBridge {
+     },
+   }
+ }
++
++interface ScriptTask { id: string; candidate: boolean }
++interface EntryChoice { access: string; root: string; path: string; kind: string; task?: string }
++interface ScriptRow { access: string; fixed?: boolean; root: string; tasks: ScriptTask[] }
++const rows = new Map<string, ScriptRow>()
++function rememberScripts(root: string, payload: Record<string, unknown>): void {
++  for (const row of (payload.entries ?? []) as (WorkspaceFsEntry & { tasks?: ScriptTask[] })[]) {
++    rows.delete(row.path)
++    if (payload.scriptAccess && row.type === 'file' && /(?:^package\.json$|\.(?:[cm]?js|sh|bash|zsh|py|bin|exe|html?))$/i.test(row.name)) {
++      rows.set(row.path, { access: String(payload.scriptAccess), root, tasks: row.tasks ?? [] })
++    }
++  }
++}
++
++type GameBridge = { open(choice: EntryChoice & { guide?: boolean; start?: boolean }): void }
++const bridge = (): GameBridge | undefined => (window as Window & { ncTicketGames?: GameBridge }).ncTicketGames
++type Action = import('@deepseek-ai/dsh-client-ui-context-menu/client').MenuAction
++
++export function scriptMenus(path: string, name: string, root?: string): Action[] {
++  const row = rows.get(path)
++  if (!row || !root || row.root !== root) return []
++  const kind = name === 'package.json' ? 'npm' : /\.html?$/i.test(name) ? 'static' : 'script'
++  const choice = { access: row.access, root, path, kind }
++  const actions: Action[] = []
++  function add(id: string, label: string, run: (s: EntryChoice) => void, room = false): void {
++    if (kind !== 'npm') {
++      actions.push({ id, label, run: () => run(choice) })
++      return
++    }
++    const tasks = row?.tasks.filter(t => !room || t.candidate) ?? []
++    if (tasks.length) actions.push({ id, label, children: tasks.map(t => ({
++      id: id + '-' + t.id, label: t.id, run: () => run({ ...choice, task: t.id }),
++    })) })
++  }
++  add('nc-script', '脚本启动', openScript)
++  const api = bridge()
++  if (api) {
++    if (!row.fixed) add('nc-room', '房间启动', s => { if (bridge() === api) api.open({ ...s, start: true }) }, true)
++    actions.push({ id: 'nc-guide', label: '启动指南', run: () => {
++      if (bridge() === api) api.open({ ...choice, guide: true })
++    } })
++  }
++  return actions
++}
++
++// Separate from fileOpeners. Single click and the remembered opener never execute a file.
++function openScript(choice: EntryChoice): void {
++  const dialog = document.createElement('dialog')
++  dialog.setAttribute('aria-label', '脚本启动')
++  dialog.style.cssText = 'width:min(580px,90vw);padding:22px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit'
++  const element = <K extends keyof HTMLElementTagNameMap>(tag: K, text = ''): HTMLElementTagNameMap[K] => {
++    const item = document.createElement(tag)
++    item.textContent = text
++    item.style.cssText = 'font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;margin:6px 0'
++    dialog.append(item)
++    return item
++  }
++  element('strong', '脚本启动 · ' + (choice.task ?? choice.kind))
++  const info = element('p', choice.path)
++  const args = element('textarea')
++  args.placeholder = '参数，每行一项。无需自行添加 npm 的 --'
++  const drafts = 'nc-script-draft/' + JSON.stringify([choice.root, choice.path, choice.task ?? ''])
++  const forwarding = element('input')
++  try {
++    const saved = JSON.parse(sessionStorage.getItem(drafts) ?? '{}') as {args?: string; forwarding?: string}
++    args.value = saved.args ?? ''
++    forwarding.value = saved.forwarding ?? ''
++  } catch { /* Draft storage may be disabled. */ }
++  forwarding.placeholder = 'npm 分隔符数量，留空自动检测'
++  forwarding.hidden = choice.kind !== 'npm'
++  args.hidden = choice.kind === 'static'
++  for (const field of [args, forwarding]) field.style.cssText += ';width:100%;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:8px'
++  const preview = element('pre')
++  const logs = element('pre')
++  const call = (op: string, extra: Record<string, unknown> = {}) => request('/api/scripts/' + op, {
++    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...choice, ...extra }),
++  })
++  const report = (error: unknown): void => { preview.textContent = String(error) }
++  function button(text: string, click: () => Promise<void>): HTMLButtonElement {
++    const item = element('button', text)
++    item.style.cssText += ';cursor:pointer;padding:7px 12px;margin-right:8px;border-radius:8px;background:var(--dsw-alias-bg-layer-2)'
++    item.onclick = () => { item.disabled = true; void click().catch(report).finally(() => { item.disabled = false }) }
++    return item
++  }
++  let token: unknown
++  const refresh = async (): Promise<void> => {
++    const state = await call('status')
++    logs.textContent = (state.running ? '运行中 · PID ' + String(state.pid) : '未运行') + '\n' + String(state.output ?? '')
++  }
++  button('预览参数', async () => {
++    try { sessionStorage.setItem(drafts, JSON.stringify({ args: args.value, forwarding: forwarding.value })) } catch { /* optional */ }
++    const data = await call('prepare', { args: args.value.split('\n').filter(Boolean), forwarding: forwarding.value || 'auto' })
++    token = data.token
++    const scan = data.summary as { steps?: {commands: string[]}[] }
++    preview.textContent = ['仅运行你信任的文件', JSON.stringify(data.argv), ...(scan.steps ?? []).flatMap(s => s.commands)].join('\n')
++  })
++  const start = button('确认启动', async () => {
++    if (!token) throw Error('请先预览参数')
++    const result = await call('start', { token })
++    token = undefined
++    if (typeof result.html === 'string') {
++      const frame = element('iframe')
++      frame.sandbox.add('allow-scripts')
++      frame.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' data:; style-src \'unsafe-inline\' data:; img-src data:; base-uri \'none\'; form-action \'none\'">' + result.html
++    }
++    await refresh()
++  })
++  args.oninput = forwarding.oninput = () => { token = undefined; preview.textContent = '' }
++  start.title = '仅在本机执行，不登记房间'
++  button('停止', async () => { await call('stop'); await refresh() })
++  button('关闭', async () => { dialog.close() })
++  document.body.append(dialog)
++  dialog.showModal()
++  void call('inspect').then(data => {
++    const s = data.summary as { kind: string; fixed?: boolean }
++    const stored = rows.get(choice.path)
++    if (stored) stored.fixed = !!s.fixed
++    info.textContent = choice.path + '\n工作目录 ' + String(data.dir) + ' · ' + s.kind + (s.fixed ? ' · 固定端口，仅独立运行' : '')
++    return refresh()
++  }).catch(report)
++  const timer = window.setInterval(() => { void refresh().catch(report) }, 1500)
++  dialog.onclose = () => { clearInterval(timer); dialog.remove() }
++}
