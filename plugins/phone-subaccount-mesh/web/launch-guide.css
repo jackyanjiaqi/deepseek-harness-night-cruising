@@ -1,0 +1,107 @@
+/* The shell owns centering, focus, mask and title bar clearance. */
+[role="dialog"].nc-guide-modal {
+  width: min(700px, 100%);
+  max-height: 100%;
+}
+.nc-guide-modal .nc-guide-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nc-guide-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.nc-guide-footer [role="status"], #game-guide [role="status"] {
+  flex: 1 1 200px;
+  color: var(--dsw-alias-label-secondary, var(--secondary));
+  font-size: 13px;
+  line-height: 20px;
+}
+#guide-editor {
+  --guide-line: var(--dsw-alias-border-l2, var(--border));
+  --guide-ink: var(--dsw-alias-label-primary, var(--ink));
+  --guide-muted: var(--dsw-alias-label-secondary, var(--secondary));
+  --guide-surface: var(--dsw-alias-bg-base, var(--page));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--guide-ink);
+}
+#guide-editor .nc-guide-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+}
+#guide-editor label, #guide-editor .nc-guide-file {
+  display: block;
+  margin: 0;
+  font-weight: 500;
+  min-width: 0;
+}
+#guide-editor .nc-guide-file[hidden] { display: none; }
+#guide-editor .nc-guide-fields label { flex: 0 1 230px; }
+#guide-editor .nc-guide-file { flex: 1 1 140px; }
+.nc-guide-file span {
+  display: block;
+  margin-top: 6px;
+  font: 13px/36px var(--dsh-code-font-family, ui-monospace, monospace);
+  color: var(--guide-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nc-guide-instructions span { color: var(--guide-muted); font-size: 12px; font-weight: 400; margin-left: 4px; }
+#guide-editor select, #guide-editor textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 6px 0 0;
+  background: var(--guide-surface);
+  color: var(--guide-ink);
+  border: 1px solid var(--guide-line);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+#guide-editor select { height: 36px; padding: 0 10px; cursor: pointer; }
+#guide-editor textarea {
+  height: clamp(132px, min(43vh, 100vh - 336px), 340px);
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  resize: none;
+  overscroll-behavior: contain;
+  user-select: text;
+}
+#guide-editor :is(select,textarea):focus-visible {
+  outline: 2px solid var(--dsw-alias-link, var(--focus));
+  outline-offset: -2px;
+}
+#game-guide {
+  width: min(700px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+}
+#game-guide::backdrop { background: rgb(0 0 0 / .35); }
+#game-guide header { margin-bottom: 18px; }
+#game-guide footer { margin-top: 18px; flex-wrap: wrap; }
+@media (max-width: 540px) {
+  .nc-guide-footer [role="status"], #guide-editor .nc-guide-fields label { flex-basis: 100%; }
+  #guide-editor .nc-guide-file { display: flex; gap: 10px; white-space: nowrap; }
+  .nc-guide-file span { margin: 0; line-height: 20px; }
+  #guide-editor textarea { height: clamp(124px, 100vh - 394px, 310px); }
+}

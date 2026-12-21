@@ -126,13 +126,10 @@ h3 { margin: 2px 0 6px; }
 #issuer-notice:not(:empty) { margin: 0 0 12px; }
 
 #game-settings { margin-block:12px 20px }
-#game-settings textarea,#game-guide textarea { display:block; width:100%; font:inherit; padding:10px; resize:vertical; color:var(--ink); background:var(--page); border:1px solid var(--border); border-radius:8px }
+#game-settings textarea { display:block; width:100%; font:inherit; padding:10px; resize:vertical; color:var(--ink); background:var(--page); border:1px solid var(--border); border-radius:8px }
 #game-config { display:flex; flex-direction:column; gap:12px; margin-block:12px }
 #game-config[hidden],.mapping-row[hidden] { display:none }
 #game-summary,#game-preview { overflow-wrap:anywhere; white-space:pre-wrap; line-height:1.6 }
-#game-guide { max-width:min(640px,90vw); background:var(--card); color:var(--ink); padding:20px; border-radius:14px; border:1px solid var(--border) }
-#game-guide::backdrop { background:rgb(0 0 0 / .3) }
-#game-guide label { display:block; margin-block:12px }
 #game-map .mapping-row:not([hidden]) { display:grid; gap:6px; grid-template-columns:5em 1fr 1fr 4em; align-items:center; margin-block:10px }
 #game-service details { margin-top:12px }
 #game-config select,#game-settings label { min-width:0; max-width:100% }

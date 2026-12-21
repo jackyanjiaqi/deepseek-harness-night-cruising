@@ -104,8 +104,39 @@ async function writeManifest(info,raw,name){
   return {id:item.id}
 }
 
+const realtime='nc-realtime/v1'
+async function sdkProfile(info,task){
+  let config,engine,required=[]
+  if(info.kind==='npm'&&task){
+    config=JSON.parse(await readFile(info.file,'utf8')).ncRoom
+    if(!config||config.task!==task)return
+  }else if(info.kind==='node'&&basename(info.file)==='nc-room.cjs'){
+    try{config=JSON.parse(await readFile(await within(info.dir,'nc-room.json'),'utf8'))}
+    catch(error){
+      if(error.code==='entry-not-found')return
+      fail('invalid-engine-entry')
+    }
+    engine=config?.engine
+    if(!engine||!Number.isInteger(engine.capacity)||engine.capacity<1||engine.capacity>256||
+       (engine.stepHz!==undefined&&(!Number.isInteger(engine.stepHz)||engine.stepHz<1||engine.stepHz>120))||
+       !Array.isArray(engine.args??[])||(engine.args??[]).some(x=>typeof x!=='string'||x.includes('\0')))fail('invalid-engine-entry')
+    const executable=safe(engine.executable)
+    await within(info.dir,executable)
+    required=['nc-room.json','vendor/engine.cjs','vendor/host.cjs',executable]
+  }else return
+  if(config?.protocol!==realtime||!Array.isArray(config.resources)||!Array.isArray(config.sources)||!config.page)fail('invalid-resource')
+  if(engine&&[config.page,...config.resources].some(x=>required.includes(x)))fail('invalid-engine-entry')
+  return {page:config.page,resources:config.resources,sources:[...new Set([...required,...config.sources])],protocol:realtime,
+    ...(engine?{engineCommand:[engine.executable,...engine.args??[]].map(displayCommand)}:{})}
+}
+
 export async function plan(raw){
   const info=await inspectEntry(raw),{kind,summary,root,file}=info
+  const sdk=await sdkProfile(info,raw.task)
+  if(sdk){
+    raw={...raw,...sdk,tls:false,ready:'ready'}
+    info.summary.sdk=sdk
+  }
   if(kind==='static'&&raw.assetRoot)info.dir=await within(root,raw.assetRoot,true)
   const {dir}=info
   if(summary.fixed || (kind==='npm'&&!summary.tasks.find(t=>t.id===raw.task)?.candidate))fail('script-only')
@@ -113,7 +144,7 @@ export async function plan(raw){
   const resources=[...new Set([page,...(raw.resources||[])])].sort()
   if(!/\.html?$/i.test(page)||resources.length>128||resources.some(r=>!resource.test(safe(r))))fail('invalid-resource')
   const entry=safe(relative(root,file))
-  const spec={entry,page,resources,protocol:adapter,kind:service?'service':'static'}
+  const spec={entry,page,resources,protocol:sdk?realtime:adapter,kind:service?'service':'static'}
   if(!service)spec.assetRoot=relative(root,dir)||'.'
   if(service){
     const port=Number(raw.port)
@@ -149,7 +180,7 @@ export async function plan(raw){
     const bytes=await readFile(await within(dir,path))
     hashes[path]=sha(bytes)
   }
-  const game={kind:spec.kind,protocol:adapter,page,entry,mappingDigest:digest(spec)}
+  const game={kind:spec.kind,protocol:spec.protocol,page,entry,mappingDigest:digest(spec)}
   const buildDigest=digest({game,hashes,script:info.digest,runtime:service?process.versions.node:null})
   const preview=service?mapping(info,spec):null
   const revision=digest([root,buildDigest])
@@ -188,7 +219,7 @@ function request(spec,ca,token,path,body){
 function parse(bytes){
   try{return JSON.parse(bytes)}catch{fail('invalid-game-response')}
 }
-async function service(plan,temp){
+async function service(plan,temp,context){
   const {info,spec:p}=plan
   await ensureFree(p.port)
   const cert=join(temp,'cert.pem'),key=join(temp,'key.pem'),config=join(temp,'config.json')
@@ -201,7 +232,8 @@ async function service(plan,temp){
   const mapped=mapping(info,p,{cert,key,config})
   await writeFile(config,JSON.stringify(mapped.config),{mode:0o600})
   const token=randomBytes(32).toString('base64url')
-  const child=startProcess(mapped.argv,info.dir,mapped.env,JSON.stringify({token})+'\n')
+  const startup=p.protocol===realtime?{...context,protocol:realtime,token,build:plan.buildDigest}:{token}
+  const child=startProcess(mapped.argv,info.dir,mapped.env,JSON.stringify(startup)+'\n')
   async function fetch(path,body){
     if(child.ended)fail('process-exited')
     const r=await request(p,ca,token,path,body)
@@ -211,7 +243,9 @@ async function service(plan,temp){
   async function check(){
     await ownsPort(child,p.port)
     const value=parse(await fetch(p.ready))
-    if(value.protocol!==adapter||value.ready!==true)fail('invalid-game-response')
+    if(value.protocol!==p.protocol||value.ready!==true)fail('invalid-game-response')
+    if(p.protocol===realtime && (!Number.isInteger(value.capacity)||value.capacity<1||value.capacity>256||!Array.isArray(value.occupied)))fail('invalid-game-response')
+    return value
   }
   try{
     for(let i=0;i<100;i++){
@@ -222,12 +256,19 @@ async function service(plan,temp){
       if(res)break
       await wait(60)
     }
-    await check()
-    for(const path of new Set(['',p.ready,...p.resources,'action'])){
-      const r=await request(p,ca,null,path,path==='action'?{}:undefined)
+    const ready=await check()
+    for(const path of new Set(['',p.ready,...p.resources,'action',...(p.protocol===realtime?['live','trial']:[])])){
+      const r=await request(p,ca,null,path,['action','live','trial'].includes(path)?{}:undefined)
       if(![401,403].includes(r.status))fail('unprotected-origin')
     }
-    return {child,fetch,check,
+    const live=p.protocol===realtime?{capacity:ready.capacity,occupied:ready.occupied,
+      async trial(body){return parse(await fetch('trial',body))},
+      async update(players){
+        const state=parse(await fetch('live',{players}))
+        this.occupied=state.roster.map(p=>p.id)
+        return state
+      }}:null
+    return {child,fetch,check,live,
       get logs(){return child.output.replaceAll(token,'***').replaceAll(temp,'<临时目录>').replaceAll(info.dir,'<工作目录>')},
       async action(data){return parse(await fetch('action',data)).game}}
   }catch(e){await child.stop();throw e}
@@ -245,11 +286,16 @@ function bootstrap(){
     dispatchEvent(new CustomEvent('nc-state',{detail:table}))
   })
   window.addEventListener('click',e=>{gesture=e.isTrusted;setTimeout(()=>{gesture=false},0)},true)
+  const listeners=new Set()
+  channel.port1.onmessage=({data})=>{for(const fn of listeners)fn(data)}
   window.ncGame={
+    subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
+    input(sample){if(mode==='player-state'||(mode==='trial-state'&&table?.live))send({sample})},
+    requestFull(){send({pull:true})},
     play(input){
       if(!gesture||!table||!['trial-state','player-state'].includes(mode)||typeof input!=='string'||!input||input.length>256)return
       gesture=false
-      if(mode==='trial-state')parent.postMessage({type:'trial-play',input,version:table.version},'*')
+      if(mode==='trial-state'&&!table.live)parent.postMessage({type:'trial-play',input,version:table.version},'*')
       else send({input,version:table.version})
     }
   }
@@ -282,7 +328,7 @@ function bundle(p,files){
     .replace(/(<img\b[^>]*\bsrc=['"])([^'"]+)(['"])/gi,(_,a,path,b)=>a+data(path)+b)
   return Buffer.from('<!doctype html>'+head+body.replace(/<!doctype html>/i,''))
 }
-export async function launch(raw,revision){
+export async function launch(raw,revision,context={}){
   const selected=await plan(raw)
   if(selected.revision!==revision)fail('source-changed')
   const {spec:p,info,game,buildDigest}=selected
@@ -295,7 +341,7 @@ export async function launch(raw,revision){
     try{await server?.child.stop()}finally{unlock();await rm(temp,{recursive:true,force:true})}
   }
   try{
-    if(game.kind==='service')server=await service(selected,temp)
+    if(game.kind==='service')server=await service(selected,temp,context)
     const load=async path=>server?server.fetch(path):readFile(await within(info.dir,path))
     let size=0
     for(const path of p.resources){
@@ -312,7 +358,7 @@ export async function launch(raw,revision){
     }
     files.set('/',bundle(p,files))
     if((await plan(raw)).revision!==revision)fail('source-changed')
-    return {game,buildDigest,files,release,get logs(){return server?.logs||''},retain(){refs++;return this},child:server?.child,
+    return {game,buildDigest,files,live:server?.live,release,get logs(){return server?.logs||''},retain(){refs++;return this},child:server?.child,
       async check(){
         if(server){
           await server.check()
@@ -366,7 +412,7 @@ export async function gameCommand(client,op,body){
   if(op==='scan'){
     const info=await inspectEntry(body.raw)
     const scripts=await scriptsFor(info).catch(()=>null)
-    return {...info.summary,scripts:scripts?.map(({id,name,task})=>({id,name,task}))??null}
+    return {...info.summary,sdk:await sdkProfile(info,body.raw.task),scripts:scripts?.map(({id,name,task})=>({id,name,task}))??null}
   }
   if(op==='read-manifest')return manifestArgs(await inspectEntry(body.raw),body.raw.scriptId)
   if(op==='write-manifest')return writeManifest(await inspectEntry(body.raw),body.raw,body.name)

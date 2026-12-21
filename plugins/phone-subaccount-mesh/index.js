@@ -17,7 +17,9 @@ import { NetworkClient } from './src/network.js'
 export const name = 'phone-subaccount-mesh'
 export const inject = []
 const prefix = '/phone-subaccount-mesh'
-export const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/game-config.js',['game-config.js','text/javascript']],['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/ticket-status.js',['ticket-status.js','text/javascript']],['/style.css',['style.css','text/css']]])
+export const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/game-config.js',['game-config.js','text/javascript']],
+  ['/launch-guide.js',['launch-guide.js','text/javascript']],['/launch-guide.css',['launch-guide.css','text/css']],
+  ['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/ticket-status.js',['ticket-status.js','text/javascript']],['/style.css',['style.css','text/css']]])
 
 async function readJson(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw problem(415,'json-required')
@@ -334,7 +336,17 @@ export class Runtime {
     if(method==='POST' && ['/api/room-chat','/api/pretest-offers','/api/trial'].includes(route)){
       const room=client.room
       if(!room?.epoch || room.closed || body.epoch!==room.epoch || body.activityId!==room.activityId || body.devicePub!==client.id.devicePub)throw problem(409,'room-reconnected')
+      if(route==='/api/pretest-offers'&&room.source?.game.protocol==='nc-realtime/v1'){
+        if(body.roomId!==room.roomId||['buildDigest','manifestDigest'].some(k=>Object.hasOwn(body,k)&&body[k]!==room[k]))
+          throw problem(409,'room-deployment-mismatch')
+        // Bind to the validated device, activity and epoch above. The owner submits business terms only.
+        return client.offerPretest({...body,buildDigest:room.buildDigest,manifestDigest:room.manifestDigest})
+      }
       if(route==='/api/trial'){
+        if(room.source?.live){
+          const {reset,id,ready,input}=body
+          return room.source.live.trial({reset,id,ready,input})
+        }
         if(room.source){
           if(body.reset || !room.trial)room.trial={version:0,game:{}}
           const prior=room.trial
@@ -397,7 +409,7 @@ export function apply(ctx,options={}) {
           const room=runtime.clients.get(url.searchParams.get('account'))?.room
           if(!room?.epoch || room.epoch!==url.searchParams.get('epoch'))throw problem(409,'room-reconnected')
           const nonce=randomUUID()
-          res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts`)
+          res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-pointer-lock`)
           const html=room.source?room.files.get('/').toString().replaceAll('__NC_NONCE__',nonce):room.files.get('/').toString().replace('<title>', '<meta name="room-platform" content="'+(req.socket.encrypted?'https':'http')+'://'+new URL('http://'+req.headers.host).host+'"><title>')
             .replace('<link rel="stylesheet" href="/room.css">',()=>'<style nonce="'+nonce+'">'+room.files.get('/room.css')+'</style>')
             .replace(/<script type="module" src="(\/wire.js|\/room.js)"><\/script>/g,(_,file)=>'<script type="module" nonce="'+nonce+'" src="data:text/javascript;base64,'+room.files.get(file).toString('base64')+'"></script>')

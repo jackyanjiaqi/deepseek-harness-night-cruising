@@ -148,3 +148,47 @@ test('a crashed service releases the published listener and refuses to restart c
   await assert.rejects(client.openRoom('stars'),{code:'source-changed'})
   assert.equal(opens,1)
 })
+
+test('standalone nc-room.cjs uses the file-row pipeline without npm, pins and runs an external authority',async t=>{
+  const {execFileSync}=await import('node:child_process')
+  const {chmod}=await import('node:fs/promises')
+  const root=await mkdtemp(join(tmpdir(),'nc native room '))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const sdk=fileURLToPath(new URL('../sdk/',import.meta.url))
+  execFileSync(process.execPath,[join(sdk,'install.mjs'),root,'--engine'])
+  const executable='Game Authority'
+  const program=join(root,executable)
+  const config={protocol:'nc-realtime/v1',engine:{executable,args:['--nc-stdio'],capacity:4,stepHz:30},
+    page:'index.html',resources:['vendor/player.js'],sources:[]}
+  const manifest=join(root,'nc-room.json')
+  await writeFile(manifest,JSON.stringify(config))
+  await writeFile(join(root,'index.html'),'<!doctype html><script src="vendor/player.js"></script>')
+  await writeFile(program,`#!/usr/bin/env node
+    if(process.argv[2]!=='--nc-stdio')process.exit(1)
+    require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
+      const {v,seq,tick,roster}=JSON.parse(line)
+      const views=Object.fromEntries((roster||[]).map(p=>[p.id,{owner:p.id}]))
+      console.log(JSON.stringify({v,seq,tick,views,state:{tick}}))
+    })
+  `)
+  await chmod(program,0o700)
+  const raw={root,path:'nc-room.cjs',port:await port()}
+  const client={presence:true,id:{devicePub:'local'}}
+  const scan=await gameCommand(client,'scan',{devicePub:'local',raw})
+  assert.deepEqual(scan.sdk.engineCommand,[executable,'--nc-stdio'])
+  const p=await plan(raw)
+  assert.equal(p.game.protocol,config.protocol)
+  assert.equal(p.preview.argv[0],'node')
+  assert.ok(p.spec.sources.includes(executable))
+  const active=await launch(p.raw,p.revision)
+  try{
+    assert.deepEqual((await active.live.update([{id:'c',name:'Guest',ready:true}])).views[0].view,{owner:'c'})
+    assert.ok(!active.files.has('/'+executable))
+  }finally{await active.release()}
+  await writeFile(program,'changed')
+  await assert.rejects(launch(raw,p.revision),{code:'source-changed'})
+  await writeFile(manifest,JSON.stringify({...config,engine:{...config.engine,executable:'../outside'}}))
+  await assert.rejects(plan(raw),{code:'invalid-resource'})
+  await writeFile(manifest,JSON.stringify({...config,resources:[executable]}))
+  await assert.rejects(plan(raw),{code:'invalid-engine-entry'})
+})

@@ -1,3 +1,4 @@
+import {LiveHub} from '../sdk/hub.js'
 import {launch,readProfile,storeProfile} from './game-source.js'
 import https from 'node:https'
 import {readFile,mkdir,rename,writeFile,rm} from 'node:fs/promises'
@@ -130,7 +131,7 @@ export class GameRoom {
       if(options.move && this.client.room?.source){
         if(this.client.room.profile.revision!==profile.revision)throw problem(409,'source-changed')
         this.source=this.client.room.source.retain()
-      }else this.source=await launch(profile.raw,profile.revision)
+      }else this.source=await launch(profile.raw,profile.revision,{stateFile:this.checkpointPath().file+'.match',restore:!!saved})
       if(!this.alive()){await this.source.release();throw problem(409,'room-offline')}
       this.files=this.source.files
       this.buildDigest=this.source.buildDigest
@@ -170,6 +171,7 @@ export class GameRoom {
     this.version=version
     this.epoch=epoch
     Object.assign(this.table,table)
+    if(this.source?.live)this.live=new LiveHub(this,this.source)
     this.startTimers()
     await this.saveCheckpoint()
     if(this.profile)await storeProfile(this.client,{...this.profile,buildDigest:this.buildDigest,origin:this.origin,activityId:this.activityId,linked:true})
@@ -213,6 +215,7 @@ export class GameRoom {
     this.closed=true
     this.stopping=(async()=>{
       clearInterval(this.timer);clearInterval(this.heartbeat);this.timer=null;this.heartbeat=null
+      this.live?.close()
       await this.closeServer()
       await this.source?.release()
       for(const s of this.sessions.values())s.link?.close()
@@ -266,17 +269,22 @@ export class GameRoom {
       const check={pass,action:value.action==='play'?'play':action,...(s.visitId?{visitId:s.visitId}:{}),
         ...(value.action==='play'?{move:{card:value.card,version:value.version}}:{})}
       const validate=body=>this.client.api('/host/rooms/check',{...body,roomSig:this.identity.sign('room/check/v1',body)})
-      let {name,visitId,table,played}=await validate(check)
+      if(!entering && this.live && this.live.peers.get(s.live?.id)!==s.live)throw problem(403,'room-seat-unavailable')
+      const release=entering&&this.live?.reserve(s)
+      let validated
+      try{validated=await validate(check)}finally{if(release)release()}
+      let {name,visitId,table,played}=validated
       if(value.action==='interact'){
         if(!this.source)throw problem(400,'invalid-action')
         const {version,operationId,input,deviceSig}=value
         if(version===table.version){
           const result=await this.source.step(table,input)
           ;({table,played}=await validate({...check,action:'interact',move:{version,operationId,input,deviceSig,result}}))
+          if(played&&s.live&&input==='ready')s.live.ready=true
         }
       }
       if(this.closed || this.suspended || !this.client.presence)throw problem(409,'room-offline')
-      if(entering){s.pass=pass;s.visitId=visitId;s.until=pass.exp*1000}
+      if(entering){s.pass=pass;s.visitId=visitId;s.until=pass.exp*1000;this.live?.admit(s,validated,validate)}
       if(table && table.version>this.table.version){Object.assign(this.table,table);await this.saveCheckpoint()}
       if(value.action==='preload-key')return seal(s.key,f.nonce,f.seq,'room',{key:this.cacheKey.toString('base64url')})
       if(value.action==='asset'){
@@ -289,7 +297,8 @@ export class GameRoom {
       else if(value.action==='play' && !played)error='请按从小到大的顺序出牌，查看最新桌面后再试。'
       else if(value.action==='signal'){
         if(carrier!=='https'||!rtcAvailable)throw problem(409,'webrtc-unavailable')
-        if(!s.link || s.link.closed){
+        if(this.live)this.live.signal(s,value.packets)
+        else if(!s.link || s.link.closed){
           s.signals=[]
           s.link=new DirectLink('room-'+f.nonce,this.client.iceServers||[],packet=>s.signals.push(packet),async raw=>{
             try{
@@ -300,9 +309,9 @@ export class GameRoom {
             }catch{s.link?.close()}
           },'ticket-room-v1')
         }
-        for(const packet of value.packets||[])s.link.apply(packet)
+        if(!this.live)for(const packet of value.packets||[])s.link.apply(packet)
       }else if(!['enter','read','chat','play','interact'].includes(value.action))throw problem(400,'invalid-action')
-      return seal(s.key,f.nonce,f.seq,'room',{...(entering?{manifest:this.manifest,visitId:s.visitId}:{}),name,carrier,chats:this.chats,game:this.table.game,cards:this.table.cards,version:this.table.version,
+      return seal(s.key,f.nonce,f.seq,'room',{...(entering?{manifest:this.manifest,visitId:s.visitId}:{}),...(this.live?{live:true,played}:{}),name,carrier,chats:this.chats,game:this.table.game,cards:this.table.cards,version:this.table.version,
         rtc:rtcAvailable,signals:value.action==='signal'?s.signals.splice(0):[],error})
     }finally{s.busy=false}
   }

@@ -30,6 +30,7 @@ export const messages = {
   'preview-conflict':'请先停止与游戏目录重叠的普通脚本或文档服务。',
   'local-owner-required':'请从本机 DSH 打开发布面板。',
   'select-entry':'请填写工作区的绝对路径和入口文件。',
+  'invalid-engine-entry':'请检查 nc-room.json 中的引擎程序、参数、席位数和资源清单。服务端程序不能作为玩家资源。',
   'invalid-package':'无法解析 package.json 的 scripts。',
   'entry-not-found':'找不到入口或指定的依赖文件。',
   'entry-outside-root':'文件越界或包含符号链接。',

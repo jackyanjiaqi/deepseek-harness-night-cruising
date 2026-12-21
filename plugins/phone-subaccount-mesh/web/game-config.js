@@ -1,3 +1,4 @@
+import {mountGuideEditor} from './launch-guide.js'
 import {el,feedback} from './panel.js'
 const node=k=>el('game-'+k),value=k=>node(k).value.trim()
 const lines=k=>value(k).split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
@@ -65,7 +66,7 @@ function input(){
     forwarding:readLayers(),args:lines('args'),sources:lines('sources')}
 }
 function describe(s){
-  node('summary').textContent=[s.kind+' · '+value('path')+(s.hint?' 第 '+s.hint+' 行':''),
+  node('summary').textContent=[s.sdk?'实时多人 SDK · 自动读取资源清单':'',s.sdk?.engineCommand?'引擎进程 '+JSON.stringify(s.sdk.engineCommand):'',s.kind+' · '+value('path')+(s.hint?' 第 '+s.hint+' 行':''),
     s.fixed?'固定监听，仅允许脚本启动':s.port?'候选端口 '+s.port:'',
     s.envPort?'发现 PORT 环境变量':'',s.manual?'需要手动核对参数穿透':s.count?'转发 '+s.count+' 层 --':'',
     ...(s.steps||[]).flatMap(item=>item.commands)].filter(Boolean).join(' · ')
@@ -107,6 +108,10 @@ export function configureGame(api,context){
     if(task)set('task',task)
     const detail=value('task')?await call('scan',{raw:input()}):s
     if(!selected){
+      if(detail.sdk){
+        set('page',detail.sdk.page);set('resources',detail.sdk.resources.join('\n'))
+        set('sources',detail.sdk.sources.join('\n'));set('tls','');set('ready','ready');render()
+      }
       if(detail.port)set('port',detail.port)
       if(detail.envPort){set('mode-port','env');node('mode-port').onchange()}
     }
@@ -124,6 +129,7 @@ export function configureGame(api,context){
     if(JSON.stringify(input())!==JSON.stringify(raw))throw Error('入口已变化，请重新检测。')
     if(kindOf(result.summary.kind)!==value('kind'))throw Error('入口类型不匹配，请点击检测入口。')
     describe(result.summary)
+    if(result.game.protocol==='nc-realtime/v1'&&raw.tls)throw Error('SDK 本机进程仅使用回环 HTTP，房间对外仍由插件提供 HTTPS。')
     const url=result.preview?(raw.tls?'https':'http')+'://127.0.0.1:'+raw.port+'/'+result.game.page:'静态入口 '+result.game.page
     node('preview').textContent=[url,...(result.preview?[JSON.stringify(result.preview.argv),JSON.stringify(result.preview.env)]:[]),
       '构建 '+result.buildDigest,selected&&result.revision!==selected.revision?'构建或参数已改变，请使用新的房间 ID。':''].filter(Boolean).join('\n')
@@ -155,10 +161,6 @@ export function configureGame(api,context){
   }
   async function consume(){
     if(!selection)return
-    if(selection.guide){
-      const {kind,path,task}=selection;selection=null
-      guide(/\.py$/i.test(path)?'python':/\.(?:sh|bash|zsh)$/i.test(path)?'shell':kindOf(kind),path,task);return
-    }
     if(!active||loading)return
     const s=selection,actor=owner;selection=null
     if(active.room){el('live-room').scrollIntoView();feedback('result','当前身份已在发布，已保留运行中的房间。');return}
@@ -299,38 +301,16 @@ export function configureGame(api,context){
 }
 
 const dialog=node('guide')
-function guide(kind,path,task){
-  if(kind)setGuide(kind)
-  function setGuide(k){el('guide-kind').value=k}
-  const k=el('guide-kind').value
-  const intro={
-    npm:'检查 '+(path||'package.json')+' 的 scripts，追踪 '+(task||'dev')+' 及 pre/post 和嵌套 npm run。保留原任务，必要时新增 serve:game。用 npm run serve:game -- --host 127.0.0.1 --port 8101 验证，每层检查 -- 参数实际穿透。',
-    script:'检查 '+(path||'server.mjs')+' 的参数解析，用 node server.mjs --host 127.0.0.1 --port 8101 验证。保留现有开发入口。',
-    shell:'检查 '+(path||'start.sh')+' 的解释器和位置参数，使用 exec 和 "$@" 原样转交参数及标准输入。请验证 PORT=8101 生效。',
-    python:'检查 '+(path||'app.py')+' 的参数约定。用 python3 app.py --host 127.0.0.1 --port 8101 验证，或明确程序的环境变量、参数顺序。',
-    static:'请说明构建命令、静态输出目录、首页 '+(path||'index.html')+' 和同目录相对资源清单。使用打包后的本地脚本和样式，不访问网络。'
-  }[k]
-  el('guide-text').value=['请帮当前游戏项目接入 DSH 子账号签票房间。',intro,
-    k==='static'?'静态模式由插件记录最近一次输入和次数（game.last 和 game.count）。':
-    '只监听指定的回环地址和端口，冲突时退出。HTTPS 从 --cert 和 --key 读取插件独立的临时证书。不要使用房间私钥。读取 stdin 的一行 JSON {token}，所有请求必须验证 Authorization 的 Bearer 凭据，缺少或错误一律 403。GET /ready 返回 {"ready":true,"protocol":"nc-web/v1"}。只提供游戏首页和清单资源。POST /action 接收 {version,game,input}，无副作用地计算并返回 {game}，状态为简单 JSON 对象。',
-    '游戏在隔离页面运行。在真实点击中调用 window.ncGame.play("动作")，监听 nc-state 事件，从 event.detail.game 和 version 渲染。禁止依赖外站、动态加载和直接网络连接。参照子账号插件 examples/star。',
-    '请实际验证后列出签票页要填的根目录、入口、任务、参数映射、依赖、就绪路径和资源清单。只改游戏项目，不代我发布或签票。'].join('\n\n')
-  el('guide-status').textContent=''
-  if(!dialog.open)dialog.showModal()
+el('guide-button').onclick=()=>{
+  const choice={kind:value('kind'),path:value('path'),task:value('task')}
+  if(window!==parent && document.documentElement.classList.contains('ticket-panel')){
+    parent.postMessage({type:'nc-open-guide',choice},location.origin)
+    return
+  }
+  const status=message=>{el('guide-status').textContent=message||'复制后粘贴到 DSH 会话输入框。'}
+  status('')
+  const editor=mountGuideEditor(el('guide-editor'),choice,status)
+  el('guide-copy').onclick=()=>editor.copy()
+  dialog.showModal()
 }
-el('guide-kind').onchange=()=>guide()
-el('guide-button').onclick=()=>guide(value('kind')==='cards'?'npm':value('kind')||'npm',value('path'),value('task'))
 el('guide-close').onclick=()=>dialog.close()
-el('guide-copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(el('guide-text').value);el('guide-status').textContent='已复制。'}
-  catch{el('guide-text').select();el('guide-status').textContent='请按系统复制快捷键。'}
-}
-el('guide-insert').onclick=()=>{
-  if(parent===window){el('guide-status').textContent='独立页面没有当前会话，请复制后粘贴。';return}
-  parent.postMessage({type:'nc-insert-guide',text:el('guide-text').value},location.origin)
-}
-addEventListener('message',e=>{
-  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='nc-insert-result')return
-  if(e.data.ok)dialog.close()
-  else el('guide-status').textContent='当前会话输入框不可用，请使用复制。'
-})

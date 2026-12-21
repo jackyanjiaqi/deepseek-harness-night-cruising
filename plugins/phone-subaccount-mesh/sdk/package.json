@@ -1,0 +1,27 @@
+{
+  "name": "@night-cruising/room-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./host.cjs",
+  "exports": {
+    ".": "./host.cjs",
+    "./engine": "./engine.cjs",
+    "./player": "./player.js"
+  },
+  "files": [
+    "host.cjs",
+    "engine.cjs",
+    "nc-room.cjs",
+    "player.js",
+    "install.mjs",
+    "check-engine.mjs",
+    "example-engine.py",
+    "PROTOCOL.md",
+    "ENGINES.md",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

@@ -63,6 +63,27 @@ function showDelivery(){
   offerForm.elements.holderSubId.required=named
   offerForm.querySelector('button').textContent=named?'签署零元预验邀请':delivery==='free-board'?'签发并发布免费门票':'签发领取码'
 }
+function sdkRoom(){return currentRoom?.game?.protocol==='nc-realtime/v1'}
+function syncTicketBinding(){
+  const automatic=sdkRoom()
+  const f=offerForm.elements
+  for(const key of ['buildDigest','manifestDigest']){
+    f[key].disabled=automatic
+    f[key].closest('label').hidden=automatic
+    if(automatic)f[key].value=''
+  }
+  if(automatic){
+    if(!draftEpoch)draftEpoch=currentRoom.epoch
+    f.roomId.value=currentRoom.roomId
+  }
+  const stale=automatic&&draftEpoch!==currentRoom.epoch
+  el('use-room').hidden=automatic&&!stale
+  el('use-room').textContent=stale?'确认使用恢复后的房间':'用本场证书和摘要签票'
+  el('room-pin').hidden=automatic
+  el('sdk-binding').hidden=!automatic
+  el('sdk-binding').textContent=stale?'房间连接已更新。先查询上一笔签发结果，再确认要使用的房间。':
+    automatic?'已关联本场。签票时自动核对证书、构建和资源。':''
+}
 function issueSummary(){
   const f=offerForm.elements
   el('issue-summary').textContent=[issuer?.displayName||account(),site?.platform,
@@ -124,6 +145,7 @@ async function refresh(){
     loadDraft(key);issueTicket.dataset.account=a?.subId||'';issueTicket.open=true
     setTicketPermission('正在查询签票资格…')
   }
+  syncTicketBinding()
   const cards=el('account-cards')
   cards.replaceChildren(...state.accounts.map(item=>{
     const card=document.createElement('button'),info=profiles.get(state.platform+'/'+item.subId)
@@ -160,9 +182,13 @@ async function refresh(){
     el('room-listener').textContent='监听地址 '+(currentRoom.bind||'')+' · 端口 '+(currentRoom.listenPort||'')+' · 票面版本 '+currentRoom.version
     el('room-digests').textContent='构建 SHA-256 · '+currentRoom.buildDigest+'\n资源清单 SHA-256 · '+currentRoom.manifestDigest
     el('room-pin').textContent='证书 SHA-256 · '+currentRoom.certHash
+    if(sdkRoom())el('room-digests').textContent+='\n'+el('room-pin').textContent
     el('room-chats').replaceChildren(...currentRoom.chats.map(m=>{const li=document.createElement('li');li.textContent=m.name+' · '+m.message;return li}))
   }
-  if(!currentRoom)el('live-frame').removeAttribute('src')
+  if(!currentRoom){
+    if(trialContext)resetPreview(null)
+    el('live-frame').removeAttribute('src')
+  }
   issueSummary()
   flow.inert=false
   if(!a?.online)return
@@ -201,8 +227,10 @@ bind('close-room','click',async()=>{if(!confirm('中断直播将使持票玩家�
 bind('room-chat','submit',async()=>{const where=context(),message=el('room-chat').elements.message.value;await api('room-chat',{...where,message});if(where.account===account()&&where.epoch===currentRoom?.epoch&&el('room-chat').elements.message.value===message)el('room-chat').reset()})
 el('use-room').onclick=()=>{
   if(!currentRoom)return
+  if(requests.has(subjectKey))return
+  if(sdkRoom()&&grantId&&!confirm('上一笔签发可能已经完成，请先查询结果。确认另行准备一张新票？'))return
   for(const k of ['roomId','buildDigest','manifestDigest'])offerForm.elements[k].value=currentRoom[k]
-  grantId=undefined;draftEpoch=currentRoom.epoch;clearTicketOutput();el('issue-ticket').open=true;offerForm.elements.label.focus()
+  grantId=undefined;draftEpoch=currentRoom.epoch;syncTicketBinding();clearTicketOutput();el('issue-ticket').open=true;offerForm.elements.label.focus()
 }
 offerForm.addEventListener('input',()=>{grantId=undefined;clearTicketOutput();issueSummary()})
 offerForm.addEventListener('submit',async event=>{
@@ -218,6 +246,10 @@ offerForm.addEventListener('submit',async event=>{
   const start=Math.floor(Date.parse(f.start)/1000),end=Math.floor(Date.parse(f.end)/1000)
   if(end<=start || end<=Date.now()/1000){
     feedback('issue-result','结束时间须晚于开场时间和当前时间。',true)
+    return
+  }
+  if(!grantId&&sdkRoom()&&draftEpoch!==currentRoom.epoch){
+    feedback('issue-result','房间已重连，请先确认使用恢复后的房间。',true)
     return
   }
   const retrying=!!grantId
@@ -238,7 +270,7 @@ offerForm.addEventListener('submit',async event=>{
         if(outcome?.result)r=outcome.result
       }
     }
-    if(!r && (!where.epoch || preparedEpoch && preparedEpoch!==where.epoch))throw Error('房间已重连，请刷新后点击「用本场证书和摘要签票」。')
+    if(!r && (!where.epoch || preparedEpoch && preparedEpoch!==where.epoch))throw Error(sdkRoom()?'房间已重连，请先确认使用恢复后的房间。':'房间已重连，请刷新后点击「用本场证书和摘要签票」。')
     if(key===subjectKey && submittedGrant===grantId)draftEpoch=where.epoch
     if(!r)r=await request('pretest-offers',{
       ...where,...f,holderSubId:f.holderSubId?.trim(),grantId:submittedGrant,notBefore:start,notAfter:end
@@ -246,7 +278,7 @@ offerForm.addEventListener('submit',async event=>{
     const result=r.collected?'已签发、已领取':r.mode==='free-board'?'已发布至布告板':r.mode==='bearer-ticket'?'已签发领取码':'已邀请 '+f.holderSubId+'，可在「定向邀请」接受'
     writeDraft(key,{values:{},result,code:r.claimCode})
     if(key===subjectKey && issuer===account() && submittedGrant===grantId){
-      offerForm.reset();showDelivery();grantId=undefined;clearTicketOutput();feedback('issue-result',result)
+      offerForm.reset();showDelivery();grantId=undefined;syncTicketBinding();clearTicketOutput();feedback('issue-result',result)
       if(r.claimCode){el('ticket-code').value=r.claimCode;el('ticket-code-output').hidden=false}
     }
   }catch(err){
@@ -263,7 +295,43 @@ el('query-issue').onclick=async()=>{
     feedback('issue-result',queryText(found))
   }catch(error){if(key===subjectKey)feedback('issue-result',error.message,true)}
 }
+// The frame receives only its own trial view. It never receives an authenticated request port.
+let trialPort
+function realtimeTrial(frame,where,port){
+  if(!port||trialPort)return
+  trialPort=port
+  let ready=false,input,id,sampled=0,roster
+  const active=()=>trialPort===port&&trialContext===where&&where.account===account()&&where.epoch===currentRoom?.epoch
+  port.onmessage=({data})=>{
+    if(!active())return
+    if(data?.input==='ready')ready=true
+    if(data?.sample){input=data.sample;sampled=performance.now()}
+  }
+  async function poll(){
+    if(!active())return
+    try{
+      const state=await api('trial',{...where,reset:!id,id,ready,input:performance.now()-sampled<250?input:null})
+      if(!active())return
+      if(!id){
+        id=state.id
+        frame.contentWindow.postMessage({type:'trial-state',state:{live:true,version:0,game:{}}},'*')
+        port.postMessage({t:'status',phase:'connected'})
+      }
+      const next=JSON.stringify(state.roster)
+      if(next!==roster){
+        roster=next
+        port.postMessage({t:'roster',id:'trial',players:state.roster})
+      }
+      if(state.view)port.postMessage({t:'state',view:state.view,match:state.match,tick:state.tick,full:true})
+      setTimeout(poll,50)
+    }catch(err){
+      if(active())feedback('result','独立试玩已停止。'+err.message,true)
+    }
+  }
+  void poll()
+}
 function resetPreview(where){
+  trialPort?.close();trialPort=null
   trialContext=where
   const old=el('live-frame'),fresh=old.cloneNode(false)
   fresh.removeAttribute('src')
@@ -282,6 +350,10 @@ addEventListener('message',async e=>{
   if(!currentRoom || e.source!==frame.contentWindow || e.origin!=='null')return
   if(!where){if(e.data?.type==='room-ready')updateLiveFrame();return}
   if(where.epoch!==currentRoom.epoch || where.account!==account())return
+  if(currentRoom.game?.protocol==='nc-realtime/v1'){
+    if(e.data?.type==='nc-controls')realtimeTrial(frame,where,e.ports[0])
+    return
+  }
   if(!['room-ready','trial-play'].includes(e.data?.type))return
   try{
     const state=await api('trial',{...where,...(e.data.type==='room-ready'?{reset:true}:{card:e.data.card,input:e.data.input,version:e.data.version})})

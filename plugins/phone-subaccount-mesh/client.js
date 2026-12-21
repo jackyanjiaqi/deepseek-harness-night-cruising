@@ -1,7 +1,8 @@
 window.__ModuleLoader__.load({
   id: 'dsh-phone-subaccount-mesh',
   factory(require) {
-    const {createElement: h, useEffect, useRef, useSyncExternalStore} = require('react')
+    const {createElement: h, useEffect, useRef, useState, useSyncExternalStore} = require('react')
+    const {Modal, Button} = require('@deepseek-ai/dsh-client-ui-primitives')
     const namespace = 'phoneSubaccountMesh'
     const primaryPanel = 'account-mesh'
     const panelId = 'phone-subaccount-tickets'
@@ -28,6 +29,70 @@ window.__ModuleLoader__.load({
 
         let openDeviceSettings=false
         let previousPanel=null,ticketFrame,pendingEntry
+
+        // Guide requests belong to the shell, never to the ticket panel's pending room launch.
+        const currentInput=()=>ctx.get('uiSession')?.adapter?.current?.getSnapshot?.()?.props?.inputActions
+        const guideListeners=new Set()
+        let guideRequest=null
+        function setGuide(request){
+          guideRequest=request
+          for(const listener of guideListeners)listener()
+        }
+        function subscribeGuide(listener){
+          guideListeners.add(listener)
+          return ()=>guideListeners.delete(listener)
+        }
+        function openGuide(choice,fromTickets=false){
+          if(guideRequest)return
+          const actions=currentInput()
+          const span=actions?.captureInsertion?.()
+          setGuide({choice,fromTickets,actions,span})
+        }
+        function GuideDialog({request}){
+          const root=useRef(null),editor=useRef(null)
+          const [status,notify]=useState('')
+          const [ready,setReady]=useState(false)
+          const {actions,span,choice,fromTickets}=request
+          useEffect(()=>{
+            let disposed=false
+            import(page+'launch-guide.js').then(({mountGuideEditor})=>{
+              if(disposed)return
+              editor.current=mountGuideEditor(root.current,choice,notify)
+              setReady(true)
+            }).catch(()=>{if(!disposed)notify('指南加载失败，请关闭后重试。')})
+            return ()=>{disposed=true;editor.current=null}
+          },[])
+          function insert(){
+            if(guideRequest!==request||!editor.current)return
+            const text=editor.current.text
+            if(!text.trim())return notify('请先填写指引。')
+            // The input facade is session-specific. Its revision check also protects later edits.
+            if(!span||currentInput()!==actions)return notify('会话已切换，请复制指引或重新打开。')
+            const insertion={...span,start:span.end}
+            if(!actions.insertText((span.end?'\n':'')+text,insertion)){
+              notify('草稿已更改或暂时无法编辑，请复制指引。')
+              return
+            }
+            setGuide(null)
+            if(fromTickets)layout()?.selectPanel(null)
+          }
+          const hint=!ready?'正在加载指南…':span?'只填入当前会话，不会自动发送。':'当前没有可用的会话输入框，请复制指引。'
+          return h(Modal,{
+            open:true,title:'启动指南',closeLabel:'关闭',onClose:()=>setGuide(null),
+            className:'nc-guide-modal',contentClassName:'nc-guide-content',
+            footer:h('div',{className:'nc-guide-footer'},
+              h('span',{role:'status',id:'guide-status'},status||hint),
+              h(Button,{id:'guide-copy',variant:'outline',disabled:!ready,onClick:()=>editor.current.copy()},'复制'),
+              h(Button,{id:'guide-insert',variant:'primary',disabled:!ready||!span,onClick:insert},'填入输入框'))
+          },h('div',{ref:root,id:'guide-editor'}))
+        }
+        function GuideOverlay(){
+          const request=useSyncExternalStore(subscribeGuide,()=>guideRequest,()=>null)
+          return request?h(GuideDialog,{request}):null
+        }
+        ctx.slots.inject('shell.overlay',()=>ctx.slots.register({
+          name:'shell.overlay',id:'phone-subaccount-launch-guide',locale:namespace
+        },GuideOverlay))
         function deliver(){
           if(ticketFrame?.contentDocument?.readyState!=='complete'||!pendingEntry)return
           ticketFrame.contentWindow.postMessage({type:'nc-select-game',choice:pendingEntry},location.origin)
@@ -37,18 +102,26 @@ window.__ModuleLoader__.load({
           let disposed=false
           const bridge={
             open(choice){
-              if(disposed || !ctx.slots.entriesOfSlot?.('main')?.some(entry=>entry.options.key===panelId))return
+              if(disposed)return
+              if(choice.guide===true)return openGuide(choice)
+              if(!ctx.slots.entriesOfSlot?.('main')?.some(entry=>entry.options.key===panelId))return
               pendingEntry=choice
               layout()?.selectPanel(panelId)
               deliver()
             }
           }
+          const styles=document.createElement('link')
+          styles.rel='stylesheet'
+          styles.href=page+'launch-guide.css'
+          document.head.append(styles)
           fetch(page+'api/ticket-state',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(state=>{
             if(!disposed && state?.gameProtocol==='nc-web/v1' && typeof layout()?.selectPanel==='function')window.ncTicketGames=bridge
           }).catch(()=>{})
           return ()=>{
             disposed=true
             if(window.ncTicketGames===bridge)delete window.ncTicketGames
+            styles.remove()
+            setGuide(null)
             pendingEntry=null
           }
         })
@@ -104,12 +177,8 @@ window.__ModuleLoader__.load({
             themeObserver.observe(document.documentElement, {attributes:true})
             function navigate(event){
               if(event.source!==frame.contentWindow || event.origin!==location.origin)return
-              if(ticketPanel&&event.data?.type==='nc-insert-guide'&&typeof event.data.text==='string'){
-                const actions=ctx.get('uiSession')?.adapter?.current?.getSnapshot?.()?.props?.inputActions
-                let ok=false
-                try{ok=!!actions?.insertText(event.data.text,actions.captureInsertion())}catch{}
-                frame.contentWindow.postMessage({type:'nc-insert-result',ok},location.origin)
-                if(ok)layout()?.selectPanel(null)
+              if(ticketPanel&&event.data?.type==='nc-open-guide'){
+                openGuide(event.data.choice,true)
                 return
               }
               if(event.data==='subaccount-open-device-settings' && ticketPanel){
