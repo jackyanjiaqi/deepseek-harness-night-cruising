@@ -159,6 +159,54 @@ describe('deriveUnifiedTree — single-line chain collapse', () => {
     expect(inner.isWorkspace).toBe(true)
     expect(inner.chain.map(level => level.name)).toEqual(['b'])
   })
+
+  it('does not collapse a directory whose own listing has not loaded', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [],
+      registry: registry(['/plugins']),
+      entriesByPath: new Map([
+        ['/plugins', [entry('/plugins/account-mesh'), entry('/plugins/doc-server')]],
+        ['/plugins/account-mesh/.tmp/apply', [
+          entry('/plugins/account-mesh/.tmp/apply/home'),
+          entry('/plugins/account-mesh/.tmp/apply/night-home'),
+        ]],
+      ]),
+    }))
+    // account-mesh and .tmp have no loaded listing, so they keep their own
+    // rows instead of being folded into `account-mesh/.tmp/apply`.
+    const plugins = tree[0]!
+    expect(plugins.path).toBe('/plugins')
+    const account = plugins.children.find(child => child.path === '/plugins/account-mesh')!
+    expect(account.chain.map(level => level.name)).toEqual(['account-mesh'])
+    const tmp = account.children.find(child => child.path === '/plugins/account-mesh/.tmp')!
+    expect(tmp.chain.map(level => level.name)).toEqual(['.tmp'])
+    expect(tmp.children[0]!.path).toBe('/plugins/account-mesh/.tmp/apply')
+    expect(tmp.children[0]!.chain.map(level => level.name)).toEqual(['apply'])
+  })
+
+  it('keeps a loaded branchless child chain collapsed under an unloaded parent', () => {
+    const tree = deriveUnifiedTree(input({
+      workspaces: [],
+      registry: registry(['/plugins']),
+      entriesByPath: new Map([
+        ['/plugins', [entry('/plugins/account-mesh'), entry('/plugins/doc-server')]],
+        ['/plugins/account-mesh/.tmp', [entry('/plugins/account-mesh/.tmp/apply')]],
+        ['/plugins/account-mesh/.tmp/apply', [
+          entry('/plugins/account-mesh/.tmp/apply/home'),
+          entry('/plugins/account-mesh/.tmp/apply/night-home'),
+        ]],
+      ]),
+    }))
+    const plugins = tree[0]!
+    const account = plugins.children.find(child => child.path === '/plugins/account-mesh')!
+    expect(account.chain.map(level => level.name)).toEqual(['account-mesh'])
+    const chain = account.children.find(child => child.path === '/plugins/account-mesh/.tmp/apply')!
+    expect(chain.chain.map(level => level.name)).toEqual(['.tmp', 'apply'])
+    expect(chain.children.map(child => child.path)).toEqual([
+      '/plugins/account-mesh/.tmp/apply/home',
+      '/plugins/account-mesh/.tmp/apply/night-home',
+    ])
+  })
 })
 
 describe('deriveUnifiedTree — filesystem filter', () => {

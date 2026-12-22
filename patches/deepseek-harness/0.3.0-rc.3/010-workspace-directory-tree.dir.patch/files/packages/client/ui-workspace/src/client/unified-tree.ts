@@ -282,6 +282,10 @@ export function deriveUnifiedTree(input: UnifiedTreeInput): UnifiedTreeNode[] {
     const levels: RawNode[] = []
     let cursor = node
     for (;;) {
+      // A directory whose own listing has not loaded is unknown, not
+      // branchless: folding it into a chain would absorb a parent row and
+      // hide its real children. Only collapse levels we have listed.
+      if (!input.entriesByPath.has(cursor.path)) break
       const kids = childrenOf.get(cursor.path) ?? []
       if (kids.length !== 1) break
       const only = kids[0]!
