@@ -134,6 +134,7 @@ export function createElectronBuilderConfig(
     artifactName: `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
     directories: { output: output.directory },
     asar: true,
+    allowMissingDependencies: false,
     electronDist: buildPaths.electron,
     electronFuses: { runAsNode: true },
     beforeBuild: async () => {
@@ -202,6 +203,12 @@ export function createElectronBuilderConfig(
       writeUpdateInfo: false,
     },
     beforePack: async context => {
+      // pnpm 11 list reports flat paths for some transitive dependencies in a
+      // global virtual store. Use app-builder-lib 26.17's filesystem collector
+      // so it follows the real workspace links and preserves nested versions.
+      if (env.PNPM_CONFIG_VIRTUAL_STORE_TYPE === 'global') {
+        context.packager.info.getPackageManager = async () => 'traversal'
+      }
       await verifySharedTextureAddons(fileURLToPath(new URL('..', import.meta.url)), { platform: resolvedPlatform, arch: resolvedArch })
       const office = await officePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
       const patterns = office.map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)

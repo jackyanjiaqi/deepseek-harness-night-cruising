@@ -1,0 +1,57 @@
+diff --git a/apps/desktop/scripts/prepare-dsh.ts b/apps/desktop/scripts/prepare-dsh.ts
+index f1acddb8a8..4ca44e3e52 100644
+--- a/apps/desktop/scripts/prepare-dsh.ts
++++ b/apps/desktop/scripts/prepare-dsh.ts
+@@ -6,7 +6,7 @@
+ import { createHash } from 'node:crypto'
+ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+ import { tmpdir } from 'node:os'
+-import { delimiter, join, relative, resolve } from 'node:path'
++import { delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+ import { desktopNodeEnvironment } from '../src/node-environment.ts'
+ import { createRuntimeProjectMetadata } from '../src/project-manager.ts'
+ import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
+@@ -43,8 +43,13 @@
+ const APP_ROOT = resolve(import.meta.dirname, '..')
+ const BUILD_PATHS = resolveDesktopTargetBuildPaths()
+ const DSH_OUTPUT_ROOT = BUILD_PATHS.dsh
++const STORE_ROOT = process.env.DSH_DESKTOP_PNPM_STORE_DIR ?? BUILD_PATHS.pnpmStore
++if (!isAbsolute(STORE_ROOT) || STORE_ROOT.includes('\0')) {
++  throw new Error('desktop runtime: DSH_DESKTOP_PNPM_STORE_DIR must be a nonempty absolute directory')
++}
++// Keep registry metadata across builds while the temporary pnpm config and state stay isolated.
++const PNPM_CACHE = join(dirname(BUILD_PATHS.pnpmStore), 'pnpm-cache')
+ const BUILD_ROOT = mkdtempSync(join(tmpdir(), 'dsh-desktop-runtime-'))
+-const STORE_ROOT = BUILD_PATHS.pnpmStore
+ const RUNTIME_ROOT = BUILD_PATHS.runtime
+ const PNPM_BUILD_STATE = BUILD_PATHS.dshPnpm
+ const PACKAGE_SET_ROOT = BUILD_PATHS.packageSet
+@@ -87,11 +92,13 @@
+       PNPM,
+       `--config.registry=${registry}`,
+       `--config.store-dir=${STORE_ROOT}`,
++      `--config.cache-dir=${PNPM_CACHE}`,
+       '--config.verify-store-integrity=true',
+       '--config.package-import-method=copy',
+       '--config.enable-global-virtual-store=false',
+       `--config.userconfig=${userConfig}`,
+       command,
++      '--prefer-offline',
+       ...commandArgs,
+     ], {
+       cwd: BUILD_ROOT,
+diff --git a/apps/desktop/tests/prepare-runtime-patches.spec.ts b/apps/desktop/tests/prepare-runtime-patches.spec.ts
+--- a/apps/desktop/tests/prepare-runtime-patches.spec.ts
++++ b/apps/desktop/tests/prepare-runtime-patches.spec.ts
+@@ -42,7 +42,10 @@
+   const repository = resolve(import.meta.dirname, '../../..')
+   const before = readFileSync(join(repository, 'pnpm-lock.yaml'))
+   const plan = prepareRuntimePatches(project, repository)
+-  expect(plan.patches.map(entry => entry.spec)).toEqual(['@earendil-works/pi-ai@1.9.0', 'node-pty@1.2.0-beta.15'])
++  expect(plan.patches.map(entry => entry.spec)).toEqual([
++    '@anthropic-ai/sdk@0.129.0', 'openai@7.59.0',
++    '@earendil-works/pi-ai@1.9.0', 'node-pty@1.2.0-beta.15',
++  ])
+   expect(plan.workspaceOnly).toHaveLength(10)
+   expect(plan.workspaceOnly).toContain('@botiverse/oar')
+   expect(plan.workspaceOnly).toContain('lexical')

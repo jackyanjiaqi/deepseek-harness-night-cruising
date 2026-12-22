@@ -47,6 +47,10 @@ export function desktopTargetBuildPaths(target, environment = process.env) {
   if (!cacheRoot.trim() || !isAbsolute(cacheRoot) || cacheRoot.includes('\0')) {
     throw new Error('desktop package: DSH_DESKTOP_PACKAGE_CACHE_DIR must be a nonempty absolute directory')
   }
+  const electron = environment.DSH_DESKTOP_ELECTRON_DIST
+  if (electron !== undefined && (!isAbsolute(electron) || electron.includes('\0'))) {
+    throw new Error('desktop package: DSH_DESKTOP_ELECTRON_DIST must be an absolute directory')
+  }
   const root = join(BUILD_ROOT, 'targets', target)
   const packed = join(root, 'packed')
   return {
@@ -58,7 +62,7 @@ export function desktopTargetBuildPaths(target, environment = process.env) {
     packageSet: join(root, 'package-set'),
     dsh: join(root, 'dsh'),
     dshPnpm: join(root, 'dsh-pnpm'),
-    electron: join(root, 'electron'),
+    electron: electron ?? join(root, 'electron'),
     packedDsh: join(packed, 'dsh'),
     packedVendor: join(packed, 'vendor'),
     packedLandlock: join(packed, 'landlock'),

@@ -79,7 +79,7 @@ How the posters and copy are generated: [tutorial/pictures/README.md](tutorial/p
 
 ## Quick start
 
-You need Git, Node.js 24, pnpm 11.28.5 and native build tools for your platform. The first build reads the lockfile and downloads Electron, Node, Python and wheels.
+You need Git, Node.js 24, pnpm 11.28.5 and native build tools for your platform. Run `npm ci --prefer-offline` once after cloning. Subsequent builds reuse Electron and external packages from the project root and fetch missing runtime assets as needed.
 
 ```sh
 npm test      # verify the patch series and basic checks

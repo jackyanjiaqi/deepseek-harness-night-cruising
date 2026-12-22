@@ -92,7 +92,7 @@ function elapsed() {
 }
 
 /** Packaging artifacts for the current release version. */
-function artifacts() {
+function artifacts(root) {
   const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
   const result = { version, ready: [], unsigned: [] }
   if (existsSync(DIST)) {
@@ -101,7 +101,6 @@ function artifacts() {
       if (name.endsWith('.dmg') || name.endsWith('.zip') || name.endsWith('.exe') || name.endsWith('.tar.gz')) result.ready.push(name)
     }
   }
-  const root = buildRoot()
   if (root !== undefined) {
     const dir = join(root, 'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts')
     if (existsSync(dir)) result.unsigned = readdirSync(dir).filter(name => /\.(dmg|zip|exe|AppImage|deb|tar\.gz)$/.test(name))
@@ -118,9 +117,14 @@ function packageSet(root) {
 
 /** pnpm store size, a coarse signal of dependency download progress. */
 function storeSize(root) {
-  if (root === undefined) return undefined
-  const dir = join(root, 'apps/desktop/.desktop-build/pnpm-store')
-  if (!existsSync(dir)) return undefined
+  const cache = process.env.DSH_DESKTOP_PACKAGE_CACHE_DIR
+  let dir = process.env.DSH_DESKTOP_PNPM_STORE_DIR ?? join(cache ?? BUILD, 'pnpm-store')
+  if (!existsSync(dir) && !cache && !process.env.DSH_DESKTOP_PNPM_STORE_DIR && root) {
+    // A clean checkout normally shares the workspace's pnpm 11 store.
+    try { dir = JSON.parse(readFileSync(join(root, 'node_modules/.modules.yaml'), 'utf8')).storeDir }
+    catch { return undefined }
+  }
+  if (!dir || !existsSync(dir)) return undefined
   const bytes = Number(run('du', ['-sk', dir]).split('\t')[0] ?? 0) * 1024
   return bytes > 0 ? bytes : undefined
 }
@@ -156,7 +160,7 @@ function probe() {
   const procs = processes()
   const root = buildRoot()
   const current = stage(procs)
-  const files = artifacts()
+  const files = artifacts(root)
   const done = files.ready.length > 0 && current.key === 'idle'
   return {
     time: new Date().toISOString(),

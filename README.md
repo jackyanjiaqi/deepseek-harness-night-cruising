@@ -81,7 +81,7 @@ DeepSeek Harness（dsh）是 agent 跑长任务的工作台。但默认发行里
 
 ## 快速开始
 
-需要 Git、Node.js 24、pnpm 11.28.5 以及本机平台的原生编译工具。首次构建会读取锁文件并下载 Electron、Node、Python 和 wheel。
+需要 Git、Node.js 24、pnpm 11.28.5 以及本机平台的原生编译工具。首次检出后执行一次 `npm ci --prefer-offline`。后续构建复用根目录的 Electron 和外部依赖，按需补齐缺失的运行时资源。
 
 ```sh
 npm test      # 校验补丁序列与基础检查

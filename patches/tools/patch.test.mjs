@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -95,4 +95,18 @@ test('independent patch and build tools share a reproducible series', t => {
   const internalBuild = run('cruise.mjs', 'prepare')
   assert.equal(git(internalBuild, 'rev-parse', 'HEAD'), base)
   assert.deepEqual(readFileSync(join(internalBuild, 'new image')), bytes)
+
+  const cache = join(root, '.build/electron/44.11.5')
+  mkdirSync(cache, { recursive: true })
+  const usage = join(internalBuild, '.git/night-use-' + process.pid)
+  writeFileSync(usage, 'dev')
+  writeFileSync(join(prepared, 'original'), 'keep pending changes')
+  run('clean-build.mjs')
+  assert.ok(existsSync(internalBuild))
+  rmSync(usage)
+  run('clean-build.mjs')
+  assert.ok(!existsSync(internalBuild))
+  assert.equal(readFileSync(join(prepared, 'original'), 'utf8'), 'keep pending changes')
+  assert.ok(existsSync(editor))
+  assert.ok(existsSync(cache))
 })

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
 import type { DesktopRelease } from '../src/release.ts'
-import { developmentRuntimeDirectory, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
+import { desktopTargetPlatform, developmentRuntimeDirectory, preparedElectronExecutable, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { prepareDevelopmentProject } from './development-project.ts'
 import { prepareDevelopmentApp } from './development-app.ts'
 import { prepareDevelopmentState } from './development-state.ts'
@@ -54,7 +54,7 @@ async function prepareDevelopmentRuntime(version: string): Promise<void> {
   }
   const root = primaryRuntimeDirectory()
   await preparePayload({ target: 'linux-x64', output: join(root, '..'),
-    cache: join(BUILD_ROOT, 'downloads'), version })
+    cache: resolveDesktopTargetBuildPaths().downloads, version })
   smokePrimaryRuntime(root)
 }
 
@@ -97,10 +97,7 @@ async function runPackageScript(script: string, cwd: string): Promise<void> {
   await run(process.execPath, [packageManager, 'run', script], cwd)
 }
 
-async function launchElectron(): Promise<void> {
-  const require = createRequire(import.meta.url)
-  const electron: unknown = require('electron')
-  if (typeof electron !== 'string') throw new Error('desktop development: electron executable is unavailable')
+async function launchElectron(electron: string): Promise<void> {
   const mainPort = debugPort('DSH_DESKTOP_MAIN_INSPECT_PORT', 9229)
   const rendererPort = debugPort('DSH_DESKTOP_RENDERER_DEBUG_PORT', 9222)
   const hostPort = debugPort('DSH_DESKTOP_HOST_INSPECT_PORT', 9230)
@@ -158,11 +155,16 @@ async function main(): Promise<void> {
   }
   const version = packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
   const pnpmVersion = packageVersion(join(APP_ROOT, 'node_modules', 'pnpm', 'package.json'), 'pnpm package')
+  const shared = process.env.DSH_DESKTOP_ELECTRON_DIST
+  const electron: unknown = shared === undefined
+    ? createRequire(import.meta.url)('electron')
+    : preparedElectronExecutable(shared, desktopTargetPlatform(developmentTarget()).platform)
+  if (typeof electron !== 'string') throw new Error('desktop development: electron executable is unavailable')
   const release: DesktopRelease = {
     schemaVersion: 1,
     version,
     hostProtocolVersion: DESKTOP_HOST_PROTOCOL_VERSION,
-    nodeVersion: execFileSync(createRequire(import.meta.url)('electron') as string, ['-p', 'process.versions.node'],
+    nodeVersion: execFileSync(electron, ['-p', 'process.versions.node'],
       { encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).trim(),
     pnpmVersion,
   }
@@ -175,7 +177,7 @@ async function main(): Promise<void> {
     target: developmentTarget(),
   })
   await prepareDevelopmentRuntime(version)
-  await launchElectron()
+  await launchElectron(electron)
 }
 
 await main().catch((error: unknown) => {

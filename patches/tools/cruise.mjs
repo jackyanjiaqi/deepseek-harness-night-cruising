@@ -5,6 +5,8 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { applyPatch } from './dir-patch.mjs'
+import { dependencyHints, recordBuiltDependencies } from './built-dependencies.mjs'
+import { prepareDesktopCache, workspaceEnvironment } from './desktop-cache.mjs'
 import { checksum } from './release.mjs'
 import { root, submodulePath, settings, build, manifest, patchSet } from './series.mjs'
 
@@ -21,7 +23,8 @@ function run(cwd, cmd, args, extra = {}) {
   if (result.error) throw result.error
   if (result.status !== 0) throw Error(cmd + ' failed: ' + (result.status ?? result.signal))
 }
-function pnpm(cwd, args, env) {
+function pnpm(cwd, args, overrides) {
+  const env = { ...workspaceEnv, ...overrides }
   // The installed pnpm CLI provides a native shim on Windows.
   if (process.platform === 'win32') run(cwd, 'cmd.exe', ['/d', '/c', 'pnpm', ...args], env)
   else run(cwd, 'pnpm', args, env)
@@ -106,6 +109,11 @@ const [action] = positionals
 if (positionals.length !== 1 || (values.format && action !== 'release')) throw Error('Use release --format <format> to select installer formats')
 if (!['prepare','source','build','start','dev','release'].includes(action)) throw Error('Expected prepare, source, build, start, dev or release')
 const work = prepare()
+const using = join(work, '.git', 'night-use-' + process.pid)
+writeFileSync(using, action)
+process.once('exit', () => rmSync(using, { force: true }))
+const hints = dependencyHints(root)
+const workspaceEnv = workspaceEnvironment(root, upstream, process.env, hints)
 console.log(work)
 if (action === 'source') {
   mkdirSync(dist, { recursive: true })
@@ -116,7 +124,9 @@ if (action === 'source') {
   writeFileSync(archive + '.sha256', (await checksum(archive)) + '  ' + name + '-src.tar.gz\n')
 } else if (action !== 'prepare') {
   const desktop = join(work, 'apps/desktop')
-  pnpm(work, ['install', '--frozen-lockfile'], { CI: 'true', npm_config_manage_package_manager_versions: 'false' })
+  const store = workspaceEnv.PNPM_CONFIG_STORE_DIR
+  console.log('workspace pnpm store ' + store + ', modules ' + workspaceEnv.PNPM_CONFIG_VIRTUAL_STORE_DIR)
+  pnpm(work, ['install', '--frozen-lockfile', '--prefer-offline'], { CI: 'true', npm_config_manage_package_manager_versions: 'false' })
   if (action !== 'start' || !existsSync(join(desktop, 'lib/main.js')) || !existsSync(join(work, 'apps/web/dist/index.html'))) {
     const buildArgs = ['run', 'build:artifacts', '--profile', 'local']
     if (action === 'release' && existsSync(join(work, 'scripts/stage-dsh-docs.ts'))) buildArgs.push('--stage-dsh-docs')
@@ -125,7 +135,7 @@ if (action === 'source') {
   }
   if (['dev','start'].includes(action)) {
     delete process.env.ELECTRON_RUN_AS_NODE
-    pnpm(desktop, ['run','start'], developmentEnvironment())
+    pnpm(desktop, ['run','start'], { ...developmentEnvironment(), ...await prepareDesktopCache(build, desktop) })
   }
   if (action === 'release') {
     const desktopScripts = JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8')).scripts
@@ -133,6 +143,21 @@ if (action === 'source') {
       pnpm(desktop, ['run', 'build:native', '--arch', process.arch])
     if (git(work, 'ls-files', '--others', '--exclude-standard') || git(work, 'diff', '--name-only') || git(work, 'write-tree') !== readFileSync(join(work, '.git/night-tree'),'utf8'))
       throw Error('Release requires the reviewed source tree')
-    await (await import('./release.mjs')).packageDesktop({ work, desktop, dist, releaseVersion, pnpm, formats: values.format })
+    const packaged = await (await import('./release.mjs')).packageDesktop({
+      work, desktop, dist, releaseVersion, pnpm, store, formats: values.format, hints,
+      runtimes: installedRuntimeCandidates(),
+    })
+    recordBuiltDependencies(root, releaseVersion, packaged.electronVersion, {
+      nodeModules: join(root, 'node_modules'),
+      upstreamNodeModules: join(upstream, 'node_modules'),
+      workspaceStore: store,
+      virtualStore: workspaceEnv.PNPM_CONFIG_VIRTUAL_STORE_DIR,
+      ...packaged.paths,
+    })
   }
+}
+if (action === 'release' || action === 'source') {
+  rmSync(using, { force: true })
+  const { cleanBuild } = await import('./clean-build.mjs')
+  cleanBuild(build, Object.values(settings.versions))
 }

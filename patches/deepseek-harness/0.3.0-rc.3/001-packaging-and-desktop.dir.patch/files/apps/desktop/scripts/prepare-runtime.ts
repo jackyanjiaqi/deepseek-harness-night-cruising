@@ -23,14 +23,26 @@ type DesktopTarget = ReturnType<typeof desktopTargetPlatform>
 async function prepareElectron({ platform, arch }: DesktopTarget): Promise<string> {
   const require = createRequire(import.meta.url)
   const { version } = require('electron/package.json') as { version: string }
-  const distribution = join(dirname(require.resolve('electron/package.json')), 'dist')
-  rmSync(BUILD_PATHS.electron, { recursive: true, force: true })
-  if (platform === process.platform && arch === process.arch && existsSync(join(distribution, 'version'))
-    && readFileSync(join(distribution, 'version'), 'utf8').trim() === version) {
+  const shared = process.env.DSH_DESKTOP_ELECTRON_DIST
+  const distribution = shared ?? join(dirname(require.resolve('electron/package.json')), 'dist')
+  const installed = platform === process.platform && arch === process.arch && existsSync(join(distribution, 'version'))
+    && readFileSync(join(distribution, 'version'), 'utf8').trim().replace(/^v/u, '') === version
+    && existsSync(preparedElectronExecutable(distribution, platform))
+  // electron-builder copies the distribution into its own output. Never reset
+  // or extract over the shared installation.
+  if (shared !== undefined) {
+    if (!installed) throw new Error('desktop runtime: invalid shared Electron distribution ' + shared)
+  } else if (installed) {
+    rmSync(BUILD_PATHS.electron, { recursive: true, force: true })
     cpSync(distribution, BUILD_PATHS.electron, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE })
   } else {
+    rmSync(BUILD_PATHS.electron, { recursive: true, force: true })
     const archive = await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'download:electron',
-      () => downloadArtifact({ version, platform, arch, artifactName: 'electron', cacheRoot: BUILD_PATHS.downloads }))
+      () => downloadArtifact({
+        version, platform, arch, artifactName: 'electron',
+        cacheRoot: join(dirname(BUILD_PATHS.downloads), 'electron', version),
+        checksums: require('electron/checksums.json') as Record<string, string>,
+      }))
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'extract:electron', () => extractZip(archive, { dir: BUILD_PATHS.electron }))
   }
   const executable = preparedElectronExecutable(BUILD_PATHS.electron, platform)

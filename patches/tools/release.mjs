@@ -1,7 +1,10 @@
-import { createReadStream, copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { createReadStream, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { prepareDesktopCache } from './desktop-cache.mjs'
+import { existingStore } from './built-dependencies.mjs'
 
 // Electron-builder target names and the file extensions they leave in unsigned-artifacts.
 const outputExtension = { nsis: 'exe' }
@@ -33,7 +36,7 @@ export function desktopBuildVersion(releaseVersion) {
   return `${match[1]}.${match[2]}.${match[3]}`
 }
 
-export async function packageDesktop({ work, desktop, dist, releaseVersion, pnpm, formats: requestedFormats }) {
+export async function packageDesktop({ work, desktop, dist, releaseVersion, pnpm, store, formats: requestedFormats, hints = {}, runtimes = [] }) {
   const { platform, arch } = process
   const { flag, formats: nativeFormats } = nativeTarget(platform, arch)
   const formats = requestedFormats === undefined ? nativeFormats : [...new Set(requestedFormats)]
@@ -41,14 +44,25 @@ export async function packageDesktop({ work, desktop, dist, releaseVersion, pnpm
     throw Error('Unsupported installer format for ' + platform + '-' + arch + ': ' + formats.join(', '))
   const buildVersion = process.env.DSH_DESKTOP_BUILD_VERSION ?? desktopBuildVersion(releaseVersion)
   if (buildVersion !== undefined) console.log('desktop packaging: app version ' + buildVersion)
+  const cache = await prepareDesktopCache(dirname(work), desktop, process.env, hints)
+  const dedicatedStore = join(cache.DSH_DESKTOP_PACKAGE_CACHE_DIR, 'pnpm-store')
+  const runtimeStore = process.env.DSH_DESKTOP_PNPM_STORE_DIR ??
+    (process.env.DSH_DESKTOP_PACKAGE_CACHE_DIR || existsSync(dedicatedStore) ? dedicatedStore : existingStore(hints.runtimeStore) ?? store)
+  // Only reorder known installations. The runtime builder checks the manifest
+  // and can still fall back to other candidates or verified archives.
+  const primary = process.env.DSH_DESKTOP_PRIMARY_RUNTIME_DIR ??
+    (runtimes.includes(hints.primaryRuntime) ? hints.primaryRuntime : undefined)
   const env = {
+    ...cache,
+    ...(primary ? { DSH_DESKTOP_PRIMARY_RUNTIME_DIR: primary } : {}),
+    DSH_DESKTOP_PNPM_STORE_DIR: runtimeStore ?? dedicatedStore,
     DSH_DESKTOP_TARGET_PLATFORM: platform,
     DSH_DESKTOP_TARGET_ARCH: arch,
     DSH_DESKTOP_UNSIGNED: '1',
     DSH_DESKTOP_APP_ID: 'org.nightcruising.harness',
     ...(buildVersion === undefined ? {} : { DSH_DESKTOP_BUILD_VERSION: buildVersion }),
   }
-  const { resolveDesktopTargetBuildPaths } = await import(pathToFileURL(join(desktop, 'scripts/desktop-build-paths.mjs')))
+  const { resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths, unpackedDesktopPaths } = await import(pathToFileURL(join(desktop, 'scripts/desktop-build-paths.mjs')))
   const paths = resolveDesktopTargetBuildPaths({ ...process.env, ...env })
   const run = (...args) => pnpm(work, args, env)
   const prepare = (stage) => pnpm(desktop, ['run', stage], env)
@@ -61,6 +75,10 @@ export async function packageDesktop({ work, desktop, dist, releaseVersion, pnpm
   if (platform !== 'win32') run('--dir', 'native/system/packages/' + platform + '-' + arch, 'pack', '--pack-destination', paths.packedLandlock)
   for (const stage of ['prepare:runtime', 'prepare:packages', 'prepare:dsh']) prepare(stage)
   pnpm(desktop, ['exec', 'electron-builder', flag, ...formats, '--' + arch, '--config', 'electron-builder.config.mjs', '--publish', 'never'], env)
+  const { executable, resources } = unpackedDesktopPaths(paths.unsignedArtifacts, resolveDesktopBuildTarget(env))
+  execFileSync(executable, [join(import.meta.dirname, 'verify-desktop.mjs'), join(resources, 'app.asar')], {
+    stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+  })
   pnpm(desktop, ['exec', 'tsx', 'scripts/smoke-packaged-runtime.ts', '--unsigned'], env)
   mkdirSync(dist, { recursive: true })
   for (const format of formats) {
@@ -72,5 +90,24 @@ export async function packageDesktop({ work, desktop, dist, releaseVersion, pnpm
     copyFileSync(join(paths.unsignedArtifacts, files[0]), destination)
     writeFileSync(destination + '.sha256', (await checksum(destination)) + '  ' + filename + '\n')
     console.log(destination)
+  }
+  const runtime = readFileSync(join(paths.runtime, 'primary-runtime/runtime.json'), 'utf8')
+  const seed = [primary, ...runtimes].find(dir => {
+    try { return dir && readFileSync(join(dir, 'runtime.json'), 'utf8') === runtime }
+    catch { return false }
+  })
+  return {
+    electronVersion: readFileSync(join(cache.DSH_DESKTOP_ELECTRON_DIST, 'version'), 'utf8').trim().replace(/^v/, ''),
+    paths: {
+      electronDist: cache.DSH_DESKTOP_ELECTRON_DIST,
+      electronCache: cache.electron_config_cache,
+      runtimeStore: env.DSH_DESKTOP_PNPM_STORE_DIR,
+      registryCache: join(cache.DSH_DESKTOP_PACKAGE_CACHE_DIR, 'pnpm-cache'),
+      downloads: paths.downloads,
+      primaryRuntime: seed,
+      node: seed && join(seed, 'dependencies/node'),
+      python: seed && join(seed, 'dependencies/python'),
+      pnpm: seed && join(seed, 'dependencies/pnpm'),
+    },
   }
 }

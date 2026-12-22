@@ -1,6 +1,6 @@
 {
   "name": "deepseek-harness-night-cruising",
-  "version": "0.3.0-rc.3-20261220v1",
+  "version": "0.3.0-rc.3-20261222v4",
   "private": false,
   "submodule-paths": {
     "deepseek-harness": [
@@ -20,6 +20,7 @@
     "clean-agents": "node scripts/link-agent-config.mjs clean",
     "resync-agents": "node scripts/link-agent-config.mjs clean && node scripts/link-agent-config.mjs",
     "prepare:source": "node patches/tools/cruise.mjs prepare",
+    "clean:build": "node patches/tools/clean-build.mjs",
     "build": "node patches/tools/cruise.mjs build",
     "start": "node patches/tools/cruise.mjs start",
     "dev": "node patches/tools/cruise.mjs dev",
@@ -53,8 +54,28 @@
     }
   },
   "devDependencies": {
+    "electron": "44.11.5",
     "qiniu": "7.15.2",
     "semver": "7.8.6",
     "tsx": "^4.23.16"
+  },
+  "builtDependencies": {
+    "release": "0.3.0-rc.3-20261222v4",
+    "platform": "darwin",
+    "arch": "arm64",
+    "electronVersion": "44.11.5",
+    "nodeModules": "./node_modules",
+    "upstreamNodeModules": "../deepseek-harness/node_modules",
+    "workspaceStore": "~/Library/pnpm/store/v11",
+    "virtualStore": "./node_modules/.cache/desktop/.pnpm",
+    "electronDist": "./node_modules/electron/dist",
+    "electronCache": "./.build/electron/44.11.5",
+    "runtimeStore": "./.build/pnpm-store",
+    "registryCache": "./.build/pnpm-cache",
+    "downloads": "./.build/downloads",
+    "primaryRuntime": "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime",
+    "node": "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node",
+    "python": "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/python",
+    "pnpm": "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm"
   }
 }
