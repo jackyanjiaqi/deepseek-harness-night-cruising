@@ -232,6 +232,7 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 - **关联本机会话**：本机标签显示且本机会话可见时，关联选择器可选本机会话；与被关联本地会话相同的会话在选择框禁用且不参与全选。关联条目记录 `local: true`；关联选项包含本机会话时，输入框 chip 文案改为「关联会话 · N」，全为远端会话时保持「关联远端会话 · N」，全为本机会话时为「关联本机会话 · N」。
 - **关联文本三态与工具读取**：输入框发送文本按条目来源区分：全远端保持「关联远端会话 [peer/session] … 使用 `mesh_session_fetch` 工具调取远端会话信息」；混合为「关联会话：远端会话 …；本机会话 [sessionId] …（peer 填 local-test；local-test 是当前 DSH 实例，不是远端设备）」；全本地为「关联本机会话 [sessionId] …（peer 填 local-test；…无需调用 mesh_peers 或 mesh_session_list）」。`mesh.call` 与 `fetchSession` 为 `local-test` 增加只读 DataPlane 分支，使 `mesh_session_fetch` 及 list/read/summary/index 可直接读取本机会话；`mesh_peer_pair`/`mesh_peer_forget` 仍拒绝 `local-test`。
 - **跳到关联会话**：本机关联条目以裸 `sessionId` 加入逗号精确列表，远端条目保持 `peer/sessionId`；跳转不再改写标签设置，精确模式屏蔽隐藏标签。
+- **输入框已有文本时的 chip 编辑**：编辑 chip、取消勾选、点击输入框左侧的关联开关时，只替换或删除 `account-mesh` 的 chip 段；已有文本、其他引用 chip 和引用块保持原位（偏移按删除/替换长度重算），不再整框清空。实现读取 shell 的 `draftSnapshot`（回退 `InputState.draft` + `occurrences`），不使用不存在的 `clipboardText` 字段。
 - **自测**：`spike/p0-client.mjs` 覆盖本机标签跟随、手动关闭自动隐藏、精确筛选绕过标签、跳到本机会话、关联自身禁用与 chip 文案；`spike/p0-apply.mjs` 覆盖本机会话始终可用并与真实对端并存。
 
 ## 面板与本地接口

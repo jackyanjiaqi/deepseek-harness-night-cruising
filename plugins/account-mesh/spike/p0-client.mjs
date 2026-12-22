@@ -100,20 +100,64 @@ const menus = []
 const triggerSources = []
 const sessionFilters = []
 const localJumps = []
+// Composer draft state per session: the real host publishes `draft` and
+// `occurrences` on InputState and a full `draftSnapshot` on the shell.
+const draftStates = new Map()
+const draftWrites = []
+const insertEvents = []
+const shellFor = id => {
+  const state = () => draftStates.get(id) ?? { text: '', references: [], quotes: [] }
+  const shell = {
+    get snapshot() {
+      const draft = state()
+      return {
+        draft: draft.text,
+        occurrences: draft.references.map((reference, index) => ({ occurrenceId: index, ...reference })),
+        draftRev: 0,
+        phase: 'plain',
+        queue: [],
+      }
+    },
+    get draftSnapshot() {
+      const draft = state()
+      return {
+        text: draft.text,
+        references: draft.references.map(reference => ({ ...reference })),
+        ...(draft.quotes?.length ? { quotes: draft.quotes.map(quote => ({ ...quote })) } : {}),
+      }
+    },
+    setDraft(next) {
+      const snapshot = typeof next === 'string' ? { text: next, references: [] } : next
+      draftStates.set(id, {
+        text: snapshot.text,
+        references: (snapshot.references ?? []).map(reference => ({ ...reference })),
+        quotes: (snapshot.quotes ?? []).map(quote => ({ ...quote })),
+      })
+      draftWrites.push({ id, snapshot })
+    },
+    actions: {
+      captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
+      setDraft: next => shell.setDraft(next),
+      insertText: () => true,
+    },
+  }
+  return shell
+}
 // Host services the association feature reaches through `ctx.get`; each fake
 // records the registration and answers the shapes the client expects.
 const services = {
-  sessions: { scope: id => ({ id, bail: () => true }) },
+  sessions: {
+    scope: id => ({
+      id,
+      bail: (_actx, event, payload) => {
+        if (event === 'slash/input-insert-reference') insertEvents.push({ id, reference: payload.reference, span: payload.span })
+        return true
+      },
+    }),
+  },
   conversation: {
     input: {
-      shell: id => ({
-        snapshot: { draft: '', clipboardText: '', occurrences: [], draftRev: 0 },
-        actions: {
-          captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
-          setDraft: () => {},
-          insertText: () => true,
-        },
-      }),
+      shell: id => shellFor(id),
     },
   },
   layout: { selectPanel: () => {} },
@@ -1298,6 +1342,84 @@ try {
   saveButton.props.onClick()
   const afterSave = sessionMenu.resolve({ sessionId: 'local-linked' })
   check('saving the chip editor does not cancel the link', afterSave.length === 3)
+
+  // Draft preservation: removing/replacing the linked chip must not clear
+  // existing text or flatten other rich-text chips. The real InputState has
+  // `draft` (not `clipboardText`), so the old removal path cleared the box.
+  const assocItem = { peer: 'sim-remo…001', deviceId: 'sim-remote-workspace-0001', sessionId: 'sim-session-alpha', title: 'Simulated remote session: workspace tour' }
+  const assocItemBeta = { peer: 'sim-remo…001', deviceId: 'sim-remote-workspace-0001', sessionId: 'sim-session-beta', title: 'Simulated remote session: projection rules' }
+  const chipClipboard = '关联远端会话 [sim-remo…001/sim-session-alpha] 使用 mesh_session_fetch 工具调取远端会话信息'
+  const chipReference = {
+    source: 'account-mesh',
+    ref: { items: [assocItem], tool: 'mesh_session_fetch' },
+    offset: 6,
+    length: chipClipboard.length,
+    label: '关联远端会话 · 1',
+    clipboardText: chipClipboard,
+  }
+  const otherReference = {
+    source: 'reference',
+    ref: '@file.txt',
+    offset: 6 + chipClipboard.length + 1,
+    length: 9,
+    label: 'file.txt',
+    clipboardText: '@file.txt',
+  }
+  const baseDraft = 'hello ' + chipClipboard + ' @file.txt world'
+  const resetDraft = (text, references) => {
+    draftStates.set('local-linked', { text, references, quotes: [] })
+    draftWrites.length = 0
+    insertEvents.length = 0
+  }
+  const toggleTree = toggleEntry.Component({
+    sessionId: 'local-linked', translate: t, t,
+    useInput: () => shellFor('local-linked').snapshot, inputActions: {},
+  })
+  resetDraft(baseDraft, [chipReference, otherReference])
+  toggleTree.props.onClick()
+  const afterToggleOff = draftStates.get('local-linked')
+  check('turning the toggle off removes only the chip and keeps existing text',
+    afterToggleOff.text === 'hello  @file.txt world', JSON.stringify(afterToggleOff))
+  check('turning the toggle off keeps other rich-text chips at shifted offsets',
+    afterToggleOff.references.length === 1 && afterToggleOff.references[0].source === 'reference' && afterToggleOff.references[0].offset === 7,
+    JSON.stringify(afterToggleOff.references))
+  resetDraft('hello world', [])
+  const toggleOnTree = toggleEntry.Component({
+    sessionId: 'local-linked', translate: t, t,
+    useInput: () => shellFor('local-linked').snapshot, inputActions: {},
+  })
+  toggleOnTree.props.onClick()
+  check('turning the toggle on inserts the chip without clearing existing text',
+    draftStates.get('local-linked').text === 'hello world' && insertEvents.length === 1 && insertEvents[0].reference.clipboardText === chipClipboard,
+    JSON.stringify({ draft: draftStates.get('local-linked'), insertEvents }))
+  resetDraft(baseDraft, [chipReference, otherReference])
+  check('chip click opens the editor overlay for the replacement test', chipSource.openReference({ sessionId: 'local-linked' }, {
+    ref: { items: [assocItem, assocItemBeta], tool: 'mesh_session_fetch' },
+  }) === true)
+  React.__stateQueue = [new Set([`${assocItem.peer}\0${assocItem.sessionId}`, `${assocItemBeta.peer}\0${assocItemBeta.sessionId}`])]
+  const replaceDialog = chipEditorEntry.Component({ t })
+  const replaceSave = findButton(replaceDialog, t('assocEditorSave'))
+  replaceSave.props.onClick()
+  const newChipClipboard = '关联远端会话 [sim-remo…001/sim-session-alpha],[sim-remo…001/sim-session-beta] 使用 mesh_session_fetch 工具调取远端会话信息'
+  const afterReplace = draftStates.get('local-linked')
+  check('saving the chip editor replaces the chip in place and keeps existing text',
+    afterReplace.text === 'hello ' + newChipClipboard + ' @file.txt world', JSON.stringify(afterReplace))
+  check('saving the chip editor keeps other rich-text chips at shifted offsets',
+    afterReplace.references.length === 2 && afterReplace.references[0].source === 'account-mesh' && afterReplace.references[0].offset === 6
+      && afterReplace.references[1].source === 'reference' && afterReplace.references[1].offset === 6 + newChipClipboard.length + 1,
+    JSON.stringify(afterReplace.references))
+  resetDraft(baseDraft, [chipReference, otherReference])
+  check('chip click opens the editor overlay for the removal test', chipSource.openReference({ sessionId: 'local-linked' }, {
+    ref: { items: [assocItem], tool: 'mesh_session_fetch' },
+  }) === true)
+  React.__stateQueue = [new Set()]
+  const removeDialog = chipEditorEntry.Component({ t })
+  const removeSave = findButton(removeDialog, t('assocEditorSave'))
+  removeSave.props.onClick()
+  const afterRemove = draftStates.get('local-linked')
+  check('saving an empty chip selection removes only the chip and keeps existing text',
+    afterRemove.text === 'hello  @file.txt world' && afterRemove.references.length === 1 && afterRemove.references[0].source === 'reference',
+    JSON.stringify(afterRemove))
 
   // ── Local sessions: formal peer, Local tag follow, jump, association ──
   const localPeer = {

@@ -6228,8 +6228,8 @@ var qrcode = function() {
         // Editing the chip only rewrites the prompt text in the composer. The
         // committed link table (`bySession` / `enabled`) is untouched; cancel
         // or clear links through the session menu or the bottom toggle.
-        assocActions.removeChip?.(sessionId)
         if (next.length > 0) assocActions.insertChip?.(sessionId, next)
+        else assocActions.removeChip?.(sessionId)
         assocEditorStore.set(null)
       }
       return h('div', { style: styles.dialogRoot, role: 'presentation' },
@@ -6464,7 +6464,108 @@ var qrcode = function() {
         const cancelAssociation = () => {
           associationStore.set({ ...associationStore.getSnapshot(), mode: null, intent: null, target: null, picks: [], baseline: [] })
         }
-        /** Insert the chip at the current caret in the session's draft; returns false when the host refuses or the draft moved. */
+        /** Build the reference insert for one linked-session chip. */
+        const assocReference = items => {
+          const localCount = items.filter(isLocalAssocItem).length
+          return {
+            source: NS,
+            ref: { items, tool: 'mesh_session_fetch' },
+            label: fill(t(localCount === 0 ? 'assocChipLabel' : localCount === items.length ? 'assocChipLabelLocal' : 'assocChipLabelWithLocal'), { n: items.length }),
+            clipboardText: assocText(items, 'mesh_session_fetch'),
+          }
+        }
+        /**
+         * Read the semantic draft from the shell. The published InputState
+         * carries `draft` (clipboard projection) and `occurrences`; the
+         * shell's `draftSnapshot` additionally keeps quotes and the command
+         * token. Never read a legacy `clipboardText` field: it does not exist
+         * on InputState and treating it as text clears the whole draft.
+         */
+        const draftSnapshotOf = shell => {
+          if (!shell) return null
+          try {
+            const snapshot = shell.draftSnapshot
+            if (snapshot && typeof snapshot.text === 'string' && Array.isArray(snapshot.references)) return snapshot
+          } catch {
+            // A host without the getter falls back to the published input state.
+          }
+          const state = shell.snapshot
+          if (!state || typeof state.draft !== 'string') return null
+          return {
+            text: state.draft,
+            references: (state.occurrences ?? []).map(occurrence => ({
+              source: occurrence.source,
+              ref: occurrence.ref,
+              offset: occurrence.offset,
+              length: occurrence.length,
+              label: occurrence.label,
+              ...(occurrence.appearance === undefined ? {} : { appearance: occurrence.appearance }),
+              clipboardText: occurrence.clipboardText,
+              ...(occurrence.invalid === true ? { invalid: true } : {}),
+            })),
+          }
+        }
+        /** Write a semantic snapshot back through the shell, preserving other rich-text segments. */
+        const writeDraft = (shell, snapshot) => {
+          try {
+            if (typeof shell?.setDraft === 'function') {
+              shell.setDraft(snapshot)
+              return true
+            }
+            if (typeof shell?.actions?.setDraft === 'function') {
+              shell.actions.setDraft(snapshot)
+              return true
+            }
+          } catch {
+            // A frozen or disposed editor leaves the draft untouched.
+          }
+          return false
+        }
+        /** Remove only this plugin's chip spans; keep text, other chips and quotes intact. */
+        const withoutOwnChips = snapshot => {
+          const ours = snapshot.references.filter(reference => reference.source === NS).sort((a, b) => a.offset - b.offset)
+          if (ours.length === 0) return snapshot
+          let text = snapshot.text
+          for (const reference of [...ours].reverse()) {
+            text = text.slice(0, reference.offset) + text.slice(reference.offset + reference.length)
+          }
+          const shift = offset => {
+            let removed = 0
+            for (const reference of ours) if (reference.offset + reference.length <= offset) removed += reference.length
+            return offset - removed
+          }
+          const references = snapshot.references
+            .filter(reference => reference.source !== NS)
+            .map(reference => ({ ...reference, offset: shift(reference.offset) }))
+          const quotes = (snapshot.quotes ?? []).map(quote => ({ ...quote, offset: shift(quote.offset) }))
+          return { ...snapshot, text, references, ...(quotes.length > 0 ? { quotes } : {}) }
+        }
+        /** Replace this plugin's chip in place; keep surrounding text and other chips/quotes intact. */
+        const replaceOwnChip = (snapshot, reference) => {
+          const ours = snapshot.references.filter(item => item.source === NS).sort((a, b) => a.offset - b.offset)
+          if (ours.length === 0) return null
+          const targetOffset = ours[0].offset
+          let text = snapshot.text
+          for (const own of [...ours].reverse()) {
+            text = text.slice(0, own.offset) + text.slice(own.offset + own.length)
+          }
+          text = text.slice(0, targetOffset) + reference.clipboardText + text.slice(targetOffset)
+          const shift = offset => {
+            let removed = 0
+            for (const own of ours) if (own.offset + own.length <= offset) removed += own.length
+            let next = offset - removed
+            if (next >= targetOffset) next += reference.clipboardText.length
+            return next
+          }
+          const references = snapshot.references
+            .filter(item => item.source !== NS)
+            .map(item => ({ ...item, offset: shift(item.offset) }))
+          references.push({ ...reference, offset: targetOffset, length: reference.clipboardText.length })
+          references.sort((a, b) => a.offset - b.offset)
+          const quotes = (snapshot.quotes ?? []).map(quote => ({ ...quote, offset: shift(quote.offset) }))
+          return { ...snapshot, text, references, ...(quotes.length > 0 ? { quotes } : {}) }
+        }
+        /** Insert or replace the chip: existing chip is rewritten in place, otherwise inserted at the caret. */
         const insertChipInto = (sessionId, items) => {
           if (!sessionId || !items || items.length === 0) return false
           try {
@@ -6474,42 +6575,33 @@ var qrcode = function() {
             const actx = sessions.scope?.(sessionId)
             const shell = input.shell?.(sessionId)
             if (!actx || !shell) return false
-            // The composer's auto-fill effect can race the post-confirm insert:
-            // one chip is the whole contract, so an existing chip wins.
-            if ((shell.snapshot?.occurrences ?? []).some(occurrence => occurrence.source === NS)) return true
+            const snapshot = draftSnapshotOf(shell)
+            const existing = snapshot?.references?.find(reference => reference.source === NS)
+            if (existing) {
+              if (JSON.stringify(existing.ref?.items ?? []) === JSON.stringify(items)) return true
+              const next = replaceOwnChip(snapshot, assocReference(items))
+              return next !== null && writeDraft(shell, next)
+            }
             const span = shell.actions?.captureInsertion?.()
             if (!span) return false
-            const localCount = items.filter(isLocalAssocItem).length
-            const reference = {
-              source: NS,
-              ref: { items, tool: 'mesh_session_fetch' },
-              label: fill(t(localCount === 0 ? 'assocChipLabel' : localCount === items.length ? 'assocChipLabelLocal' : 'assocChipLabelWithLocal'), { n: items.length }),
-              clipboardText: assocText(items, 'mesh_session_fetch'),
-            }
-            return actx.bail(actx, 'slash/input-insert-reference', { reference, span }) === true
+            return actx.bail(actx, 'slash/input-insert-reference', { reference: assocReference(items), span }) === true
           } catch {
             return false
           }
         }
         /**
-         * Remove this plugin's chip from the session draft. Occurrence offsets
-         * are clipboard coordinates and there is no public "delete chip node"
-         * API, so the draft is rebuilt from clipboard text minus our spans;
-         * `setDraft` therefore also flattens other chips in the same draft.
+         * Remove this plugin's chip from the session draft without touching
+         * other text, chips or quotes. The shell's semantic snapshot is
+         * rewritten rather than the whole plain draft.
          */
         const removeChipFrom = (sessionId) => {
           if (!sessionId) return
           try {
             const shell = service('conversation')?.input?.shell?.(sessionId)
-            const snap = shell?.snapshot
-            if (!snap) return
-            const ours = (snap.occurrences ?? []).filter(occurrence => occurrence.source === NS)
-            if (ours.length === 0) return
-            let text = String(snap.clipboardText ?? '')
-            for (const occurrence of [...ours].sort((a, b) => b.offset - a.offset)) {
-              text = text.slice(0, occurrence.offset) + text.slice(occurrence.offset + occurrence.length)
-            }
-            shell.actions?.setDraft?.(text.trim())
+            const snapshot = draftSnapshotOf(shell)
+            if (!snapshot) return
+            if (!snapshot.references.some(reference => reference.source === NS)) return
+            writeDraft(shell, withoutOwnChips(snapshot))
           } catch {
             // A missing shell only means there is nothing to remove here.
           }
@@ -6564,10 +6656,12 @@ var qrcode = function() {
           }
           leaveAssocPanel()
           const apply = () => {
-            // Rebuild instead of relying on the idempotent insert: an edit may
-            // have changed the item list while an older chip is still present.
-            removeChipFrom(sessionId)
-            if (picks.length === 0) return
+            if (picks.length === 0) {
+              removeChipFrom(sessionId)
+              return
+            }
+            // insertChipInto replaces an existing chip in place, so existing
+            // draft text and other rich-text segments are preserved.
             if (insertChipInto(sessionId, picks)) return
             setTimeout(() => { insertChipInto(sessionId, picks) }, 300)
           }
