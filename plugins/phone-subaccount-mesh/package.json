@@ -1,6 +1,6 @@
 {
   "name": "dsh-phone-subaccount-mesh",
-  "version": "0.3.0-rc.3-20261221.1",
+  "version": "0.3.0-rc.3-20261223.1",
   "description": "Independent DSH subaccount identity, peer discovery and encrypted messaging",
   "license": "MIT",
   "author": "jackyanjiaqi",

@@ -8,6 +8,15 @@ import socket,urllib.request
 pkg=Path(__file__).resolve().parents[1]
 tools=SourceFileLoader('smoke',str(pkg/'test/stock-host.py')).load_module()
 binary=os.environ['DSH_COMMUNITY_BIN']
+examples=os.environ.get('DSH_TEST_GAME_EXAMPLES')
+star=Path(examples)/'star' if examples else pkg/'examples/star'
+beacon=Path(examples)/'beacon' if examples else pkg/'sdk'
+star_only=os.environ.get('DSH_TEST_STAR_ONLY')=='1'
+entries=[star/'package.json',star/'server.mjs']
+if not star_only:entries.extend([beacon/'nc-room.cjs',beacon/'nc-room.json'])
+for entry in entries:
+ if not entry.is_file():raise FileNotFoundError(entry)
+print('Testing workspace files:',*entries,flush=True)
 with tools.profile(binary) as (profile,env,run):
  for source in [pkg.parent/'nc-workspace-fs',pkg]:
   archive=json.loads(subprocess.check_output(['npm','pack','--silent','--json','--pack-destination',str(profile)],cwd=source))[0]['filename']
@@ -26,4 +35,7 @@ with tools.profile(binary) as (profile,env,run):
      status,_=call('/phone-subaccount-mesh/api/'+action,'POST',body)
      assert status==200
    url=re.search(r'http://127\.0\.0\.1:\d+/\?token=[\w-]+',(profile/'host.log').read_text())[0]
-   subprocess.run(['node',str(Path(__file__).with_name('game-menu.mjs')),str(pkg/'examples/star'),'both' if source==pkg else 'solo'],env=os.environ,input=url,text=True,check=True)
+   subprocess.run(['node',str(Path(__file__).with_name('game-menu.mjs')),str(star),'both' if source==pkg else 'solo'],env=os.environ,input=url,text=True,check=True)
+   if source==pkg and not star_only:
+    # A new browser session with exactly the directory a tester is directed to open.
+    subprocess.run(['node',str(Path(__file__).with_name('game-menu.mjs')),str(beacon),'engine'],env=os.environ,input=url,text=True,check=True)

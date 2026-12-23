@@ -33,6 +33,7 @@ function render(){
   node('config').hidden=!kind||kind==='cards'
   node('npm').hidden=kind!=='npm'
   node('npm-layers').hidden=kind!=='npm'
+  node('engine-example').hidden=kind!=='script'
   node('service').hidden=kind==='static'
   node('static').hidden=kind!=='static'
   for(const key of ['cert','key'])node('mode-'+key).parentElement.hidden=!value('tls')
@@ -65,8 +66,20 @@ function input(){
       mode:value('mode-'+n),target:value('target-'+n),order:Number(value('order-'+n))}])),
     forwarding:readLayers(),args:lines('args'),sources:lines('sources')}
 }
+function engineFields(engine){
+  for(const field of ['tls','page','ready','resources'])node(field).closest('label').hidden=engine
+}
 function describe(s){
-  node('summary').textContent=[s.sdk?'实时多人 SDK · 自动读取资源清单':'',s.sdk?.engineCommand?'引擎进程 '+JSON.stringify(s.sdk.engineCommand):'',s.kind+' · '+value('path')+(s.hint?' 第 '+s.hint+' 行':''),
+  engineFields(!!s.sdk?.engineCommand)
+  if(s.sdk?.engineCommand){
+    node('summary').textContent=[
+      '独立引擎 · 已读取 nc-room.json'+(s.sdk.capacity?' · '+s.sdk.capacity+' 个席位 · 每秒 '+s.sdk.stepHz+' 步':''),
+      '引擎命令 '+JSON.stringify(s.sdk.engineCommand),
+      '首页 '+s.sdk.page+' · 资源和本机协议已由 SDK 配置。请核对回环端口，验证启动后填写房间 ID。'
+    ].join('\n')
+    return
+  }
+  node('summary').textContent=[s.sdk?'实时多人 SDK · 自动读取资源清单':'',s.kind+' · '+value('path')+(s.hint?' 第 '+s.hint+' 行':''),
     s.fixed?'固定监听，仅允许脚本启动':s.port?'候选端口 '+s.port:'',
     s.envPort?'发现 PORT 环境变量':'',s.manual?'需要手动核对参数穿透':s.count?'转发 '+s.count+' 层 --':'',
     ...(s.steps||[]).flatMap(item=>item.commands)].filter(Boolean).join(' · ')
@@ -87,6 +100,7 @@ export function configureGame(api,context){
     return reply
   }
   function reset(){
+    engineFields(false)
     taskKey=last=selected=null;showLayers();set('search','')
     node('preview').textContent=node('summary').textContent=''
     node('unlink').hidden=true
@@ -122,14 +136,15 @@ export function configureGame(api,context){
     showLayers(detail.steps,savedLayers??selected?.raw.forwarding)
     node('task').dataset.count=detail.count||1
     describe(detail);render()
+    return detail
   }
   async function preview(){
     const raw=input()
     const result=await call('plan',{raw})
     if(JSON.stringify(input())!==JSON.stringify(raw))throw Error('入口已变化，请重新检测。')
     if(kindOf(result.summary.kind)!==value('kind'))throw Error('入口类型不匹配，请点击检测入口。')
+    if(result.game.protocol==='nc-realtime/v1'&&raw.tls)throw Error('请点击「检测入口」读取 SDK 的回环 HTTP 配置。房间对外仍使用 HTTPS。')
     describe(result.summary)
-    if(result.game.protocol==='nc-realtime/v1'&&raw.tls)throw Error('SDK 本机进程仅使用回环 HTTP，房间对外仍由插件提供 HTTPS。')
     const url=result.preview?(raw.tls?'https':'http')+'://127.0.0.1:'+raw.port+'/'+result.game.page:'静态入口 '+result.game.page
     node('preview').textContent=[url,...(result.preview?[JSON.stringify(result.preview.argv),JSON.stringify(result.preview.env)]:[]),
       '构建 '+result.buildDigest,selected&&result.revision!==selected.revision?'构建或参数已改变，请使用新的房间 ID。':''].filter(Boolean).join('\n')
@@ -169,7 +184,10 @@ export function configureGame(api,context){
       const unchanged=await load(same[0])
       if(unchanged&&s.start&&actor===owner&&selected===same[0])room.requestSubmit()
     }else{
-      reset();set('root',s.root);set('path',s.path);await scan(s.task)
+      reset();set('kind',kindOf(s.kind));render()
+      set('root',s.root);set('path',s.path)
+      const detail=await scan(s.task)
+      if(detail?.sdk?.engineCommand)await preview()
       if(same.length)feedback('result','此入口关联多个房间，请选择已保存配置。')
     }
   }
@@ -185,6 +203,7 @@ export function configureGame(api,context){
     if(e.target===node('task')||e.target===node('search'))return
     last=null;node('preview').textContent=''
     if(e.target===node('path')||e.target===node('root')){
+      engineFields(false)
       taskKey=null
       node('task').replaceChildren()
       node('summary').textContent=''
@@ -248,7 +267,20 @@ export function configureGame(api,context){
     await scan(value('task'));set('script',r.id);last=null
     feedback('result','项目脚本清单已新建。请重新预览。')
   })
-  node('scan').onclick=run(()=>scan(value('task')))
+  node('scan').onclick=run(async()=>{
+    const detail=await scan(value('task'))
+    if(detail?.sdk?.engineCommand){
+      await preview()
+      feedback('result','已读取引擎清单，请核对启动预览。')
+    }
+  })
+  node('engine-example').onclick=run(async()=>{
+    const {engineRoot:root}=await call('example')
+    if(!root)throw Error('当前 DSH 仍在运行旧版插件，请右键 sdk/nc-room.cjs 选择「房间启动」，或重启 DSH 后再试。')
+    reset();set('kind','script');set('root',root);set('path','nc-room.cjs');set('name','灯塔接力');render()
+    await scan();await preview()
+    feedback('result','已填入灯塔接力示例，请核对启动预览。')
+  })
   node('example').onclick=run(async()=>{
     const {root}=await call('example'),staticPage=value('kind')==='static',npm=value('kind')==='npm'
     reset();set('root',root);set('path',staticPage?'play/index.html':npm?'package.json':'server.mjs')

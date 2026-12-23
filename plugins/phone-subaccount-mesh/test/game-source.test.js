@@ -192,3 +192,62 @@ test('standalone nc-room.cjs uses the file-row pipeline without npm, pins and ru
   await writeFile(manifest,JSON.stringify({...config,resources:[executable]}))
   await assert.rejects(plan(raw),{code:'invalid-engine-entry'})
 })
+
+test('the shipped SDK file row is a complete, playable standalone room and never exposes the authority',async t=>{
+  const client={presence:true,id:{devicePub:'local'}}
+  const command=(op,extra={})=>gameCommand(client,op,{devicePub:'local',...extra})
+  const {engineRoot:root}=await command('example')
+  assert.equal(root,fileURLToPath(new URL('../sdk',import.meta.url)))
+  const raw={root,path:'nc-room.cjs',port:await port()}
+  const {sdk}=await command('scan',{raw})
+  assert.deepEqual(sdk.engineCommand,['demo/beacon.cjs','--nc-stdio'])
+  assert.equal(sdk.capacity,8)
+  const p=await plan(raw)
+  assert.deepEqual(p.preview.argv,['node',join(root,raw.path),'--host','127.0.0.1','--port',String(raw.port)])
+  assert.equal(p.game.protocol,'nc-realtime/v1')
+  assert.equal(p.spec.tls,false)
+  for(const file of ['nc-room.json','demo/beacon.cjs','host.cjs','engine.cjs','vendor/host.cjs','vendor/engine.cjs']){
+    assert.ok(p.spec.sources.includes(file),file)
+  }
+  const active=await launch(p.raw,p.revision)
+  t.after(()=>active.release())
+  assert.deepEqual([...active.files.keys()].sort(),['/','/demo/index.html','/player.js'])
+  const trial=await active.live.trial({reset:true,ready:true,input:{next:1}})
+  assert.deepEqual(trial.view,{mine:1,total:1})
+  const c={id:'c',name:'C',ready:true},d={id:'d',name:'D',ready:true}
+  assert.equal((await active.live.update([c,d])).views[0].view.total,0)
+  const players=[{...c,input:{next:1}},d]
+  await active.live.update(players)
+  const result=await active.live.update(players)
+  assert.deepEqual(result.views.map(v=>v.view),[{mine:1,total:1},{mine:0,total:1}])
+})
+
+test('missing or incomplete engine projects stop at scan and never fall back to nc-web/v1',async t=>{
+  const {chmod,rename}=await import('node:fs/promises')
+  const root=await mkdtemp(join(tmpdir(),'nc incomplete engine '))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  await cp(fileURLToPath(new URL('../sdk',import.meta.url)),root,{recursive:true})
+  const raw={root,path:'nc-room.cjs',port:8101,page:'index.html'}
+  const scan=()=>gameCommand({presence:true,id:{devicePub:'local'}},'scan',{raw,devicePub:'local'})
+  for(const [file,code] of [
+    ['nc-room.json','engine-manifest-missing'],
+    ['demo/beacon.cjs','engine-executable-missing'],
+    ['vendor/host.cjs','engine-runtime-missing'],
+    ['vendor/engine.cjs','engine-runtime-missing'],
+    ['demo/index.html','engine-asset-missing'],
+    ['player.js','engine-asset-missing'],
+    ['host.cjs','engine-source-missing']
+  ]){
+    const path=join(root,file)
+    await rename(path,path+'.bak')
+    await assert.rejects(scan(),{code})
+    await assert.rejects(plan(raw),{code})
+    await rename(path+'.bak',path)
+  }
+  if(process.platform!=='win32'){
+    await chmod(join(root,'demo/beacon.cjs'),0o600)
+    await assert.rejects(scan(),{code:'engine-not-executable'})
+  }
+  await writeFile(join(root,'nc-room.json'),'{')
+  await assert.rejects(scan(),{code:'invalid-engine-entry'})
+})

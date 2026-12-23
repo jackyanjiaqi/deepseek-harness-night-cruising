@@ -1,0 +1,12 @@
+{
+  "protocol": "nc-realtime/v1",
+  "engine": {
+    "executable": "demo/beacon.cjs",
+    "args": ["--nc-stdio"],
+    "capacity": 8,
+    "stepHz": 30
+  },
+  "page": "demo/index.html",
+  "resources": ["player.js"],
+  "sources": ["engine.cjs", "host.cjs"]
+}

@@ -1,6 +1,6 @@
 {
   "name": "@night-cruising/room-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "./host.cjs",
@@ -13,6 +13,9 @@
     "host.cjs",
     "engine.cjs",
     "nc-room.cjs",
+    "nc-room.json",
+    "demo",
+    "vendor",
     "player.js",
     "install.mjs",
     "check-engine.mjs",

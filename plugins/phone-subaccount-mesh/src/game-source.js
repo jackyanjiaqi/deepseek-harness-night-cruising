@@ -1,7 +1,7 @@
 import {reserve} from './publication.js'
 import {fileURLToPath} from 'node:url'
 import {randomUUID,randomBytes} from 'node:crypto'
-import {mkdtemp,readFile,writeFile,rm,mkdir,rename} from 'node:fs/promises'
+import {access,constants,mkdtemp,readFile,writeFile,rm,mkdir,rename} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -105,29 +105,42 @@ async function writeManifest(info,raw,name){
 }
 
 const realtime='nc-realtime/v1'
+async function engineFile(dir,name,missing){
+  try{return await within(dir,safe(name))}
+  catch(error){
+    if(error.code==='entry-not-found')fail(missing)
+    throw error
+  }
+}
 async function sdkProfile(info,task){
   let config,engine,required=[]
   if(info.kind==='npm'&&task){
     config=JSON.parse(await readFile(info.file,'utf8')).ncRoom
     if(!config||config.task!==task)return
   }else if(info.kind==='node'&&basename(info.file)==='nc-room.cjs'){
-    try{config=JSON.parse(await readFile(await within(info.dir,'nc-room.json'),'utf8'))}
-    catch(error){
-      if(error.code==='entry-not-found')return
-      fail('invalid-engine-entry')
-    }
+    // This reserved launcher never speaks nc-web/v1. Do not offer an ordinary
+    // HTTP configuration if its project manifest or authority is missing.
+    const manifest=await engineFile(info.dir,'nc-room.json','engine-manifest-missing')
+    try{config=JSON.parse(await readFile(manifest,'utf8'))}catch{fail('invalid-engine-entry')}
     engine=config?.engine
     if(!engine||!Number.isInteger(engine.capacity)||engine.capacity<1||engine.capacity>256||
        (engine.stepHz!==undefined&&(!Number.isInteger(engine.stepHz)||engine.stepHz<1||engine.stepHz>120))||
        !Array.isArray(engine.args??[])||(engine.args??[]).some(x=>typeof x!=='string'||x.includes('\0')))fail('invalid-engine-entry')
-    const executable=safe(engine.executable)
-    await within(info.dir,executable)
-    required=['nc-room.json','vendor/engine.cjs','vendor/host.cjs',executable]
+    const executable=await engineFile(info.dir,engine.executable,'engine-executable-missing')
+    await access(executable,constants.X_OK).catch(()=>fail('engine-not-executable'))
+    const runtime=['vendor/engine.cjs','vendor/host.cjs']
+    for(const file of runtime)await engineFile(info.dir,file,'engine-runtime-missing')
+    required=['nc-room.json',...runtime,engine.executable]
   }else return
   if(config?.protocol!==realtime||!Array.isArray(config.resources)||!Array.isArray(config.sources)||!config.page)fail('invalid-resource')
-  if(engine&&[config.page,...config.resources].some(x=>required.includes(x)))fail('invalid-engine-entry')
+  if(engine){
+    const assets=[config.page,...config.resources]
+    if(assets.some(x=>required.includes(x)))fail('invalid-engine-entry')
+    for(const file of assets)await engineFile(info.dir,file,'engine-asset-missing')
+    for(const file of config.sources)await engineFile(info.dir,file,'engine-source-missing')
+  }
   return {page:config.page,resources:config.resources,sources:[...new Set([...required,...config.sources])],protocol:realtime,
-    ...(engine?{engineCommand:[engine.executable,...engine.args??[]].map(displayCommand)}:{})}
+    ...(engine?{engineCommand:[engine.executable,...engine.args??[]].map(displayCommand),capacity:engine.capacity,stepHz:engine.stepHz??30}:{})}
 }
 
 export async function plan(raw){
@@ -396,7 +409,10 @@ export async function gameCommand(client,op,body){
     if(!room?.source||room.activityId!==body.activityId||room.epoch!==body.epoch)fail('room-reconnected')
     return {logs:room.source.logs}
   }
-  if(op==='example')return {root:fileURLToPath(new URL('../examples/star',import.meta.url))}
+  if(op==='example')return {
+    root:fileURLToPath(new URL('../examples/star',import.meta.url)),
+    engineRoot:fileURLToPath(new URL('../sdk',import.meta.url))
+  }
   if(op==='list'){
     const {readdir}=await import('node:fs/promises')
     const names=await readdir(join(profilePath(client,randomUUID()),'..')).catch(e=>e.code==='ENOENT'?[]:Promise.reject(e))

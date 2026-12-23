@@ -39,3 +39,13 @@ test('guide matches the selected file and keeps the path and npm task in the ins
     assert.ok(text.includes('\n\n')&&!text.includes('\\n\\n'))
   }
 })
+
+test('game page and resource hints do not embed example paths',()=>{
+  const html=readFileSync(new URL('../web/tickets.html',import.meta.url),'utf8')
+  for(const id of ['game-page','game-resources']){
+    const field=html.match(new RegExp('<(?:input|textarea)[^>]*id="'+id+'"[^>]*>'))?.[0]
+    const hint=field?.match(/placeholder="([^"]+)"/)?.[1]
+    assert.ok(hint,id)
+    assert.doesNotMatch(hint,/play\/|index\.html|star\.(?:js|css)/i)
+  }
+})

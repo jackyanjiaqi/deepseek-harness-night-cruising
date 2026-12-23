@@ -4,12 +4,13 @@ const {chromium}=await import(process.env.NC_TEST_PLAYWRIGHT)
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN})
 const page=await browser.newPage({locale:'zh-CN'})
 const [root,kind]=process.argv.slice(2)
+const engine=kind==='engine'
 page.setDefaultTimeout(6000)
 page.on('pageerror',err=>console.error('page error',err.message.slice(0,100)))
 try {
  await page.addInitScript(root=>{
    if(window!==top)return
-   localStorage.setItem('dsh.workspace.view.v6',JSON.stringify({groupBy:'workspace-directory-tree',orderBy:'updated',groupExpansion:{},sessionOrderByAccount:{},workingDirectories:[{id:'testdir',path:root,title:'星图样例',createdAt:new Date().toISOString(),pierceRelative:false}],directoryExpansion:{[root]:true}}))
+   localStorage.setItem('dsh.workspace.view.v6',JSON.stringify({groupBy:'workspace-directory-tree',orderBy:'updated',groupExpansion:{},sessionOrderByAccount:{},workingDirectories:[{id:'testdir',path:root,title:root.split('/').at(-1),createdAt:new Date().toISOString(),pierceRelative:false}],directoryExpansion:{[root]:true}}))
  },root)
  await page.goto(readFileSync(0,'utf8').trim())
  for (const name of [/^(继续|Continue)$/, /^(关闭|Close)$/]){
@@ -17,14 +18,79 @@ try {
    await btn.waitFor({timeout:2000}).catch(()=>{})
    if(await btn.isVisible())await btn.click()
  }
- const row=page.getByText('package.json',{exact:true}).first()
+ const row=page.getByText(engine?'nc-room.cjs':'package.json',{exact:true}).first()
  if(!await row.isVisible()){
-   const item=page.getByText('star',{exact:true}).first()
+   const item=page.getByText(root.split('/').at(-1),{exact:true}).first()
    await item.waitFor()
    await row.waitFor({timeout:1500}).catch(async()=>{await item.click();await row.waitFor({timeout:1200}).catch(()=>item.click())})
  }
  await row.click({button:'right'})
  const menu=label=>page.getByText(label,{exact:true}).last()
+ if(engine)await checkEngineMenu(menu,row)
+ else await checkScriptMenu(menu,row)
+} catch(e){
+ console.log('failed',kind,await page.frameLocator('iframe[src*="view=tickets"]').locator('#result').textContent({timeout:500}).catch(()=>''))
+ throw e
+}finally{await browser.close()}
+
+async function checkEngineMenu(menu,row){
+   await menu('房间启动').click()
+   const frame=page.frameLocator('iframe[src*="view=tickets"]')
+   const field=id=>frame.locator('#game-'+id)
+   await field('summary').filter({hasText:'demo/beacon.cjs'}).waitFor()
+   await field('preview').filter({hasText:'构建'}).waitFor()
+   assert.equal(await field('kind').inputValue(),'script')
+   assert.equal(await field('npm').isVisible(),false)
+   assert.equal(await field('tls').inputValue(),'')
+   assert.equal(await field('page').inputValue(),'demo/index.html')
+   assert.equal(await field('resources').inputValue(),'player.js')
+   assert.match(await field('preview').innerText(),/\["node",.*nc-room\.cjs"/)
+   assert.equal(await frame.locator('#live-room').isVisible(),false)
+   const verify=async()=>{
+     await field('port').fill(process.env.TEST_GAME_PORT)
+     await field('plan').click()
+     await field('preview').filter({hasText:'构建'}).waitFor()
+     const checked=page.waitForResponse(r=>r.url().endsWith('/api/game/verify'),{timeout:12000})
+     await field('verify').click()
+     const response=await checked
+     assert.equal(response.status(),200,await response.text())
+     await frame.locator('#result').filter({hasText:'2 项资源通过验证'}).waitFor()
+   }
+   await verify()
+   await frame.locator('#open-room [name=roomId]').fill('menu-beacon')
+   await frame.locator('#open-room button').click()
+   await frame.locator('#live-room').waitFor()
+   const origin=await frame.locator('#room-url').innerText()
+   await frame.locator('#trial').click()
+   const trial=frame.frameLocator('#live-frame[title="独立游戏试玩"]')
+   await trial.getByRole('button',{name:'准备入场'}).click()
+   await trial.getByRole('button',{name:'点亮下一盏'}).click()
+   await trial.locator('#mine').filter({hasText:'1'}).waitFor()
+   if(process.env.DSH_GUIDE_REPORT_DIR)await frame.locator('#live-frame').screenshot({path:process.env.DSH_GUIDE_REPORT_DIR+'/beacon.png'})
+   await frame.locator('#trial').click()
+   const close=async()=>{
+     page.once('dialog',d=>d.accept())
+     await frame.locator('#close-room').click()
+     await frame.locator('#open-room').waitFor()
+   }
+   await close()
+   await frame.locator('#panel-back').click()
+   await row.click({button:'right'})
+   await menu('房间启动').click()
+   await frame.locator('#live-room').waitFor()
+   assert.equal(await frame.locator('#room-url').innerText(),origin)
+   await close()
+   // The installed tarball must also carry the complete sample, including executable mode.
+   await field('kind').selectOption('script')
+   await field('engine-example').click()
+   await field('preview').filter({hasText:'构建'}).waitFor()
+   assert.equal(await field('name').inputValue(),'灯塔接力')
+   assert.notEqual(await field('root').inputValue(),root)
+   await verify()
+   console.log('PASS nc-room.cjs file row, no npm, verify, publish, interactive trial, restore and installed sample')
+}
+
+async function checkScriptMenu(menu,row){
  await menu('脚本启动').hover()
  assert.equal(await menu('房间启动').count(),kind==='both'?1:0)
  await menu('serve:game').click()
@@ -110,9 +176,19 @@ try {
    await frame.locator('#game-layers select').nth(1).waitFor({state:'detached'})
    await frame.locator('#game-plan').click()
    await frame.locator('#game-preview').filter({hasText:'构建'}).waitFor()
+   await frame.locator('#game-verify').click()
+   await frame.locator('#result').filter({hasText:'3 项资源通过验证，试运行已停止'}).waitFor({timeout:12500})
    await frame.locator('#open-room button').click()
    await frame.locator('#live-room').waitFor()
    const initial=await frame.locator('#room-url').innerText()
+   await frame.locator('#trial').click()
+   const trial=frame.frameLocator('#live-frame[title="独立游戏试玩"]')
+   await trial.getByRole('button',{name:'点亮一颗星'}).click()
+   await trial.getByText('已点亮 1 颗').waitFor()
+   if(process.env.DSH_GUIDE_REPORT_DIR)await frame.locator('#live-frame').screenshot({path:process.env.DSH_GUIDE_REPORT_DIR+'/star.png'})
+   await frame.locator('#trial').click()
+   await frame.frameLocator('#live-frame[title="正式游戏"]').getByText('已点亮 0 颗').waitFor()
+   console.log('PASS star file row, three verified assets, trial and live counters isolated')
    page.once('dialog',d=>d.accept())
    await frame.locator('#close-room').click()
    await frame.locator('#open-room').waitFor()
@@ -127,8 +203,26 @@ try {
    await frame.locator('#open-room').waitFor()
    console.log('PASS saved binding auto-restores the original origin')
    console.log('PASS file menu navigated to tickets')
+   // Also cover the non-npm route with this same nc-web/v1 game.
+   await frame.locator('#panel-back').click()
+   await page.getByText('server.mjs',{exact:true}).first().click({button:'right'})
+   await menu('房间启动').click()
+   await frame.locator('#game-summary').filter({hasText:'server.mjs'}).waitFor()
+   assert.equal(await frame.locator('#game-kind').inputValue(),'script')
+   assert.equal(await frame.locator('#game-npm').isVisible(),false)
+   assert.equal(await frame.locator('#live-room').isVisible(),false)
+   await frame.locator('#game-port').fill(process.env.TEST_GAME_PORT)
+   await frame.locator('#game-page').fill('play/index.html')
+   await frame.locator('#game-resources').fill('play/star.js\nplay/star.css')
+   await frame.locator('#game-plan').click()
+   await frame.locator('#game-preview').filter({hasText:'构建'}).waitFor()
+   assert.match(await frame.locator('#game-preview').innerText(),/\["node",.*server\.mjs"/)
+   const verified=page.waitForResponse(r=>r.url().endsWith('/api/game/verify'),{timeout:12500})
+   await frame.locator('#game-verify').click()
+   const response=await verified
+   assert.equal(response.status(),200,await response.text())
+   assert.equal((await response.json()).game.protocol,'nc-web/v1')
+   await frame.locator('#result').filter({hasText:'3 项资源通过验证'}).waitFor()
+   console.log('PASS direct server.mjs file row without npm or game SDK, nc-web/v1')
  }
-} catch(e){
- console.log('failed',kind,await page.frameLocator('iframe[src*="view=tickets"]').locator('#result').textContent({timeout:500}).catch(()=>''))
- throw e
-}finally{await browser.close()}
+}

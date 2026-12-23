@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灯塔接力</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; color: #f6fafb;
+    background: radial-gradient(ellipse at 76% 52%, #1b4755, transparent 65%), #0b1e2d;
+    font: 14px/1.5 system-ui, sans-serif }
+  main { width: min(560px, 100%); padding: 24px }
+  header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+  h1 { margin: 0; font-size: 24px; letter-spacing: .08em }
+  p, #crew { margin: 6px 0; color: #bad2d9; overflow-wrap: anywhere }
+  #sea { display: flex; align-items: end; justify-content: space-around; height: 108px; padding-bottom: 24px;
+    border-bottom: 1px solid #40808c; background: linear-gradient(transparent 77%, #367a873d 77%) }
+  i { width: 8px; height: 24px; border-radius: 5px 5px 0 0; background: #458092 }
+  i:nth-child(even) { height: 40px }
+  i::before { display: block; content: ""; width: 16px; height: 16px; border-radius: 100%;
+    background: #6b9ea7; margin: -6px -4px 0 }
+  i.lit::before { background: #ffdb90; box-shadow: 0 0 15px 4px #ffb03aaa, 0 0 32px #ffb03a }
+  footer { margin-top: 24px }
+  strong { color: #ffdb90; font-size: 22px; font-variant-numeric: tabular-nums }
+  button { font: inherit; font-weight: 600; padding: 10px 20px; border: 0; border-radius: 10px;
+    background: #ffdb90; color: #142e37; cursor: pointer }
+  button:disabled { opacity: .5; cursor: default }
+  button:hover:enabled { background: #ffebbe }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>灯塔接力</h1><span id="crew"></span></header>
+  <p id="status" role="status">等待连接…</p>
+  <div id="sea" aria-hidden="true"></div>
+  <footer>
+    <div>共同点亮 <strong id="total">0</strong> 盏　我点亮了 <span id="mine">0</span> 盏</div>
+    <button id="action" disabled>准备入场</button>
+  </footer>
+</main>
+<script src="../player.js"></script>
+<script>
+  const room=window.NCRoom, get=id=>document.getElementById(id)
+  const action=get('action'),sea=get('sea')
+  for(let n=0;n<8;n++)sea.append(document.createElement('i'))
+  let phase,mine=0,total=-1
+  window.addEventListener('message',event=>{
+    if(event.source===parent && event.data?.type==='live-state'){
+      get('status').textContent='房间已发布。点击上方「本机试玩」体验独立游戏。'
+      action.hidden=true
+    }
+  })
+  room.on('players',players=>{
+    get('crew').textContent=players.filter(p=>p.online).map(p=>p.name+(p.me?'（我）':'')).join(' · ')
+  })
+  room.on('status',next=>{
+    phase=next
+    action.disabled=!['connected','retry-ready','playing'].includes(phase)
+    action.textContent=phase==='playing'?'点亮下一盏':'准备入场'
+    get('status').textContent=({
+      connected:'准备后即可和队友一起点亮海岸。',playing:'每次点亮一盏，集齐八盏开启下一轮。',
+      reconnecting:'连接中断，正在恢复原座位…','retry-ready':'请再次确认入场。'
+    })[phase]||'等待连接…'
+  })
+  action.onclick=()=>phase==='playing'?room.input({next:mine+1}):room.ready()
+  room.on('state',({view})=>{
+    if(mine===view.mine && total===view.total)return
+    mine=view.mine
+    total=view.total
+    get('mine').textContent=mine
+    get('total').textContent=total
+    const count=total?(total-1)%8+1:0
+    Array.from(sea.children).forEach((light,n)=>light.classList.toggle('lit',n<count))
+  })
+</script>
+</body>
+</html>
