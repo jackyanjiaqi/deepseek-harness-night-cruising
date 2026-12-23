@@ -126,13 +126,14 @@ const RAW_GROUPS: readonly TimeoutGroup[] = [
   {
     id: 'guard',
     label: '重复调用守卫',
-    hint: '窗口计数覆盖 A/B 交替；阻断默认关闭。',
+    hint: '前台 Bash 结果不变时默认拦截重复命令。按调用签名阻断需单独开启。',
     entries: [
-      { key: 'guard.repeat.enabled', label: '启用守卫', hint: '0 关闭，1 启用。', defaultMs: 1, minMs: 0, maxMs: 1, unit: 'count' },
+      { key: 'guard.repeat.enabled', label: '启用守卫', hint: '0 关闭所有重复提醒和拦截，1 启用守卫。', defaultMs: 1, minMs: 0, maxMs: 1, unit: 'count' },
+      { key: 'guard.repeat.unchangedBash', label: 'Bash 结果不变次数', hint: '前台命令及执行参数相同，完整结果连续 N 次一致时，在下次执行前拦截。忽略工具说明。设为 0 关闭此项。', defaultMs: 3, minMs: 0, maxMs: 10_000, unit: 'count' },
       { key: 'guard.repeat.window', label: '观察窗口', hint: '最近 N 次跟踪调用。', defaultMs: 24, minMs: 4, maxMs: 10_000, unit: 'count' },
       { key: 'guard.repeat.windowThreshold', label: '窗口阈值', hint: '同签名在窗口内出现 N 次时提醒；后续按 N×2、N×4 升级。', defaultMs: 8, minMs: 2, maxMs: 10_000, unit: 'count' },
       { key: 'guard.repeat.every', label: '重复提醒间隔', hint: '超过最大阈值后，每 +N 次再提醒。', defaultMs: 20, minMs: 1, maxMs: 10_000, unit: 'count' },
-      { key: 'guard.repeat.block', label: '重复阻断', hint: '0 仅提醒，1 在达到阻断阈值时拒绝该次调用。', defaultMs: 0, minMs: 0, maxMs: 1, unit: 'count' },
+      { key: 'guard.repeat.block', label: '重复阻断', hint: '按调用签名计数，0 仅提醒，1 达到阈值时阻断。此项不影响 Bash 结果检查。', defaultMs: 0, minMs: 0, maxMs: 1, unit: 'count' },
       { key: 'guard.repeat.blockAfter', label: '阻断阈值', hint: '窗口/连续计数达到 N 时阻断（仅在重复阻断启用时生效）。', defaultMs: 40, minMs: 1, maxMs: 100_000, unit: 'count' },
     ],
   },
@@ -157,7 +158,7 @@ const REGISTRY_BY_KEY: ReadonlyMap<string, (typeof TIMEOUT_RULES)[number]> = new
 /** Catalog with every registered row's bounds replaced by its registry rule. */
 export const NIGHT_TIMEOUT_GROUPS: readonly TimeoutGroup[] = RAW_GROUPS.map(group => ({
   ...group,
-  entries: group.entries.map(entry => {
+  entries: group.entries.map((entry) => {
     const rule = REGISTRY_BY_KEY.get(entry.key)
     if (rule === undefined) return entry
     return {
@@ -240,11 +241,17 @@ export async function readNightTimeouts(): Promise<Record<string, number>> {
  * Validate one submitted value against its catalog row.
  *
  * @param entry - Catalog row that owns the key.
- * @param value - Submitted milliseconds.
+ * @param value - Submitted duration or count.
  * @returns An error message, or `undefined` when accepted.
  */
 function validateValue(entry: TimeoutEntry, value: number): string | undefined {
   if (entry.locked) return `${entry.label} 由仓库政策固定，不可修改`
+  if (entry.unit === 'count') {
+    if (!Number.isSafeInteger(value) || value < entry.minMs || value > entry.maxMs) {
+      return `${entry.label} 必须是 ${entry.minMs} 到 ${entry.maxMs} 之间的整数`
+    }
+    return undefined
+  }
   if (!Number.isSafeInteger(value)) return `${entry.label} 必须是整数毫秒`
   const registryProblem = validateTimeoutSetting(entry.key, value)
   if (registryProblem !== undefined) return registryProblem
@@ -274,8 +281,8 @@ async function writeNightTimeouts(values: Readonly<Record<string, number>>): Pro
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = []
   let size = 0
-  for await (const chunk of req) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+  for await (const chunk of req as AsyncIterable<Buffer | string>) {
+    const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
     size += buffer.length
     if (size > MAX_BODY_BYTES) throw new Error('请求体过大')
     chunks.push(buffer)
@@ -344,7 +351,7 @@ export async function handleNightTimeoutsRequest(
     if (candidate === undefined) continue
     const value = sanitize(candidate)
     if (value === undefined) {
-      sendJson(res, 400, { error: `${entry.label} 必须是整数毫秒` })
+      sendJson(res, 400, { error: entry.unit === 'count' ? `${entry.label} 必须是非负整数` : `${entry.label} 必须是整数毫秒` })
       return
     }
     if (entry.locked) {
@@ -380,7 +387,7 @@ export function installNightTimeouts(ctx: Context): void {
   // Publish before any job/subagent plugin resolves its defaults. A save from
   // the footer republishes synchronously in `handle`.
   configureTimeouts(NIGHT_TIMEOUT_DEFAULTS)
-  void readNightTimeouts().then(values => { configureTimeouts(values) }, () => {})
+  void readNightTimeouts().then((values) => { configureTimeouts(values) }, () => {})
   ctx.inject(['connection'], (connectionCtx) => {
     connectionCtx.effect(() => connectionCtx.webServer.register({
       kind: 'exact',

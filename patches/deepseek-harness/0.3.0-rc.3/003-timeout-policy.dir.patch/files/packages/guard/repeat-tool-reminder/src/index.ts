@@ -1,15 +1,14 @@
 /**
- * Advisory per-agent detector for model-direct repeat calls. It enriches post-execute decisions
- * with logged model context without vetoing or rewriting calls. Configuration
- * and chain semantics live in the package README; rationale lives in the
- * repeat-tool-reminder Agent Note.
+ * Per-agent repeat detection. Decide denials before dispatch, attach notices to
+ * the logged result, and compare only completed foreground Bash outcomes.
  * @module @deepseek-ai/dsh-repeat-tool-reminder
  */
 
+import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { settingNumber } from '@deepseek-ai/dsh-timeout'
 import z from '@deepseek-ai/schemastery'
-import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContextFormed } from '@deepseek-ai/dsh-llm'
 declare module '@deepseek-ai/dsh-llm' {
@@ -20,9 +19,10 @@ declare module '@deepseek-ai/dsh-llm' {
 
 import type { MessageSource } from '@deepseek-ai/dsh-llm'
 import type { UserMessage } from '@deepseek-ai/dsh-session'
-import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import { RUN_CODE_NAME, type PostToolDecision, type ToolExecution, type ToolExecutionResult, type ToolExecutionToken } from '@deepseek-ai/dsh-tools'
 
 export const name = 'repeat-tool-reminder'
+export const inject = ['tools']
 
 /**
  * Plugin config, validated by the same-named schemastery schema plus the
@@ -61,9 +61,9 @@ export interface Config {
   windowThresholds?: number[]
   /** After the largest threshold, remind again every N calls (default 20). */
   repeatEvery?: number
-  /** `advisory` keeps reminders only; `block` also rejects a call at `blockAfter` (default `advisory`). */
+  /** Signature-only policy. The separate unchanged Bash result check is controlled by the footer. */
   escalation?: 'advisory' | 'block'
-  /** Window occurrence count that turns a call into a block when escalation is `block` (default 40). */
+  /** Consecutive or window count that denies dispatch in block mode (default 40). */
   blockAfter?: number
 }
 
@@ -207,11 +207,50 @@ interface Chain {
   window: Map<string, number>
 }
 
-/** The reminder and whether this attempt must also reject the call. */
+// Keep presentation labels out of executable identities. In particular, never
+// rewrite the source text of a program or strip fields inside a command.
+function executionArguments(exec: ToolExecution): string {
+  const args = exec.arguments
+  if ((exec.name === 'bash' || exec.name === RUN_CODE_NAME) && typeof args === 'object' && args !== null && !Array.isArray(args)) {
+    return canonicalize(Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'description')))
+  }
+  return canonicalize(args)
+}
+
+function completeStream(stream: unknown): boolean {
+  return typeof stream === 'object' && stream !== null && 'text' in stream && typeof stream.text === 'string'
+    && 'truncated' in stream && stream.truncated === false
+}
+
+/** Retain a digest of the complete canonical result, never a second copy of command output. */
+function foregroundDigest(result: ToolExecutionResult): string | undefined {
+  const value = result.value
+  if (typeof value !== 'object' || value === null || !('kind' in value) || value.kind !== 'foreground'
+    || !('exitCode' in value) || typeof value.exitCode !== 'number' || 'stopped' in value
+    || !('timedOut' in value) || value.timedOut !== false || !('aborted' in value) || value.aborted !== false
+    || !('stdout' in value) || !completeStream(value.stdout) || !('stderr' in value) || !completeStream(value.stderr)) return undefined
+  return createHash('sha256').update(canonicalize(value)).digest('hex')
+}
+
+interface BashHistory {
+  key: string
+  digest: string
+  owner: ToolExecutionToken
+  count: number
+}
+
+/** The invocation token correlates preparation, nested PTC bindings and finalization. */
+interface Attempt {
+  readonly name: string
+  /** Absent on a program that only carries tracked bindings. */
+  readonly key?: string
+  delegated: boolean
+  notice?: Observation
+}
+
 interface Observation {
   readonly reminder: UserMessage
-  readonly block: boolean
-  /** Model-facing block text; present when {@link block} is true. */
+  /** Only present when the pre-dispatch guard issued a denial. */
   readonly feedback?: string
 }
 
@@ -231,11 +270,10 @@ function stillReminder(toolName: string, count: number): string {
     + 'The loop has not produced new information. Change the arguments, change the approach, or finish.'
 }
 
-/** The model-facing text substituted for a blocked repeated call. */
-function blockFeedback(toolName: string, count: number): string {
-  return `Blocked repeated tool call: ${toolName} reached ${count} calls in the observation window. `
-    + 'This call was not executed. Inspect the previous results and choose a different action, '
-    + 'different arguments, or finish the task.'
+function blockFeedback(toolName: string, reason: string): string {
+  return `Blocked repeated tool call: ${toolName} was not executed. ${reason} `
+    + 'Use the previous result to answer the user now. If essential information is missing, '
+    + 'identify it or take a different action. Do not retry this operation.'
 }
 
 /**
@@ -263,6 +301,17 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   const chains = new WeakMap<Agent, Chain>()
+  // A program and its bindings are two different streams. Putting both into
+  // the same window would make every Bash repeat look like A/B alternation.
+  const nestedBash = new WeakMap<Agent, Chain>()
+  const bash = new WeakMap<Agent, BashHistory>()
+  const attempts = new WeakMap<ToolExecutionToken, Attempt>()
+
+  function reset(agent: Agent): void {
+    chains.delete(agent)
+    nestedBash.delete(agent)
+    bash.delete(agent)
+  }
 
   /** Whether a tool participates in the chain (untracked calls are transparent: they neither count nor reset). */
   function tracked(toolName: string): boolean {
@@ -277,7 +326,7 @@ export function apply(ctx: Context, config: Config): void {
   function policy(): {
     enabled: boolean
     windowSize: number
-    windowThresholds: number[]
+    unchangedBash: number
     windowThresholdSet: Set<number>
     repeatEvery: number
     blockAfter: number
@@ -292,32 +341,39 @@ export function apply(ctx: Context, config: Config): void {
     const repeatEvery = Math.max(1, Math.floor(settingNumber('guard.repeat.every', configuredRepeatEvery)))
     const blockAfter = Math.max(1, Math.floor(settingNumber('guard.repeat.blockAfter', configuredBlockAfter)))
     const blockEnabled = configuredEscalation === 'block' || settingNumber('guard.repeat.block', 0) !== 0
-    return { enabled, windowSize, windowThresholds, windowThresholdSet: new Set(windowThresholds), repeatEvery, blockAfter, blockEnabled }
+    const unchangedBash = Math.floor(settingNumber('guard.repeat.unchangedBash', 3))
+    return { enabled, windowSize, unchangedBash, windowThresholdSet: new Set(windowThresholds), repeatEvery, blockAfter, blockEnabled }
   }
 
-  /**
-   * Advance the calling agent's chain and window for one model-direct attempt,
-   * then return the reminder and block decision. Nested executions neither
-   * count nor reset. Counting happens here — in post-execute — because denied
-   * calls also flow through this waterfall (`ToolRuntime.execute` routes a deny
-   * through the same pipeline), and a model hammering a denied call is exactly
-   * the loop worth breaking.
-   */
-  function observe(exec: ToolExecution, result: Readonly<ToolExecutionResult>): Observation | undefined {
-    // A direct `ctx.tools.execute()` caller has no model to remind and no id
-    // to key on; only agent-loop calls participate.
-    const agent = exec.agent
-    if (!agent || exec.parent !== undefined) return undefined
-    if (!result.isError && restartPatterns.some(pattern => pattern.test(exec.name))) {
-      chains.delete(agent)
-      return undefined
-    }
-    if (!tracked(exec.name)) return undefined
+  /** Count an attempt exactly once, including attempts refused by another policy. */
+  function observe(exec: ToolExecution, agent: Agent, canDeny: boolean): Attempt | undefined {
+    const parent = exec.parent && attempts.get(exec.parent.token)
+    if (exec.parent && parent?.name !== RUN_CODE_NAME) return
     const live = policy()
-    if (!live.enabled) return undefined
-    const canonical = canonicalize(exec.arguments)
-    const key = JSON.stringify([exec.name, canonical])
-    const chain = chains.get(agent) ?? { key: '', count: 0, ring: [], window: new Map<string, number>() }
+    if (!live.enabled) {
+      reset(agent)
+      return
+    }
+    if (!tracked(exec.name)) {
+      // An include list may select Bash alone. Keep the enclosing token for
+      // correlation unless the entire program was explicitly excluded.
+      if (exec.name === RUN_CODE_NAME && !excludePatterns.some(pattern => pattern.test(exec.name))) {
+        attempts.set(exec.token, { name: exec.name, delegated: false })
+      }
+      return
+    }
+    if (parent && exec.name !== 'bash') {
+      bash.delete(agent)
+      nestedBash.delete(agent)
+      return
+    }
+    if (parent) parent.delegated = true
+    const history = parent ? nestedBash : chains
+    const canonical = executionArguments(exec)
+    const key = JSON.stringify([exec.name, exec.host?.id, exec.host?.cwd, canonical])
+    const attempt: Attempt = { name: exec.name, key, delegated: false }
+    attempts.set(exec.token, attempt)
+    const chain = history.get(agent) ?? { key: '', count: 0, ring: [], window: new Map<string, number>() }
     const count = chain.key === key ? chain.count + 1 : 1
     chain.key = key
     chain.count = count
@@ -329,13 +385,22 @@ export function apply(ctx: Context, config: Config): void {
       if (left <= 0) chain.window.delete(dropped)
       else chain.window.set(dropped, left)
     }
-    chains.set(agent, chain)
+    history.set(agent, chain)
 
     const windowCount = chain.window.get(key) ?? 1
     const escalationCount = Math.max(count, windowCount)
+    const previous = bash.get(agent)
     let text: string | undefined
-    let block = false
-    if (thresholdSet.has(count)) {
+    let feedback: string | undefined
+    if (canDeny && exec.name === 'bash' && live.unchangedBash > 0 && previous?.key === key
+      && previous.owner !== exec.parent?.token && previous.count >= live.unchangedBash) {
+      feedback = blockFeedback(exec.name, `The last ${previous.count} completed executions produced identical results.`)
+    } else if (canDeny && live.blockEnabled && escalationCount >= live.blockAfter) {
+      feedback = blockFeedback(exec.name, `This operation has been requested ${escalationCount} times.`)
+    }
+    if (feedback !== undefined) {
+      text = feedback
+    } else if (thresholdSet.has(count)) {
       text = count === thresholds[0]
         ? GENTLE_REMINDER
         : detailedReminder(exec.name, count, previewArguments(canonical, argumentsPreviewChars))
@@ -345,42 +410,69 @@ export function apply(ctx: Context, config: Config): void {
       text = stillReminder(exec.name, count)
     } else if (windowCount > maxConfiguredWindow && (windowCount - maxConfiguredWindow) % live.repeatEvery === 0) {
       text = stillReminder(exec.name, windowCount)
-    } else if (live.blockEnabled && escalationCount >= live.blockAfter) {
-      text = blockFeedback(exec.name, escalationCount)
-      block = true
     }
-    if (text === undefined) return undefined
+    if (text === undefined) return attempt
     const reminder = createUserMessage({
       content: [{ type: 'text', text }],
       source: { ...REMINDER_SOURCE, form: 'notice', summary: `${exec.name} × ${escalationCount}` },
     })
-    return { reminder, block, ...block ? { feedback: text } : {} }
+    attempt.notice = { reminder, ...feedback === undefined ? {} : { feedback } }
+    return attempt
   }
 
-  // Observe-and-enrich, never veto by default: count first (state advances
-  // regardless of the downstream outcome), DELEGATE so a later listener can
-  // still block or replace, then fold the reminder onto whatever came back.
-  // An explicitly enabled block replaces an accepted call with a rejection
-  // while still attaching the reminder as context.
-  ctx.on('tools/post-execute', async (exec, result, next): Promise<PostToolDecision> => {
-    const observation = observe(exec, result)
-    const downstream = await next()
-    if (observation === undefined) return downstream
-    if (observation.block && downstream.kind === 'accept') {
-      return {
-        kind: 'block',
-        feedback: [{ type: 'text', text: observation.feedback ?? 'Repeated tool call blocked' }],
-        additionalContexts: prependContext(observation.reminder, downstream.additionalContexts),
-      }
-    }
-    return { ...downstream, additionalContexts: prependContext(observation.reminder, downstream.additionalContexts) }
+  function restarts(exec: ToolExecution): boolean {
+    return restartPatterns.some(pattern => pattern.test(exec.name))
+  }
+
+  // Guards run after permission checks and before the tool body. Reserve the
+  // signature here so a parallel batch cannot pass the same threshold twice.
+  ctx.tools.guard((exec) => {
+    if (!exec.agent || restarts(exec)) return
+    const feedback = observe(exec, exec.agent, true)?.notice?.feedback
+    if (feedback) return { reason: feedback, info: { name: 'RepeatedToolCallError', code: 'REPEATED_TOOL_CALL' } }
   })
 
-  // A user interjection changes the context; repetition across it is not a
-  // loop. Pure reset hook: always delegates (attaching nothing, vetoing
-  // nothing).
-  ctx.on('agent/pre-step', ({ agent, messages }, next): Promise<PreStepDecision> => {
-    if (messages.some(message => message.source.kind === 'user')) chains.delete(agent)
-    return next()
+  ctx.on('tools/post-execute', async (exec, result, next): Promise<PostToolDecision> => {
+    const downstream = await next()
+    const agent = exec.agent
+    if (!agent) return downstream
+    if (restarts(exec) && !result.isError && downstream.kind === 'accept') {
+      reset(agent)
+      return downstream
+    }
+    // A pre-execute denial skips guards but still reaches post-execute. Keep
+    // the policy's original error and count the attempt for reminders only.
+    const attempt = attempts.get(exec.token) ?? observe(exec, agent, false)
+    if (!attempt?.notice || attempt.delegated) return downstream
+    return { ...downstream, additionalContexts: prependContext(attempt.notice.reminder, downstream.additionalContexts) }
+  })
+
+  ctx.on('tools/result', (exec, result) => {
+    const agent = exec.agent
+    const attempt = attempts.get(exec.token)
+    if (!agent || !attempt?.key || attempt.delegated || attempt.notice?.feedback) return
+    if (!exec.parent) nestedBash.delete(agent)
+    if (exec.name !== 'bash' || settingNumber('guard.repeat.unchangedBash', 3) === 0) {
+      bash.delete(agent)
+      return
+    }
+    const digest = foregroundDigest(result)
+    if (digest === undefined) {
+      bash.delete(agent)
+      return
+    }
+    const previous = bash.get(agent)
+    // A scripted loop can intentionally sample the same command many times.
+    // Count it once per model call, even if several bindings finish in a row.
+    const owner = exec.parent?.token ?? exec.token
+    const same = previous?.key === attempt.key && previous.digest === digest
+    const count = same ? previous.count + Number(previous.owner !== owner) : 1
+    bash.set(agent, { key: attempt.key, digest, owner, count })
+  })
+
+  ctx.on('agent/pre-step', async ({ agent }, next) => {
+    const decision = await next()
+    if (decision.kind === 'enter' && decision.messages.some(message => message.source.kind === 'user')) reset(agent)
+    return decision
   })
 }

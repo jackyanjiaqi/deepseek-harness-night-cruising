@@ -8,7 +8,7 @@ import type { ContextFormed } from '@deepseek-ai/dsh-llm'
 import type { SessionId, SessionEvent } from '@deepseek-ai/dsh-session'
 import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import { defineTool, type ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { configureTimeouts } from '@deepseek-ai/dsh-timeout'
@@ -139,11 +139,21 @@ describe('window and escalation', () => {
     expect(found.some(entry => entry.text.includes('Still repeating'))).toBe(true)
   })
 
-  it('blocks a repeated call only when the bottom bar enables it', async () => {
-    configureTimeouts({ 'guard.repeat.block': 1, 'guard.repeat.blockAfter': 12 })
+  it('denies before dispatch even on reminder thresholds, and allows a new prompt', async () => {
+    configureTimeouts({ 'guard.repeat.block': 1, 'guard.repeat.blockAfter': 3 })
     const ctx = await harness()
+    let executions = 0
+    ctx.tools.register(defineContentToolFixture({
+      name: 'write_probe', description: 'Count side effects.', parameters: {},
+      async execute() {
+        executions++
+        return [{ type: 'text', text: 'ok' }]
+      },
+    }))
     const adapter = new MockAdapter([
-      ...Array.from({ length: 12 }, (_, i) => toolCallResponse(`c${i}`, 'probe', { q: 'same' })),
+      ...Array.from({ length: 8 }, (_, i) => toolCallResponse(`c${i}`, 'write_probe', {})),
+      textResponse('done'),
+      toolCallResponse('again', 'write_probe', {}),
       textResponse('done'),
     ])
     ctx.llm.registerAdapter(['mock'], adapter)
@@ -151,8 +161,13 @@ describe('window and escalation', () => {
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
 
-    const found = reminders(agent)
-    expect(found.some(entry => entry.text.includes('Blocked repeated tool call'))).toBe(true)
+    expect(executions).toBe(2)
+    const results = agent.session.snapshotEvents().filter(e => e.type === 'tool/result')
+    expect(results.slice(2).map(e => e.data.error?.code)).toEqual(Array(6).fill('REPEATED_TOOL_CALL'))
+    expect(reminders(agent)[0]?.text).toContain('Blocked repeated tool call')
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'again' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+    expect(executions).toBe(3)
   })
 })
 
@@ -562,5 +577,122 @@ describe('config validation fails loud', () => {
     await expect(ctx.plugin(RepeatToolGuard, { argumentsPreviewChars: 0 })).rejects.toThrow(/argumentsPreviewChars/)
     const ctx2 = await spine()
     await expect(ctx2.plugin(RepeatToolGuard, { argumentsPreviewChars: 12.5 })).rejects.toThrow(/argumentsPreviewChars/)
+  })
+})
+
+describe('unchanged foreground bash results in run_code', () => {
+  const check = { command: 'ls nc-room.json || echo missing', workdir: '/sdk' }
+
+  async function runChecks(steps: (typeof check | 'wait')[], options: {
+    outputs?: string[]
+    truncated?: boolean
+    config?: Config
+    samples?: number
+  } = {}) {
+    const ctx = await harness(options.config ?? { restartCountAfter: ['job_output'] })
+    onTestFinished(async () => { await ctx.fiber.dispose() })
+    const executed: string[] = []
+    const results: ToolExecutionResult[] = []
+    ctx.tools.register(defineTool({
+      name: 'bash', description: 'Run a command.',
+      parameters: { command: { type: 'string', required: true }, workdir: { type: 'string', required: true } },
+      output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
+      async execute({ command, workdir }) {
+        const text = options.outputs?.[executed.length] ?? 'missing'
+        executed.push(command)
+        return {
+          kind: 'foreground', cwd: workdir, exitCode: 0, signal: null, timedOut: false, aborted: false, timeoutMs: 30000,
+          stdout: { text, truncated: options.truncated ?? false }, stderr: { text: '', truncated: false },
+        }
+      },
+    }))
+    ctx.tools.register(defineContentToolFixture({
+      name: 'job_output', description: 'Wait for a job.', parameters: {},
+      async execute() { return [{ type: 'text', text: 'finished' }] },
+    }))
+    const calls = steps.map((step, i) => step === 'wait'
+      ? { name: 'job_output', args: { job_id: 'build', wait: true } }
+      : { name: 'bash', args: { ...step, description: `Check config ${i}` } })
+    let index = 0
+    const program = defineContentToolFixture({
+      name: 'run_code', description: 'Run nested calls.', parameters: {},
+      async execute(_args, exec) {
+        const { name, args } = calls[index++]!
+        for (let sample = 0; sample < (options.samples ?? 1); sample++) {
+          const result = await executeToolFixture(ctx, {
+            name, arguments: args, callId: brandString<ToolCallId>(`${exec.callId}:ptc:${sample + 1}`), rootCallId: exec.rootCallId,
+            parent: { token: exec.token, host: exec.host }, signal: exec.signal,
+            ...exec.agent === undefined ? {} : { agent: exec.agent },
+          })
+          results.push(result)
+          // PTC forwards nested contexts before a failed binding rejects the program.
+          for (const message of result.additionalContexts ?? []) exec.deferContext(message)
+          if (result.isError) throw new Error(result.error.message)
+        }
+        return results.at(-1)!.content
+      },
+    })
+    ctx.tools.include({ get: name => name === program.name ? program : undefined, getAll: () => [program] })
+    const adapter = new MockAdapter([
+      ...calls.map(({ name, args }, i) => toolCallResponse(`c${i}`, 'run_code', {
+        code: `await tools.${name}(${JSON.stringify(args)})`, description: `Inspect launch requirements ${i}`,
+      })),
+      textResponse('done'),
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('bash-checks'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+    return { executed, results, adapter }
+  }
+
+  it('denies the fourth and fifth attempts before dispatch despite changing both descriptions, then allows another command', async () => {
+    const other = { ...check, command: 'ls examples' }
+    const { executed, results, adapter } = await runChecks([check, check, check, check, check, other])
+    expect(executed).toEqual([check.command, check.command, check.command, other.command])
+    expect(results.map(result => result.error?.info?.code)).toEqual([
+      undefined, undefined, undefined, 'REPEATED_TOOL_CALL', 'REPEATED_TOOL_CALL', undefined,
+    ])
+    const notice = results[3]!.additionalContexts?.find(message => message.source.kind === 'repeat-tool-reminder')
+    expect(notice).toBeDefined()
+    expect(adapter.requests[4]!.messages).toContainEqual(expect.objectContaining({
+      role: 'user', source: notice!.source, content: notice!.content,
+    }))
+    expect(adapter.requests).toHaveLength(7)
+  })
+
+  it('resets on changed output and a successful nested wait, and distinguishes working directories', async () => {
+    const { executed, results } = await runChecks([
+      check, check, check, check, check, 'wait', check, check, check, { ...check, workdir: '/examples' },
+    ], { outputs: ['building', 'building'] })
+    expect(executed).toHaveLength(9)
+    expect(results).toHaveLength(10)
+    expect(results.every(result => !result.isError)).toBe(true)
+  })
+
+  it('tracks the binding when only bash is included and preserves explicit exclusions', async () => {
+    configureTimeouts({ 'guard.repeat.unchangedBash': 1 })
+    const selected = await runChecks([check, check], { config: { include: ['bash'] } })
+    expect(selected.executed).toHaveLength(1)
+    const excluded = await runChecks([check, check], { config: { exclude: ['bash'] } })
+    expect(excluded.executed).toHaveLength(2)
+  })
+
+  it('does not infer identical results from a truncated output prefix', async () => {
+    const { executed } = await runChecks([check, check, check, check], { truncated: true })
+    expect(executed).toHaveLength(4)
+  })
+
+  it('counts repeated samples inside one program once for the unchanged-result check', async () => {
+    const { executed, results } = await runChecks([check, check, check, check], { samples: 4 })
+    expect(executed).toHaveLength(12)
+    expect(results.at(-1)?.error?.info?.code).toBe('REPEATED_TOOL_CALL')
+  })
+
+  it.each(['guard.repeat.unchangedBash', 'guard.repeat.enabled'])('allows unchanged checks when %s is off', async (key) => {
+    configureTimeouts({ [key]: 0 })
+    const { executed, results } = await runChecks([check, check, check, check, check])
+    expect(executed).toHaveLength(5)
+    expect(results.every(result => !result.isError)).toBe(true)
   })
 })

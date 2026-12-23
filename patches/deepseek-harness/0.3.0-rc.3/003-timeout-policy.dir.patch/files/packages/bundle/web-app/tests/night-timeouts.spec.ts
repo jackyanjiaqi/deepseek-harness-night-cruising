@@ -4,11 +4,11 @@
  * observable side effect and the published timeout value as the runtime one.
  */
 
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { configureTimeouts, settingNumber, timeoutSetting } from '@deepseek-ai/dsh-timeout'
 import {
@@ -36,7 +36,7 @@ beforeEach(async () => {
 afterEach(async () => {
   configureTimeouts({})
   vi.unstubAllEnvs()
-  if (server !== undefined) await new Promise<void>(resolve => { server!.close(() => { resolve() }) })
+  if (server !== undefined) await new Promise<void>((resolve) => { server!.close(() => { resolve() }) })
   server = undefined
   if (root !== undefined) await rm(root, { recursive: true, force: true })
   root = undefined
@@ -111,6 +111,41 @@ describe('night timeout settings route', () => {
   it('rejects a window threshold larger than the window', async () => {
     const { status } = await request('PUT', { values: { 'guard.repeat.window': 8, 'guard.repeat.windowThreshold': 9 } })
     expect(status).toBe(400)
+  })
+
+  it('applies the Bash default to a saved v1 profile without rewriting its signature policy', async () => {
+    const path = nightTimeoutSettingsPath()
+    const legacy = JSON.stringify({ version: 1, values: { 'guard.repeat.block': 0, 'guard.repeat.blockAfter': 40 } })
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, legacy)
+    const { status, json } = await request('GET')
+    expect(status).toBe(200)
+    expect(valueOf(json, 'guard.repeat.unchangedBash')).toBe(3)
+    expect(valueOf(json, 'guard.repeat.block')).toBe(0)
+    expect(valueOf(json, 'guard.repeat.blockAfter')).toBe(40)
+    expect(await readFile(path, 'utf8')).toBe(legacy)
+    expect((await request('PUT', { values: { 'guard.repeat.block': 1 } })).status).toBe(200)
+    expect(settingNumber('guard.repeat.unchangedBash', -1)).toBe(3)
+    expect(await readNightTimeouts()).toMatchObject({ 'guard.repeat.block': 1, 'guard.repeat.unchangedBash': 3 })
+  })
+
+  it.each([0, 1, 10_000])('publishes and persists an unchanged Bash threshold of %i', async (threshold) => {
+    const key = 'guard.repeat.unchangedBash'
+    const { status, json } = await request('PUT', { values: { [key]: threshold } })
+    expect(status).toBe(200)
+    expect(valueOf(json, key)).toBe(threshold)
+    expect(settingNumber(key, -1)).toBe(threshold)
+    expect((await readNightTimeouts())[key]).toBe(threshold)
+  })
+
+  it.each([-1, 1.5, 10_001])('rejects invalid unchanged Bash counts (%s) without changing settings', async (threshold) => {
+    const key = 'guard.repeat.unchangedBash'
+    expect((await request('PUT', { values: { [key]: 1 } })).status).toBe(200)
+    const { status, json } = await request('PUT', { values: { [key]: threshold } })
+    expect(status).toBe(400)
+    expect(json).toHaveProperty('error', expect.stringContaining('整数'))
+    expect(settingNumber(key, -1)).toBe(1)
+    expect((await readNightTimeouts())[key]).toBe(1)
   })
 
   it('rejects a write to a policy-owned row', async () => {

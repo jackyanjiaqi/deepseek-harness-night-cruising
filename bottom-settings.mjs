@@ -144,13 +144,14 @@ export const BOTTOM_SETTING_GROUPS = [
   {
     id: 'guard',
     label: '重复调用守卫',
-    hint: '窗口计数覆盖 A/B 交替；阻断默认关闭。',
+    hint: '前台 Bash 结果不变时默认拦截重复命令。按调用签名阻断需单独开启。',
     entries: [
-      { key: 'guard.repeat.enabled', label: '启用守卫', unit: 'count', default: 1, min: 0, max: 1, hint: '0 关闭，1 启用。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
+      { key: 'guard.repeat.enabled', label: '启用守卫', unit: 'count', default: 1, min: 0, max: 1, hint: '0 关闭所有重复提醒和拦截，1 启用守卫。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
+      { key: 'guard.repeat.unchangedBash', label: 'Bash 结果不变次数', unit: 'count', default: 3, min: 0, max: 10_000, hint: '前台命令及执行参数相同，完整结果连续 N 次一致时，在下次执行前拦截。忽略工具说明。设为 0 关闭此项。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
       { key: 'guard.repeat.window', label: '观察窗口', unit: 'count', default: 24, min: 4, max: 10_000, hint: '最近 N 次跟踪调用。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
       { key: 'guard.repeat.windowThreshold', label: '窗口阈值', unit: 'count', default: 8, min: 2, max: 10_000, hint: '同签名在窗口内出现 N 次时提醒；后续按 N×2、N×4 升级。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
       { key: 'guard.repeat.every', label: '重复提醒间隔', unit: 'count', default: 20, min: 1, max: 10_000, hint: '超过最大阈值后，每 +N 次再提醒。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
-      { key: 'guard.repeat.block', label: '重复阻断', unit: 'count', default: 0, min: 0, max: 1, hint: '0 仅提醒，1 在达到阻断阈值时拒绝该次调用。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
+      { key: 'guard.repeat.block', label: '重复阻断', unit: 'count', default: 0, min: 0, max: 1, hint: '按调用签名计数，0 仅提醒，1 达到阈值时阻断。此项不影响 Bash 结果检查。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
       { key: 'guard.repeat.blockAfter', label: '阻断阈值', unit: 'count', default: 40, min: 1, max: 100_000, hint: '窗口/连续计数达到 N 时阻断（仅在重复阻断启用时生效）。', consumer: 'packages/guard/repeat-tool-reminder/src/index.ts' },
     ],
   },
