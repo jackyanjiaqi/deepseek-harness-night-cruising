@@ -1,4 +1,5 @@
 import { hostReader, workspaceProvider } from './src/workspaces.js'
+import { SessionSourceRegistry } from './src/session-sources.js'
 import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -391,9 +392,15 @@ export class Runtime {
 }
 
 export function apply(ctx,options={}) {
-  const runtime = new Runtime({...options,readWorkspace:hostReader(ctx)})
+  const sessionSources = new SessionSourceRegistry()
+  const runtime = new Runtime({...options,readWorkspace:hostReader(ctx, sessionSources)})
   ctx.inject(['tools'],child=>child.effect(()=>registerRoomTools(child,runtime)))
   ctx.provide('subaccountWorkspaces',workspaceProvider(runtime))
+  // Generic read-only session source seam for sibling plugins (e.g. Codex).
+  ctx.provide('subaccountSessionSources', {
+    register: source => sessionSources.register(source),
+    list: () => sessionSources.list(),
+  })
   // Narrow extension point for sibling plugins to serve inbound command types.
   ctx.provide('phoneMeshCommands', { register: (type, handler, devicePub) => runtime.registerCommand(type, handler, devicePub) })
   ctx.effect(()=>()=>runtime.dispose())

@@ -17,6 +17,7 @@ import { TransferManager } from './transfer.js'
 import { EncryptedVault } from './vault.js'
 import { HostedVault } from './vault2.js'
 import { DataPlane, rpcError } from './data.js'
+import { SessionSourceRegistry } from './session-sources.js'
 import { PendingCalls, requestFrame, toWireError } from './rpc.js'
 import { fingerprintOf, loadOrCreateIdentity, pairCode, signBytes, verifyBytes } from './identity.js'
 import { readAccount, isSubDevice } from './account.js'
@@ -125,7 +126,8 @@ export class Mesh {
           : undefined,
       },
     })
-    this.data = new DataPlane(ctx, this.config, log)
+    this.sessionSources = new SessionSourceRegistry()
+    this.data = new DataPlane(ctx, this.config, log, this.sessionSources)
     // Narrow extension point: ops served by sibling plugins (e.g. dsh-mesh-safe-command).
     // account-mesh's own whitelist below stays read-only; extra handlers are third-party
     // code and the registering plugin owns their gating. Still behind verified+trusted.
@@ -143,7 +145,7 @@ export class Mesh {
     this.vault = this.config.vaultEnabled !== false && this.config.vaultMode === 'session'
       ? new EncryptedVault({ dir: path.join(this.dataDir, 'vault'), maxBytes: this.config.vaultMaxBytes, log })
       : null
-    this.transfer = new TransferManager({ ctx, config: this.config, log, codec, vault: this.vault, hostedVault: this.hostedVault })
+    this.transfer = new TransferManager({ ctx, config: this.config, log, codec, vault: this.vault, hostedVault: this.hostedVault, sessionSources: this.sessionSources })
     this.account = { status: 'unknown' }
     this.accountTag = undefined
     this.deviceId = undefined
@@ -857,6 +859,11 @@ export class Mesh {
     return () => { this.extraOps.delete(op) }
   }
 
+  /** Register one generic read-only session source for sibling plugins. */
+  registerSessionSource(source) {
+    return this.sessionSources.register(source)
+  }
+
   /** Fixed read-only operation whitelist. No write, prompt or shell path exists. */
   async runOp(op, params) {
     if (op === 'summary') return this.describeForPeer()
@@ -925,6 +932,11 @@ export class Mesh {
 
   /** Stable size/mtime fingerprint used by the hosted-vault freshness check. */
   async sessionFingerprint(sessionId) {
+    const source = this.sessionSources.resolve(sessionId)
+    if (source && typeof source.fingerprint === 'function') {
+      const value = await source.fingerprint(sessionId)
+      if (value) return value
+    }
     const persistence = this.ctx.get('sessionPersistence')
     if (!persistence?.stat) return null
     const snapshot = await persistence.stat(sessionId, {})

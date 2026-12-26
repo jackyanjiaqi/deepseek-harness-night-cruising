@@ -33,6 +33,19 @@ window.__ModuleLoader__.load({
         tagDone: '完成',
         tagCustom: '自定义标签',
         tagDevice: '设备类型／状态',
+        tagSource: '会话来源',
+        sourceZone: '{label} 专区',
+        batchTags: '批量标签',
+        batchTitle: '批量标签 · {name}',
+        batchNoSessions: '当前没有可操作的可见会话',
+        batchDeleteHint: '删除标签会同时移除当前范围之外其他会话对该标签的使用，请确认。',
+        batchConfirmDelete: '确认删除标签',
+        batchCancel: '取消',
+        batchClose: '关闭',
+        batchAddNew: '新增并批量添加标签',
+        batchStateAll: '全部有',
+        batchStateMixed: '部分有',
+        batchStateNone: '全部没有',
         tagSession: '会话类型／状态',
         tagAccount: '账号',
         tagEmpty: '无会话',
@@ -160,6 +173,7 @@ window.__ModuleLoader__.load({
         peerSessionsLabel: '会话数',
         peerWorkspacesLabel: '工作区数',
         sessionCreatedLabel: '创建时间',
+        sessionUpdatedLabel: '最近编辑',
         sessionCwdLabel: '工作目录',
         sessionLiveLabel: '状态',
         sessionLiveValue: '进行中',
@@ -299,6 +313,8 @@ window.__ModuleLoader__.load({
         sessionFilterToday: '今天',
         sessionFilter3d: '最近 3 天',
         sessionFilter7d: '最近 7 天',
+        sessionFilterRecentDays: '最近 {n} 天',
+        timeDaysTitle: '天数设置',
         sessionFilterAll: '全部',
         sessionFilterClear: '清除筛选',
         sessionFilterNoMatch: '没有匹配的会话',
@@ -352,6 +368,10 @@ window.__ModuleLoader__.load({
         assocFilterAvailable: '可用',
         assocFilterEmpty: '当前无关联',
         sessionFilterExactHint: '精确筛选命中 {n} 个会话',
+        timeBasisTitle: '时间维度',
+        timeBasisUpdated: '最近编辑',
+        timeBasisCreated: '创建时间',
+        timeBasisHint: '右键切换时间维度（当前：{basis}）',
       },
       en: {
         tagShow: 'Show tags',
@@ -365,6 +385,19 @@ window.__ModuleLoader__.load({
         tagDone: 'Done',
         tagCustom: 'Custom tags',
         tagDevice: 'Device type / status',
+        tagSource: 'Session source',
+        sourceZone: '{label} zone',
+        batchTags: 'Batch tags',
+        batchTitle: 'Batch tags · {name}',
+        batchNoSessions: 'No visible sessions to operate on',
+        batchDeleteHint: 'Deleting the tag also removes it from sessions outside the current scope. Confirm to continue.',
+        batchConfirmDelete: 'Confirm delete tag',
+        batchCancel: 'Cancel',
+        batchClose: 'Close',
+        batchAddNew: 'Create and batch add tag',
+        batchStateAll: 'All have it',
+        batchStateMixed: 'Some have it',
+        batchStateNone: 'None have it',
         tagSession: 'Session type / status',
         tagAccount: 'Accounts',
         tagEmpty: 'No sessions',
@@ -492,6 +525,7 @@ window.__ModuleLoader__.load({
         peerSessionsLabel: 'Sessions',
         peerWorkspacesLabel: 'Workspaces',
         sessionCreatedLabel: 'Created',
+        sessionUpdatedLabel: 'Last edited',
         sessionCwdLabel: 'Working directory',
         sessionLiveLabel: 'State',
         sessionLiveValue: 'live',
@@ -631,6 +665,8 @@ window.__ModuleLoader__.load({
         sessionFilterToday: 'Today',
         sessionFilter3d: 'Last 3 days',
         sessionFilter7d: 'Last 7 days',
+        sessionFilterRecentDays: 'Last {n} days',
+        timeDaysTitle: 'Day window',
         sessionFilterAll: 'All',
         sessionFilterClear: 'Clear filter',
         sessionFilterNoMatch: 'No matching sessions',
@@ -684,6 +720,10 @@ window.__ModuleLoader__.load({
         assocFilterAvailable: 'available',
         assocFilterEmpty: 'no links',
         sessionFilterExactHint: '{n} sessions matched by exact filter',
+        timeBasisTitle: 'Time basis',
+        timeBasisUpdated: 'Last edited',
+        timeBasisCreated: 'Created',
+        timeBasisHint: 'Right-click to switch time basis (current: {basis})',
       },
     }
 
@@ -835,7 +875,7 @@ window.__ModuleLoader__.load({
     }
 
     const tagStorageKey = 'account-mesh.workspace-tags.v1'
-    const groupNames = {device:'tagDevice',session:'tagSession',account:'tagAccount',custom:'tagCustom'}
+    const groupNames = {device:'tagDevice',source:'tagSource',session:'tagSession',account:'tagAccount',custom:'tagCustom'}
     const builtins = {
       device: [
         ['empty','tagEmpty','tagEmptyHint'], ['online','tagOnline'], ['offline','tagOffline'],
@@ -853,18 +893,46 @@ window.__ModuleLoader__.load({
     const peerHasSessions = peer => (peer?.workspaces ?? []).some(workspace => (workspace.sessions ?? []).length > 0)
     const freshTags = () => ({version:1,mode:'show',groups:Object.keys(groupNames),order:{},custom:[],assigned:{},blocked:[],hidden:[]})
     const tagNameKey = label => label.trim().normalize('NFC').toLowerCase()
+    /** Foreground with enough contrast for a filled custom/source tag badge. */
+    const tagBadgeText = color => {
+      const match = /^#([0-9a-f]{6})$/i.exec(String(color ?? ''))
+      if (!match) return 'var(--dsw-alias-label-primary)'
+      const value = parseInt(match[1], 16)
+      const r = (value >> 16) & 255, g = (value >> 8) & 255, b = value & 255
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? '#111111' : '#ffffff'
+    }
+    const tagBadgeStyle = color => ({
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '3px',
+      padding: '0 6px',
+      borderRadius: '999px',
+      background: color || 'var(--dsw-alias-bg-layer-2)',
+      color: color ? tagBadgeText(color) : 'var(--dsw-alias-label-primary)',
+      fontSize: '11.5px',
+      fontWeight: 500,
+      lineHeight: '1.65',
+      whiteSpace: 'nowrap',
+    })
     function parseTags(raw, repairLegacyNames = false) {
       const v=JSON.parse(raw)
       const valid=(ok)=>{if(!ok)throw Error('invalid-tag-config')}
       const unique=(list,test)=>Array.isArray(list) && new Set(list).size===list.length && list.every(test)
       const obj=value=>value && typeof value==='object' && !Array.isArray(value)
-      valid(v?.version===1 && ['show','filter'].includes(v.mode) && unique(v.groups,g=>Object.hasOwn(groupNames,g)) && v.groups.length===4)
+      valid(v?.version===1 && ['show','filter'].includes(v.mode) && Array.isArray(v.groups) && unique(v.groups,g=>Object.hasOwn(groupNames,g)))
+      const groups = [...v.groups]
+      for (const group of Object.keys(groupNames)) {
+        if (groups.includes(group)) continue
+        if (group === 'source') groups.splice(Math.min(1, groups.length), 0, group)
+        else groups.push(group)
+      }
       valid(Array.isArray(v.custom) && v.custom.every(c=>c && /^custom:[a-zA-Z0-9_-]+$/.test(c.id) &&
         typeof c.label==='string' && !!c.label.trim() && /^#[a-f0-9]{6}$/i.test(c.color)))
       const custom=new Set(v.custom.map(c=>c.id))
       valid(custom.size===v.custom.length)
       const retired = id => id === 'content' || id === 'empty-workspace'
       const groupOf=id=>typeof id!=='string'?null:custom.has(id)?'custom':/^account:[\w-]+$/.test(id)?'account':
+        /^source:[a-z][a-z0-9-]*$/.test(id)?'source':
         retired(id)?'device':Object.keys(builtins).find(group=>builtins[group].some(([key])=>key===id))
       valid(unique(v.blocked,id=>!!groupOf(id)) && unique(v.hidden,id=>!!groupOf(id) && !custom.has(id)))
       valid(obj(v.order) && Object.entries(v.order).every(([g,list])=>Object.hasOwn(groupNames,g) && unique(list,id=>groupOf(id)===g)))
@@ -895,7 +963,7 @@ window.__ModuleLoader__.load({
           seen.add(key)
         }
       }
-      return {version:1,mode:v.mode,groups:v.groups,order:v.order,custom:v.custom,assigned:v.assigned,blocked:v.blocked,hidden:v.hidden}
+      return {version:1,mode:v.mode,groups,order:v.order,custom:v.custom,assigned:v.assigned,blocked:v.blocked,hidden:v.hidden}
     }
     function loadTags() {
       try {
@@ -927,16 +995,37 @@ window.__ModuleLoader__.load({
     }
     function SessionTags({row,t}) {
       const tags=React.useSyncExternalStore(tagStore.subscribe,tagStore.getSnapshot,tagStore.getSnapshot)
+      const detailsRef=React.useRef(null)
+      React.useEffect(()=>{
+        const close=event=>{
+          if(event.type==='keydown' && event.key!=='Escape')return
+          const details=detailsRef.current
+          if(!details)return
+          if(event.type==='pointerdown' && details.contains(event.target))return
+          details.open=false
+        }
+        document.addEventListener('pointerdown',close,true)
+        document.addEventListener('keydown',close,true)
+        return()=>{
+          document.removeEventListener('pointerdown',close,true)
+          document.removeEventListener('keydown',close,true)
+        }
+      },[])
       if(!tags.custom.length)return null
-      return h('details',{className:'am-row-tags'},h('summary',{title:t('tagCustom'),'aria-label':t('tagCustom')},'…'),
-        h('div',{className:'am-tag-popup'},h('strong',null,t('tagCustom')),
+      return h('details',{ref:detailsRef,className:'am-row-tags'},h('summary',{title:t('tagCustom'),'aria-label':t('tagCustom')},'…'),
+        h('div',{className:'am-tag-popup'},
+          h('div',{style:{display:'flex',alignItems:'center',gap:'6px'}},
+            h('strong',{style:{flex:1}},t('tagCustom')),
+            h('button',{type:'button',className:'am-button',style:{...styles.button,padding:'0 5px'},
+              title:t('tagCollapse'),'aria-label':t('tagCollapse'),
+              onClick:()=>{if(detailsRef.current)detailsRef.current.open=false}},'×')),
           tags.custom.map(c=>h('label',{key:c.id},h('input',{type:'checkbox',checked:tags.assigned[row]?.includes(c.id) ?? false,
             onChange:()=>{const current=tagStore.getSnapshot();const assigned={...current.assigned,[row]:toggleId(current.assigned[row] ?? [],c.id)}
               if(!assigned[row].length)delete assigned[row]
               updateTags({...current,assigned})
-            }}),h('span',{style:{color:c.color}},'●'),c.label))))
+            }}),h('span',{style:tagBadgeStyle(c.color)},c.label)))))
     }
-    function TagControls({tags,accounts,t,narrow,effectiveBlocked,onLocalToggle}) {
+    function TagControls({tags,accounts,sources,t,narrow,effectiveBlocked,onLocalToggle}) {
       const [panel,setPanel]=React.useState(null)
       const [menu,setMenu]=React.useState(false)
       const [name,setName]=React.useState('')
@@ -951,6 +1040,7 @@ window.__ModuleLoader__.load({
       },[panel,menu])
       const all={...Object.fromEntries(Object.entries(builtins).map(([group,list])=>[group,list.map(([id,label,hint])=>({id,label:t(label),hint:hint && t(hint)}))])),
         account:[...accounts].map(([id,p])=>({id:'account:'+id,label:p.accountName||'DeepSeek',avatar:h(AccountAvatar,{peer:p})})),
+        source:(sources?.length?sources:[{id:'dsh',label:'dsh'}]).map(source=>({id:'source:'+source.id,label:source.label??source.id,color:source.color})),
         custom:tags.custom}
       const ordered=group=>{
         const list=all[group],order=tags.order[group] ?? []
@@ -998,6 +1088,37 @@ window.__ModuleLoader__.load({
       const actions=[['tagAdd',()=>{setPanel('add');setName('')}],['tagEdit',()=>setPanel('edit')],['tagExport',download],['tagImport',()=>file.current?.click()]]
       const button=(label,action,props={})=>h('button',{type:'button',className:'am-button',style:styles.button,onClick:action,...props},label)
       const modeLabel=t(exclude?'tagFilter':'tagShow')
+      const sourceIds=all.source.map(c=>c.id)
+      const renderTagSection=group=>{
+        const list=ordered(group)
+        const visible=edit?list:list.filter(c=>!tags.hidden.includes(c.id))
+        if(!visible.length)return null
+        const blockedIds = effectiveBlocked ?? new Set(tags.blocked)
+        return h('section',{key:group},h('strong',{...draggable('groups',group,tags.groups)},t(groupNames[group])),
+          h('div',{className:'am-tag-wrap'},visible.map(c=>{
+            const selected=exclude?blockedIds.has(c.id):!blockedIds.has(c.id)
+            const toggle=()=>{
+              if(group==='custom' && edit){remove(c.id);return}
+              if(edit){
+                if(group==='source')return
+                set({hidden:toggleId(tags.hidden,c.id)})
+                return
+              }
+              if(group==='device' && c.id==='local' && onLocalToggle){onLocalToggle();return}
+              const nextBlocked=toggleId(tags.blocked,c.id)
+              if(group==='source' && sourceIds.length>0 && sourceIds.every(id=>nextBlocked.includes(id)))return
+              set({blocked:nextBlocked})
+            }
+            const actionLabel=edit?t(group==='custom'?'tagDelete':group==='source'?'tagSource':'tagHide')+' · '+c.label:c.label
+            const caption=group==='account' ? c.avatar : edit && group==='custom' ? c.label+' ×' : c.label
+            const title = edit && c.hint ? actionLabel+'\n'+c.hint : c.hint ?? actionLabel
+            return button(caption,toggle,{key:c.id,title,'aria-label':actionLabel,'aria-description':c.hint,
+              'aria-pressed':edit?(group==='source'?true:!tags.hidden.includes(c.id)):selected,...draggable(group,c.id,list.map(i=>i.id)),
+              className:'am-tag-chip',style:group==='custom'||group==='source'
+                ? tagBadgeStyle(c.color)
+                : c.color ? {color:c.color} : undefined})
+          })))
+      }
       return h('div',{ref:root,className:'am-tag-control'},
         button(narrow?t(exclude?'tagExclude':'tagShort'):modeLabel,()=>{
           setMenu(false);setError('');if(panel==='list')set({mode:exclude?'show':'filter'});else setPanel('list')
@@ -1017,22 +1138,12 @@ window.__ModuleLoader__.load({
             h('input',{type:'color',value:color,'aria-label':t('tagColor'),onChange:e=>setColor(e.target.value)}),
             h('button',{type:'submit',style:styles.button},t('tagAdd'))):
             tags.groups.map(group=>{
-              const list=ordered(group)
-              const visible=edit?list:list.filter(c=>!tags.hidden.includes(c.id))
-              if(!visible.length)return null
-              return h('section',{key:group},h('strong',{...draggable('groups',group,tags.groups)},t(groupNames[group])),
-                h('div',{className:'am-tag-wrap'},visible.map(c=>{
-                  const blockedIds = effectiveBlocked ?? new Set(tags.blocked)
-                  const selected=exclude?blockedIds.has(c.id):!blockedIds.has(c.id)
-                  const toggle=()=>group==='custom' && edit?remove(c.id):edit?set({hidden:toggleId(tags.hidden,c.id)}):
-                    group==='device' && c.id==='local' && onLocalToggle ? onLocalToggle() : set({blocked:toggleId(tags.blocked,c.id)})
-                  const actionLabel=edit?t(group==='custom'?'tagDelete':'tagHide')+' · '+c.label:c.label
-                  const caption=group==='account' ? c.avatar : edit && group==='custom' ? c.label+' ×' : c.label
-                  const title = edit && c.hint ? actionLabel+'\n'+c.hint : c.hint ?? actionLabel
-                  return button(caption,toggle,{key:c.id,title,'aria-label':actionLabel,'aria-description':c.hint,
-                    'aria-pressed':edit?!tags.hidden.includes(c.id):selected,...draggable(group,c.id,list.map(i=>i.id)),
-                    className:'am-tag-chip',style:{color:c.color}})
-                })))
+              if(group==='source' && tags.groups.includes('account'))return null
+              const section=renderTagSection(group)
+              if(group==='account' && tags.groups.includes('source')){
+                return h('div',{key:'account-source',className:'am-tag-pair'},section,renderTagSection('source'))
+              }
+              return section
             }),
           edit?button(t('tagDone'),()=>setPanel('list')):null):null)
     }
@@ -3605,6 +3716,18 @@ var qrcode = function() {
       .am-tag-heading,.am-tag-wrap,.am-tag-board form { display:flex;align-items:center;gap:5px;flex-wrap:wrap }
       .am-tag-heading { justify-content:space-between }
       .am-tag-board section>strong { font-size:11px;display:block;margin:5px 0;color:var(--dsw-alias-label-secondary) }
+      .am-tag-pair { display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start }
+      .am-tag-pair > section { flex:0 1 auto;min-width:0;max-width:100% }
+      .am-tag-pair > section > strong { display:inline-block;margin:0 5px 0 0;vertical-align:middle }
+      .am-tag-pair > section .am-tag-wrap { display:inline-flex;vertical-align:middle }
+      .am-time-basis-menu { position:fixed;z-index:90;min-width:160px;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent,0 4px 18px #0002) }
+      .am-batch-overlay { position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;padding:16px }
+      .am-batch-dialog { background:var(--dsw-alias-bg-primary,#fff);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2,#8884);border-radius:8px;padding:12px;min-width:280px;max-width:460px;max-height:75vh;overflow:auto;display:flex;flex-direction:column;gap:6px }
+      .am-batch-head { display:flex;align-items:center;justify-content:space-between;gap:8px }
+      .am-batch-row { display:flex;align-items:center;gap:6px;flex-wrap:wrap }
+      .am-batch-state { opacity:.65;font-size:11px }
+      .am-batch-hint { opacity:.75;font-size:12px }
+      .am-batch-form { display:flex;align-items:center;gap:5px;flex-wrap:wrap }
       .am-tag-chip { cursor:pointer;display:inline-grid;place-items:center;min-width:26px;min-height:25px;border-radius:6px;background:transparent;color:inherit;border:1px solid transparent }
       .am-tag-chip[aria-pressed=true] { border-color:var(--dsw-alias-border-primary,#8886);background:var(--dsw-alias-bg-secondary,#8882) }
       .am-tag-chip[aria-pressed=false] { opacity:.5 }
@@ -3834,6 +3957,7 @@ var qrcode = function() {
         [t('sessionIdLabelShort'), session.id],
         [t('sessionCwdLabel'), session.cwd],
         [t('sessionCreatedLabel'), session.createdAt ? formatTime(session.createdAt) : null],
+        [t('sessionUpdatedLabel'), session.updatedAt ? formatTime(session.updatedAt) : null],
         [t('sessionLiveLabel'), session.live ? t('sessionLiveValue') : null],
         [t('sessionBytesLabel'), total != null ? formatBytes(total) : null],
         // detailText drops a pair whose value is empty, so every relation line
@@ -3919,7 +4043,7 @@ var qrcode = function() {
      * it owns at least one main session; the parent's own row count includes its
      * descendants.
      */
-    function buildWorkspaceTree(workspace, workspaces, childrenOf, keep, promoteChildMatches = false) {
+    function buildWorkspaceTree(workspace, workspaces, childrenOf, keep, promoteChildMatches = false, timeBasis = 'updated') {
       // /api/tree carries bare workspace nodes; the panel's entries wrap one as
       // `entry.workspace`. Both shapes resolve to the same id/path pair.
       const pathOf = new Map(workspaces.map(entry => {
@@ -3962,7 +4086,7 @@ var qrcode = function() {
       // present parent is never listed here, only under that parent.
       const rows = [...(workspace.sessions ?? [])]
         .filter(session => isMainSession(session) || !childrenOf.has(session.parentSessionId))
-        .sort(compareSessions)
+        .sort((left, right) => compareSessions(left, right, timeBasis))
         .map(session => ({
           session,
           depth: 2,
@@ -4011,13 +4135,19 @@ var qrcode = function() {
       return bytes !== null && bytes > 0
     }
 
+    /** Time used by sorting, relative labels, and the date filter for one basis. */
+    function sessionTime(session, timeBasis = 'updated') {
+      if (timeBasis === 'created') return Number(session.createdAt) || 0
+      return Number(session.updatedAt) || Number(session.createdAt) || 0
+    }
+
     /** Pinned (when the peer reports it) first, then live, then newest. */
-    function compareSessions(left, right) {
+    function compareSessions(left, right, timeBasis = 'updated') {
       const pinned = (right.pinned === true ? 1 : 0) - (left.pinned === true ? 1 : 0)
       if (pinned !== 0) return pinned
       const live = (right.live === true ? 1 : 0) - (left.live === true ? 1 : 0)
       if (live !== 0) return live
-      return (Number(right.createdAt) || 0) - (Number(left.createdAt) || 0)
+      return sessionTime(right, timeBasis) - sessionTime(left, timeBasis)
     }
 
     const SESSION_FILTER_DAYS = [0, 1, 3, 7]
@@ -4033,13 +4163,13 @@ var qrcode = function() {
     const DAY_MS = 86_400_000
 
     /**
-     * Start of the local calendar day for `ms`; `bucket` 1 is today, 3 and 7 are
-     * rolling windows. The date test uses the browser time zone, never a UTC
-     * day boundary, and runs only on main sessions (no parentSessionId).
+     * Start of the local calendar day for `ms`; one day is today, larger windows
+     * roll back that many 24-hour periods. The date test uses the browser time
+     * zone, never a UTC day boundary, and runs only on main sessions.
      */
-    function sessionDateFloor(bucket, now) {
-      if (bucket === 1) return new Date(now).setHours(0, 0, 0, 0)
-      return now - bucket * DAY_MS
+    function sessionDateFloor(days, now) {
+      if (days <= 1) return new Date(now).setHours(0, 0, 0, 0)
+      return now - days * DAY_MS
     }
 
     /**
@@ -4054,19 +4184,22 @@ var qrcode = function() {
      * "Jump to linked sessions" writes that form, so the jump lands on exactly
      * the linked rows.
      */
-    function createSessionFilter({ query, dateBucket, now, forceExact = false }) {
+    function createSessionFilter({ query, dateBucket, dateDays = dateBucket, now, forceExact = false, timeBasis = 'updated' }) {
       const raw = String(query ?? '').trim()
-      const needle = raw.toLowerCase()
+      // Codex deeplinks carry slashes; extract the thread id so the panel
+      // searches by title/id instead of misreading it as an exact peer/id token.
+      const codexThread = raw.match(/^codex:\/\/threads\/([0-9a-f-]{36})(?:[/?#].*)?$/i)?.[1] ?? null
+      const needle = (codexThread ?? raw).toLowerCase()
       const matchesText = value => String(value ?? '').toLowerCase().includes(needle)
       /** Date bucket test for a main session: local-day floor for today, rolling windows otherwise. */
-      const matchesDate = session => sessionDateFloor(dateBucket, now) <= (Number(session.createdAt) || 0)
+      const matchesDate = session => sessionDateFloor(dateDays, now) <= sessionTime(session, timeBasis)
       /** Does this peer's own identity (name / shortId / deviceId) match the query? */
       const peerMatches = peer => matchesText(peer.name) || matchesText(peer.shortId) || matchesText(peer.deviceId)
       // A comma list is the documented exact form, and a single `peer/id`
       // token (a one-item jump) carries a slash; both without spaces are
       // identity searches. A plain spaced query stays a substring search so
       // ordinary searches are never misread as exact mode.
-      const exact = forceExact || (!/\s/.test(raw) && (raw.includes(',') || raw.includes('/')))
+      const exact = forceExact || (!codexThread && !/\s/.test(raw) && (raw.includes(',') || raw.includes('/')))
       const tokens = exact ? raw.split(',').map(token => token.trim()).filter(token => token !== '') : []
       /** Does one exact token name this session? `peer/id` also pins the device. */
       const matchesToken = (token, session, peer) => {
@@ -4115,11 +4248,11 @@ var qrcode = function() {
     }
 
     /** Newest session timestamp in a peer's tree; peers without sessions fall back to last seen. */
-    function latestSessionAt(peer) {
+    function latestSessionAt(peer, timeBasis = 'updated') {
       let latest = 0
       for (const workspace of peer.workspaces ?? []) {
         for (const session of workspace.sessions ?? []) {
-          const at = Number(session.createdAt) || 0
+          const at = sessionTime(session, timeBasis)
           if (at > latest) latest = at
         }
       }
@@ -4127,12 +4260,12 @@ var qrcode = function() {
     }
 
     /** Online peers first by newest session, then offline peers by last seen. */
-    function comparePeers(left, right) {
+    function comparePeers(left, right, timeBasis = 'updated') {
       const onlineLeft = left.online === true && !left.error
       const onlineRight = right.online === true && !right.error
       if (onlineLeft !== onlineRight) return onlineLeft ? -1 : 1
       if (onlineLeft) {
-        const newest = latestSessionAt(right) - latestSessionAt(left)
+        const newest = latestSessionAt(right, timeBasis) - latestSessionAt(left, timeBasis)
         if (newest !== 0) return newest
         return String(left.name ?? left.shortId ?? '').localeCompare(String(right.name ?? right.shortId ?? ''))
       }
@@ -5066,7 +5199,7 @@ var qrcode = function() {
     }
 
     /** One tree row: hover tooltip carries full details, overflowing labels marquee on hover. */
-    function TreeRow({ depth, label, meta, active, expandable, expanded, onClick, actions, inlineActions, detail, icon, selectable, checked, checkDisabled, onToggleCheck }) {
+    function TreeRow({ depth, label, labelNode, meta, active, expandable, expanded, onClick, actions, inlineActions, detail, icon, selectable, checked, checkDisabled, onToggleCheck }) {
       const nameRef = React.useRef(null)
       const textRef = React.useRef(null)
       // Measure on hover: only a label wider than its box scrolls, so short
@@ -5120,7 +5253,7 @@ var qrcode = function() {
             : null,
           icon ? h('span', { style: styles.treeIcon }, icon) : null,
           h('span', { ref: nameRef, style: styles.treeName, className: 'am-tree-name' },
-            h('span', { ref: textRef, className: 'am-tree-text' }, label)),
+            h('span', { ref: textRef, className: 'am-tree-text' }, labelNode ?? label)),
           // Flow-space hover action: it takes its real width on hover/focus and
           // collapses to zero width otherwise, so the title and meta keep the
           // full row when the row is at rest and never overlap the button.
@@ -5155,8 +5288,9 @@ var qrcode = function() {
      * row keeps its own hover actions and can fold its own children in turn.
      * A parent row sits at `depth`; its direct children at `depth + 1`.
      */
-    function renderSessionTree({ rows, peerKey, depth, expanded, setExpanded, selection, onSelect, translate, sessionTotals, association, onTogglePick, isLocal }) {
+    function renderSessionTree({ rows, peerKey, depth = 2, expanded, setExpanded, selection, onSelect, translate, sessionTotals, association, onTogglePick, isLocal, timeBasis = 'updated' }) {
       const t = translate
+      const depthOffset = depth - 2
       // Link editor: session rows become checkboxes, and the pick test uses the
       // peer's device id (not the display key) so it matches the stored items.
       const selectable = association?.mode != null
@@ -5170,9 +5304,10 @@ var qrcode = function() {
         parentTitle: null,
         children: children.length > 0 ? descendantSessions(children) : [],
       })
-      const renderRow = node => {
+      const renderRow = (node, rowDepth) => {
         const session = node.session
         const children = node.children
+        const currentDepth = rowDepth ?? node.depth + depthOffset
         const foldKey = subtreeKey(rowTagKey(peerKey,session.id))
         // A search hit below this row is force-opened so the match is visible
         // without a manual fold; an explicit collapse still overrides it.
@@ -5180,7 +5315,7 @@ var qrcode = function() {
         const active = selection?.peer === peerKey && selection?.sessionId === session.id
         const total = sessionTotals.get(rowTagKey(peerKey,session.id))?.totalBytes ?? session.totalBytes
         const meta = [
-          session.live ? t('live') : formatRelative(session.createdAt, t),
+          session.live ? t('live') : formatRelative(sessionTime(session, timeBasis), t),
           total != null ? formatBytes(total) : null,
           // The parent's count covers its whole folded subtree (nested
           // children included), so the number names everything the toggle hides.
@@ -5188,7 +5323,7 @@ var qrcode = function() {
         ].filter(Boolean).join(' · ')
         return h(React.Fragment, { key: session.id },
           h(TreeRow, {
-            depth: node.depth,
+            depth: currentDepth,
             label: session.title || t('untitled'),
             meta,
             detail: sessionDetail(session, t, sessionTotals.get(rowTagKey(peerKey,session.id)), relationOf(session, children)),
@@ -5216,7 +5351,7 @@ var qrcode = function() {
                   onClick: event => { event.stopPropagation(); toggleSubtree(setExpanded, rowTagKey(peerKey,session.id), open) },
                 }, open ? '▾' : '▸')
               : null,
-            actions: h(React.Fragment,null,h(SessionTags,{row:rowTagKey(peerKey,session.id),t}),
+            actions: h(React.Fragment,null,isMainSession(session)?h(SessionTags,{row:rowTagKey(peerKey,session.id),t}):null,
               h(CopyButton, { text: session.id, label: t('copySessionId'), t, compact: true }),
               isLocal === true
                 ? h('button', {
@@ -5232,10 +5367,10 @@ var qrcode = function() {
           }),
           open && children.length > 0
             ? h('div', { className: 'am-tree-sub', 'data-subtree-of': session.id },
-                children.map(child => renderRow({ ...child, depth: node.depth + 1 })))
+                children.map(child => renderRow(child, currentDepth + 1)))
             : null)
       }
-      return rows.map(renderRow)
+      return rows.map(node => renderRow(node))
     }
 
     /**
@@ -5263,6 +5398,50 @@ var qrcode = function() {
       filterExact: false,
       autoScroll: true,
       scrollTop: 0,
+    }
+
+    const TIME_BASIS_KEY = 'account-mesh.time-basis.v1'
+    const loadTimeBasis = () => {
+      try {
+        const value = typeof window !== 'undefined' ? window.localStorage?.getItem(TIME_BASIS_KEY) : null
+        return value === 'created' ? 'created' : 'updated'
+      } catch {
+        return 'updated'
+      }
+    }
+    const persistTimeBasis = basis => {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(TIME_BASIS_KEY, basis === 'created' ? 'created' : 'updated')
+      } catch {
+        // Storage unavailable: the in-memory selection still applies.
+      }
+    }
+
+    const DATE_DAYS_KEY = 'account-mesh.time-days.v1'
+    const SESSION_FILTER_DAY_OPTIONS = { 1: [1, 2], 3: [3, 4, 5], 7: [6, 7, 8, 9, 10] }
+    const defaultDateDays = () => ({ 1: 1, 3: 3, 7: 7 })
+    const loadDateDays = () => {
+      try {
+        const raw = typeof window !== 'undefined' ? window.localStorage?.getItem(DATE_DAYS_KEY) : null
+        const parsed = raw ? JSON.parse(raw) : null
+        const result = defaultDateDays()
+        for (const [key, options] of Object.entries(SESSION_FILTER_DAY_OPTIONS)) {
+          const value = Number(parsed?.[key])
+          if (options.includes(value)) result[key] = value
+        }
+        return result
+      } catch {
+        return defaultDateDays()
+      }
+    }
+    const persistDateDays = days => {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(DATE_DAYS_KEY, JSON.stringify({ 1: days[1], 3: days[3], 7: days[7] }))
+        }
+      } catch {
+        // Storage unavailable: the in-memory selection still applies.
+      }
     }
 
     /** `useState` backed by {@link panelCache}, so the value survives a remount. */
@@ -5305,6 +5484,14 @@ var qrcode = function() {
       // Auto-scroll switch: on by default, so every newly opened session lands
       // on its bottom edge once the transcript arrives.
       const [autoScroll, setAutoScroll] = useCachedState('autoScroll', true)
+      const [batchTarget, setBatchTarget] = React.useState(null)
+      const [batchConfirm, setBatchConfirm] = React.useState(null)
+      const [batchNewName, setBatchNewName] = React.useState('')
+      const [batchNewColor, setBatchNewColor] = React.useState('#5189c7')
+      const [batchError, setBatchError] = React.useState('')
+      const [timeBasis, setTimeBasis] = React.useState(loadTimeBasis)
+      const [dateDays, setDateDays] = React.useState(loadDateDays)
+      const [timeBasisMenu, setTimeBasisMenu] = React.useState(null)
       const resizeRef = React.useRef(null)
       // The transcript body's own overflow container; scrolling acts on it
       // rather than on the window or the pane.
@@ -5312,6 +5499,7 @@ var qrcode = function() {
       // Bounds of both filter dropdowns, so an outside press can tell whether a
       // menu itself was the target.
       const moreMenuRef = React.useRef(null)
+      const timeBasisMenuRef = React.useRef(null)
 
       // The filter dropdowns are light-dismiss: an outside press or Escape
       // closes whichever is open. Both listeners run in the capture phase so a
@@ -5332,6 +5520,32 @@ var qrcode = function() {
           document.removeEventListener('keydown', onKeyDown, true)
         }
       }, [openFilterMenu])
+
+      React.useEffect(() => {
+        if (timeBasisMenu === null) return undefined
+        const onPointerDown = event => {
+          if (timeBasisMenuRef.current && typeof timeBasisMenuRef.current.contains === 'function' && timeBasisMenuRef.current.contains(event.target)) return
+          setTimeBasisMenu(null)
+        }
+        const onKeyDown = event => {
+          if (event.key === 'Escape') setTimeBasisMenu(null)
+        }
+        document.addEventListener('pointerdown', onPointerDown, true)
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          document.removeEventListener('keydown', onKeyDown, true)
+        }
+      }, [timeBasisMenu])
+
+      React.useEffect(() => {
+        if (!batchTarget) return undefined
+        const onKeyDown = event => {
+          if (event.key === 'Escape') setBatchTarget(null)
+        }
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => document.removeEventListener('keydown', onKeyDown, true)
+      }, [batchTarget])
 
       /**
        * Consume a pending jump: the linked-session menu writes the ids of one
@@ -5538,10 +5752,17 @@ var qrcode = function() {
       const peers = (tree?.peers ?? []).map(peer => {
         const type = livePeers.get(peer.deviceId)?.deviceType
         return !peer.deviceType && type ? { ...peer, deviceType: type } : peer
-      }).sort(comparePeers)
+      }).sort((left, right) => comparePeers(left, right, timeBasis))
       const tags = React.useSyncExternalStore(tagStore.subscribe,tagStore.getSnapshot,tagStore.getSnapshot)
       const accounts = new Map([...(tree?.accounts ?? []),...peers].map(p=>[p.accountId ?? 'main-local',p]))
-      const sessionFilter = createSessionFilter({ query: filterQuery, dateBucket: filterDate, now: Date.now(), forceExact: panelCache.filterExact === true })
+      const sessionFilter = createSessionFilter({
+        query: filterQuery,
+        dateBucket: filterDate,
+        dateDays: filterDate ? dateDays[filterDate] : 0,
+        now: Date.now(),
+        forceExact: panelCache.filterExact === true,
+        timeBasis,
+      })
       // The Local tag follows physical online remote sessions (before any
       // filter) while auto-hide is on; a manual tag click turns auto-hide off.
       const hasOnlineRemoteSessions = peers.some(peer => !isLocalPeer(peer) && peer.online === true && peerHasSessions(peer))
@@ -5561,8 +5782,28 @@ var qrcode = function() {
         !blocked.has(peer.online === true ? 'online' : 'offline') && !blocked.has(peer.deviceType))
       const offlinePeers = reachablePeers.filter(peer => peer.online !== true)
       const verifiedPeers = reachablePeers.filter(peer => peer.online === true)
-      const hasSessionExclusions = !sessionFilter.exact && (builtins.session.some(([id]) => blocked.has(id)) || tags.custom.some(tag => blocked.has(tag.id)))
+      const hasSessionExclusions = !sessionFilter.exact && builtins.session.some(([id]) => blocked.has(id))
       const hideEmptyNodes = blocked.has('empty')
+      const customById = new Map(tags.custom.map(tag => [tag.id, tag]))
+      const customOrder = new Map((tags.order.custom ?? tags.custom.map(tag => tag.id)).map((id, index) => [id, index]))
+      const tagSetFor = (peerKey, session) => {
+        const ids = (tags.assigned[rowTagKey(peerKey, session.id)] ?? []).filter(id => customById.has(id))
+        return [...new Set(ids)].sort((a, b) => (customOrder.get(a) ?? 0) - (customOrder.get(b) ?? 0) || a.localeCompare(b))
+      }
+      const tagSetKey = ids => JSON.stringify(ids)
+      const tagLabel = ids => ids.map(id => customById.get(id)?.label ?? id).join(' ')
+      const tagLabelNode = ids => ids.map((id, index) => {
+        const tag = customById.get(id)
+        const label = tag?.label ?? id
+        const color = tag?.color ?? 'var(--dsw-alias-label-primary)'
+        return h('span', {
+          key: id,
+          style: { ...tagBadgeStyle(color), ...(index < ids.length - 1 ? { marginRight: '4px' } : null) },
+        }, label)
+      })
+      const tagVisible = ids => ids.length === 0 || sessionFilter.exact ? true : tags.mode === 'filter'
+        ? !ids.some(id => blocked.has(id))
+        : ids.some(id => !blocked.has(id))
       const linked = new Set()
       for (const item of Object.values(association.bySession ?? {}).flat()) {
         let deviceId = item.deviceId
@@ -5578,53 +5819,82 @@ var qrcode = function() {
         linked.add(rowTagKey(deviceId,item.sessionId))
       }
       const visibleByDevice = new Map()
-      const visibleWorkspaces = peer => {
-        if(visibleByDevice.has(peer))return visibleByDevice.get(peer)
-        const workspaces = peer.workspaces ?? []
-        // Every session of this peer, noise filter only: a child whose parent
-        // sits in another workspace must still nest under that parent, and the
-        // text/date filters are applied by the builder below.
-        const allSessions = workspaces.flatMap(workspace => workspace.sessions ?? [])
-        const childrenOf = indexChildSessions(allSessions)
-        const queryKeep = sessionFilter.keepFor(peer)
-        const keep = session => isVisibleSession(session,sessionTotals,t,peer.deviceId) && queryKeep(session)
-        const passesTags = session => {
-          if (sessionFilter.exact) return true
-          const key=rowTagKey(peer.deviceId,session.id)
-          return !(blocked.has('parent') && childrenOf.has(session.id)) &&
-            !(blocked.has('child') && !isMainSession(session)) && !blocked.has(linked.has(key) ? 'linked' : 'unlinked') &&
-            !(tags.assigned[key] ?? []).some(id=>blocked.has(id))
+      const sourceOf = session => session.source ?? 'dsh'
+      const sourcesOf = peer => {
+        const declared = Array.isArray(peer.sources) ? peer.sources : []
+        const sources = new Map([['dsh', { id: 'dsh', label: 'dsh', builtin: true }]])
+        for (const source of declared) if (source?.id) sources.set(source.id, source)
+        for (const workspace of peer.workspaces ?? []) for (const session of workspace.sessions ?? []) {
+          const id = sourceOf(session)
+          if (!sources.has(id)) sources.set(id, { id, label: id })
         }
-        // Keep matching descendants reachable when a tag hides their parent.
-        const prune = nodes => nodes.flatMap(node=>{
-          const children=prune(node.children)
-          if (!passesTags(node.session)) return children
-          // A search-only ancestor disappears when tags exclude its last matching descendant.
-          if (node.forceOpen && !children.length && !keep(node.session)) return []
-          return [{...node,children}]
-        })
-        const entries = workspaces.map(workspace => {
-          const raw = buildWorkspaceTree(workspace,workspaces,childrenOf,keep,sessionFilter.promoteChildMatches)
-          const tree = hasSessionExclusions ? prune(raw) : raw
-          return {
-            workspace,
-            // The workspace count names the rows this workspace owns: its main
-            // session rows after every filter, not its child descendants.
-            sessions: tree.map(node => node.session),
-            matched: descendantSessions(tree).length,
-            tree,
-          }
-        })
-        const visible = hideEmptyNodes ? entries.filter(entry => entry.tree.length > 0) : entries
-        visibleByDevice.set(peer,visible)
-        return visible
+        return [...sources.values()]
       }
+      const visibleBranches = peer => {
+        if (visibleByDevice.has(peer)) return visibleByDevice.get(peer)
+        const workspaces = peer.workspaces ?? []
+        const branches = []
+        for (const source of sourcesOf(peer)) {
+          if (!sessionFilter.exact && blocked.has('source:' + source.id)) continue
+          const sourceWorkspaces = workspaces
+            .map(workspace => ({ ...workspace, sessions: (workspace.sessions ?? []).filter(session => sourceOf(session) === source.id) }))
+            .filter(workspace => source.id === 'dsh' || (workspace.sessions ?? []).length > 0)
+          // Every session of this source, noise filter only: a child whose parent
+          // sits in another workspace must still nest under that parent, and the
+          // text/date filters are applied by the builder below.
+          const allSessions = sourceWorkspaces.flatMap(workspace => workspace.sessions ?? [])
+          const childrenOf = indexChildSessions(allSessions)
+          const queryKeep = sessionFilter.keepFor(peer)
+          const keep = session => isVisibleSession(session,sessionTotals,t,peer.deviceId) && queryKeep(session)
+          const passesTags = session => {
+            if (sessionFilter.exact) return true
+            const key=rowTagKey(peer.deviceId,session.id)
+            return !(blocked.has('parent') && childrenOf.has(session.id)) &&
+              !(blocked.has('child') && !isMainSession(session)) && !blocked.has(linked.has(key) ? 'linked' : 'unlinked')
+          }
+          // Keep matching descendants reachable when a tag hides their parent.
+          const prune = nodes => nodes.flatMap(node=>{
+            const children=prune(node.children)
+            if (!passesTags(node.session)) return children
+            // A search-only ancestor disappears when tags exclude its last matching descendant.
+            if (node.forceOpen && !children.length && !keep(node.session)) return []
+            return [{...node,children}]
+          })
+          const entries = sourceWorkspaces.map(workspace => {
+            const raw = buildWorkspaceTree(workspace,sourceWorkspaces,childrenOf,keep,sessionFilter.promoteChildMatches,timeBasis)
+            const customVisibleTree = nodes => nodes.filter(node => {
+              if (sessionFilter.exact) return true
+              const ids = tagSetFor(peer.deviceId, node.session)
+              return ids.length === 0 || tagVisible(ids)
+            })
+            const tree = customVisibleTree(hasSessionExclusions ? prune(raw) : raw)
+            const workspaceKey = source.id === 'dsh' ? `${peer.deviceId}/${workspace.id}` : `${peer.deviceId}/${source.id}/${workspace.id}`
+            return {
+              workspace,
+              workspaceKey,
+              // The workspace count names the rows this workspace owns: its main
+              // session rows after every filter, not its child descendants.
+              sessions: tree.map(node => node.session),
+              matched: descendantSessions(tree).length,
+              tree,
+            }
+          })
+          const visible = hideEmptyNodes ? entries.filter(entry => entry.tree.length > 0) : entries
+          branches.push({ source, workspaces: visible })
+        }
+        visibleByDevice.set(peer,branches)
+        return branches
+      }
+      const visibleWorkspaces = peer => visibleBranches(peer).flatMap(branch => branch.workspaces)
       const shownPeers = hideEmptyNodes
-        ? verifiedPeers.filter(peer => visibleWorkspaces(peer).length > 0)
+        ? verifiedPeers.filter(peer => visibleBranches(peer).some(branch => branch.workspaces.length > 0))
         : verifiedPeers
       const totalSessions = shownPeers.reduce(
-        (sum, peer) => sum + visibleWorkspaces(peer).reduce(
-          (count, entry) => count + descendantSessions(entry.tree).length,
+        (sum, peer) => sum + visibleBranches(peer).reduce(
+          (branchSum, branch) => branchSum + branch.workspaces.reduce(
+            (count, entry) => count + descendantSessions(entry.tree).length,
+            0,
+          ),
           0,
         ),
         0,
@@ -5692,7 +5962,7 @@ var qrcode = function() {
         descendantSessions(entry.tree).filter(session => !isSelfPick(peer, session)).map(session => ({
           peer,
           session,
-          workspaceKey: `${peer.deviceId}/${entry.workspace.id}`,
+          workspaceKey: entry.workspaceKey,
         }))))
       const visiblePickKeys = new Set(visiblePickRows.map(row => assocKey(pickItem(row.peer, row.session, row.workspaceKey))))
       const pickedKeys = new Set((association.picks ?? []).map(assocKey))
@@ -5825,6 +6095,132 @@ var qrcode = function() {
             : null)
       }
 
+      const eligibleBatchSessions = target => {
+        if (!target) return []
+        const peer = shownPeers.find(entry => entry.deviceId === target.peerId)
+        if (!peer) return []
+        const wanted = Array.isArray(target.sessionIds) ? new Set(target.sessionIds) : null
+        const branches = visibleBranches(peer).filter(branch => wanted || !target.sourceId || branch.source.id === target.sourceId)
+        const sessions = []
+        for (const branch of branches) {
+          for (const entry of branch.workspaces) {
+            if (!wanted && target.workspaceKey && entry.workspaceKey !== target.workspaceKey) continue
+            const nodes = wanted ? entry.tree : target.tagKey
+              ? entry.tree.filter(node => tagSetKey(isMainSession(node.session) ? tagSetFor(peer.deviceId, node.session) : []) === target.tagKey)
+              : entry.tree
+            for (const node of nodes) for (const session of descendantSessions([node])) {
+              if (!isMainSession(session)) continue
+              if (wanted && !wanted.has(session.id)) continue
+              sessions.push(session)
+            }
+          }
+        }
+        return [...new Map(sessions.map(session => [session.id, session])).values()]
+      }
+      const batchSessions = batchTarget ? eligibleBatchSessions(batchTarget) : []
+      const batchTagState = tagId => {
+        if (!batchTarget || batchSessions.length === 0) return { count: 0, all: false, mixed: false }
+        const count = batchSessions.reduce((sum, session) => sum + ((tags.assigned[rowTagKey(batchTarget.peerId, session.id)] ?? []).includes(tagId) ? 1 : 0), 0)
+        return { count, all: count === batchSessions.length, mixed: count > 0 && count < batchSessions.length }
+      }
+      const batchToggleTag = tagId => {
+        if (!batchTarget || batchSessions.length === 0) return
+        const current = tagStore.getSnapshot()
+        const assigned = { ...current.assigned }
+        const all = batchSessions.every(session => (assigned[rowTagKey(batchTarget.peerId, session.id)] ?? []).includes(tagId))
+        for (const session of batchSessions) {
+          const key = rowTagKey(batchTarget.peerId, session.id)
+          const ids = assigned[key] ?? []
+          const next = all ? ids.filter(id => id !== tagId) : (ids.includes(tagId) ? ids : [...ids, tagId])
+          if (next.length) assigned[key] = next
+          else delete assigned[key]
+        }
+        updateTags({ ...current, assigned })
+      }
+      const batchAddTag = event => {
+        event.preventDefault()
+        if (!batchTarget) return
+        const label = batchNewName.trim()
+        if (!label) return
+        const current = tagStore.getSnapshot()
+        if (current.custom.some(tag => tagNameKey(tag.label) === tagNameKey(label))) { setBatchError(t('tagDuplicate')); return }
+        const id = 'custom:' + crypto.getRandomValues(new Uint32Array(4)).join('-')
+        const tag = { id, label, color: batchNewColor }
+        const assigned = { ...current.assigned }
+        for (const session of batchSessions) {
+          const key = rowTagKey(batchTarget.peerId, session.id)
+          assigned[key] = [...new Set([...(assigned[key] ?? []), id])]
+        }
+        updateTags({ ...current, custom: [...current.custom, tag], assigned })
+        setBatchNewName(''); setBatchError('')
+      }
+      const removeCustomTag = id => {
+        const current = tagStore.getSnapshot()
+        const assigned = {}
+        for (const [row, ids] of Object.entries(current.assigned)) {
+          const next = ids.filter(k => k !== id)
+          if (next.length) assigned[row] = next
+        }
+        updateTags({ ...current, assigned, custom: current.custom.filter(c => c.id !== id), blocked: current.blocked.filter(k => k !== id), order: { ...current.order, custom: (current.order.custom ?? []).filter(k => k !== id) } })
+        setBatchConfirm(null)
+        setBatchTarget(null)
+      }
+      const openBatch = target => {
+        setBatchTarget(target)
+        setBatchConfirm(null)
+        setBatchNewName('')
+        setBatchError('')
+        const current = tagStore.getSnapshot()
+        if (target.kind === 'peer' || target.kind === 'source') {
+          if (current.mode !== 'filter') updateTags({ ...current, mode: 'filter' })
+        } else if (target.kind === 'workspace') {
+          if (current.mode !== 'show') updateTags({ ...current, mode: 'show' })
+        }
+      }
+      const batchButton = target => h('button', {
+        type: 'button',
+        className: 'am-button am-batch-open',
+        style: { ...styles.button, padding: '0 5px', minHeight: '20px' },
+        title: t('batchTags'),
+        'aria-label': t('batchTags'),
+        onClick: event => { event.stopPropagation(); openBatch(target) },
+      }, '…')
+      const timeBasisLabel = timeBasis === 'created' ? t('timeBasisCreated') : t('timeBasisUpdated')
+      const filterBucketLabel = bucket => {
+        if (bucket === 0) return t('sessionFilterAll')
+        const days = dateDays[bucket]
+        if (bucket === 1 && days === 1) return t('sessionFilterToday')
+        return fill(t('sessionFilterRecentDays'), { n: days })
+      }
+      const dayOptionLabel = (bucket, days) => bucket === 1 && days === 1
+        ? t('sessionFilterToday')
+        : fill(t('sessionFilterRecentDays'), { n: days })
+      const openTimeBasisMenu = (event, bucket = 0) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setOpenFilterMenu(null)
+        const width = 180
+        const height = 260
+        const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1024
+        const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 768
+        setTimeBasisMenu({
+          x: Math.max(4, Math.min(Number(event.clientX) || 0, viewportWidth - width)),
+          y: Math.max(4, Math.min(Number(event.clientY) || 0, viewportHeight - height)),
+          bucket,
+        })
+      }
+      const chooseTimeBasis = basis => {
+        setTimeBasis(basis)
+        persistTimeBasis(basis)
+        setTimeBasisMenu(null)
+      }
+      const chooseBucketDays = (bucket, days) => {
+        const next = { ...dateDays, [bucket]: days }
+        setDateDays(next)
+        persistDateDays(next)
+        setTimeBasisMenu(null)
+      }
+
       return h('section', { style: styles.panel },
         h('style', null, PANEL_CSS),
         h('div', { style: styles.panelHead, className: 'am-panel-head' },
@@ -5868,8 +6264,10 @@ var qrcode = function() {
                       style: { ...styles.tab(filterDate === bucket), flex: 'none', padding: '4px 10px' },
                       className: filterDate === bucket ? 'am-tab am-tab-active' : 'am-tab',
                       onClick: () => setFilterDate(bucket),
+                      onContextMenu: event => openTimeBasisMenu(event, bucket),
+                      title: fill(t('timeBasisHint'), { basis: timeBasisLabel }),
                       'aria-pressed': filterDate === bucket,
-                    }, t(bucket === 0 ? 'sessionFilterAll' : bucket === 1 ? 'sessionFilterToday' : bucket === 3 ? 'sessionFilter3d' : 'sessionFilter7d')))
+                    }, filterBucketLabel(bucket)))
                   : null,
                 // Overflow list: whatever no longer fits on the filter row — the
                 // date buckets on a narrow pane, and the clear action whenever a
@@ -5901,11 +6299,13 @@ var qrcode = function() {
                               style: { ...styles.filterMenuItem, ...(filterDate === bucket ? styles.filterMenuItemActive : null) },
                               className: filterDate === bucket ? 'am-filter-menu-item am-filter-menu-item-active' : 'am-filter-menu-item',
                               'aria-pressed': filterDate === bucket,
+                              onContextMenu: event => openTimeBasisMenu(event, bucket),
+                              title: fill(t('timeBasisHint'), { basis: timeBasisLabel }),
                               onClick: () => {
                                 setFilterDate(bucket)
                                 setOpenFilterMenu(null)
                               },
-                            }, `${filterDate === bucket ? '✓' : '\u00a0'} ${t(bucket === 0 ? 'sessionFilterAll' : bucket === 1 ? 'sessionFilterToday' : bucket === 3 ? 'sessionFilter3d' : 'sessionFilter7d')}`)),
+                            }, `${filterDate === bucket ? '✓' : '\u00a0'} ${filterBucketLabel(bucket)}`)),
                         !showDateTabs && sessionFilter.active ? h('div', { style: styles.filterMenuRule }) : null,
                         sessionFilter.active
                           ? h('button', {
@@ -5921,13 +6321,48 @@ var qrcode = function() {
                             }, t('sessionFilterClear'))
                           : null))
                   : null,
-                h(TagControls,{tags,accounts,t,narrow:treeWidth<FILTER_BAR_INLINE_MIN_WIDTH,effectiveBlocked:blocked,onLocalToggle:toggleLocalTag})),
+                h(TagControls,{tags,accounts,sources:tree?.sources ?? [],t,narrow:treeWidth<FILTER_BAR_INLINE_MIN_WIDTH,effectiveBlocked:blocked,onLocalToggle:toggleLocalTag})),
               sessionFilter.active && tree !== null
                 ? h('div', { style: { ...styles.treeMeta, padding: '0 10px 6px' }, className: 'am-filter-hint' },
                     sessionFilter.exact
                       ? fill(t('sessionFilterExactHint'), { n: totalSessions })
                       : fill(t('sessionFilterHint'), { n: totalSessions }))
                 : null),
+            timeBasisMenu
+              ? ReactDOM.createPortal(
+                  h('div', {
+                    ref: timeBasisMenuRef,
+                    className: 'am-time-basis-menu',
+                    role: 'menu',
+                    'aria-label': t('timeBasisTitle'),
+                    style: { left: `${timeBasisMenu.x}px`, top: `${timeBasisMenu.y}px` },
+                    onClick: event => event.stopPropagation(),
+                  },
+                    h('div', { style: { ...styles.treeMeta, padding: '2px 6px' } }, t('timeBasisTitle')),
+                    h('button', {
+                      type: 'button', role: 'menuitemradio', 'aria-checked': timeBasis === 'updated',
+                      style: { ...styles.filterMenuItem, ...(timeBasis === 'updated' ? styles.filterMenuItemActive : null) },
+                      onClick: () => chooseTimeBasis('updated'),
+                    }, `${timeBasis === 'updated' ? '✓' : '\u00a0'} ${t('timeBasisUpdated')}`),
+                    h('button', {
+                      type: 'button', role: 'menuitemradio', 'aria-checked': timeBasis === 'created',
+                      style: { ...styles.filterMenuItem, ...(timeBasis === 'created' ? styles.filterMenuItemActive : null) },
+                      onClick: () => chooseTimeBasis('created'),
+                    }, `${timeBasis === 'created' ? '✓' : '\u00a0'} ${t('timeBasisCreated')}`),
+                    timeBasisMenu.bucket > 0 ? [
+                      h('div', { key: 'days-rule', style: styles.filterMenuRule }),
+                      h('div', { key: 'days-title', style: { ...styles.treeMeta, padding: '2px 6px' } }, t('timeDaysTitle')),
+                      ...(SESSION_FILTER_DAY_OPTIONS[timeBasisMenu.bucket] ?? []).map(days => {
+                        const selected = dateDays[timeBasisMenu.bucket] === days
+                        return h('button', {
+                          key: 'days:' + days, type: 'button', role: 'menuitemradio', 'aria-checked': selected,
+                          style: { ...styles.filterMenuItem, ...(selected ? styles.filterMenuItemActive : null) },
+                          onClick: () => chooseBucketDays(timeBasisMenu.bucket, days),
+                        }, `${selected ? '✓' : '\u00a0'} ${dayOptionLabel(timeBasisMenu.bucket, days)}`)
+                      })
+                    ] : null),
+                  document.body)
+              : null,
             // Every peer hidden by the empty-node rule: name why, so the pane
             // never looks broken when a filter matched nothing anywhere.
             verifiedPeers.length > 0 && shownPeers.length === 0 && tree !== null
@@ -5939,7 +6374,134 @@ var qrcode = function() {
             shownPeers.map(peer => {
               const peerKey = peer.deviceId
               const peerOpen = isOpen(peerKey)
-              const workspaces = visibleWorkspaces(peer)
+              const branches = visibleBranches(peer)
+              const mainIdsOf = workspaces => workspaces.flatMap(entry => entry.sessions.filter(isMainSession).map(session => session.id))
+              const renderSessionRows = (nodes, workspaceKey, sessionDepth) => renderSessionTree({
+                rows: nodes,
+                peerKey,
+                depth: sessionDepth,
+                expanded,
+                setExpanded,
+                selection,
+                onSelect: session => setSelection({ peer: peerKey, sessionId: session.id, title: session.title, workspaceKey }),
+                translate: t,
+                sessionTotals,
+                association,
+                onTogglePick: session => togglePick(peer, session, workspaceKey),
+                isLocal: isLocalPeer(peer),
+                timeBasis,
+              })
+              const groupsOf = nodes => {
+                const groups = new Map()
+                for (const node of nodes) {
+                  const ids = isMainSession(node.session) ? tagSetFor(peerKey, node.session) : []
+                  const key = tagSetKey(ids)
+                  if (!groups.has(key)) groups.set(key, { ids, nodes: [] })
+                  groups.get(key).nodes.push(node)
+                }
+                return [...groups.values()]
+              }
+              const renderTagHeader = (ids, count, key, depth, target) => h(TreeRow, {
+                depth,
+                label: tagLabel(ids),
+                labelNode: tagLabelNode(ids),
+                meta: fill(t('sessionsCount'), { n: count }),
+                detail: tagLabel(ids),
+                icon: h('span', { style: { color: customById.get(ids[0])?.color ?? 'var(--dsw-alias-label-primary)' } }, '●'),
+                expandable: true,
+                expanded: isOpen(key),
+                onClick: () => toggle(key),
+                actions: batchButton(target),
+              })
+              const renderDisplayWorkspace = (entry, workspaceKey, sessionDepth, sourceId) => {
+                const groups = groupsOf(entry.tree)
+                const tagged = groups.filter(group => group.ids.length > 0 && tagVisible(group.ids))
+                  .sort((a, b) => tagLabel(a.ids).localeCompare(tagLabel(b.ids)))
+                const untagged = groups.find(group => group.ids.length === 0)
+                return h(React.Fragment, null,
+                  tagged.map(group => {
+                    const key = `tagset:${workspaceKey}:${tagSetKey(group.ids)}`
+                    return h('div', { key },
+                      renderTagHeader(group.ids, group.nodes.length, key, sessionDepth, {
+                        kind: 'tag', peerId: peerKey, sourceId, workspaceKey: entry.workspaceKey,
+                        tagKey: tagSetKey(group.ids), label: tagLabel(group.ids),
+                        sessionIds: group.nodes.filter(node => isMainSession(node.session)).map(node => node.session.id),
+                      }),
+                      isOpen(key) ? renderSessionRows(group.nodes, workspaceKey, sessionDepth + 1) : null)
+                  }),
+                  untagged ? renderSessionRows(untagged.nodes, workspaceKey, sessionDepth) : null)
+              }
+              const renderWorkspaceRow = (entry, workspaceKey, workspaceDepth, sessionDepth, nodes, displayMode, sourceId, tagKey) => {
+                const workspace = entry.workspace
+                const workspaceOpen = isOpen(workspaceKey)
+                const visibleCount = displayMode
+                  ? groupsOf(nodes).reduce((sum, group) => sum + (group.ids.length === 0 || tagVisible(group.ids) ? group.nodes.length : 0), 0)
+                  : nodes.length
+                if (hideEmptyNodes && visibleCount === 0) return null
+                return h('div', { key: workspaceKey },
+                  h(TreeRow, {
+                    depth: workspaceDepth,
+                    label: workspace.name || workspace.title || t('workspaceUnknown'),
+                    meta: fill(t('sessionsCount'), { n: visibleCount }),
+                    detail: workspaceDetail(workspace, t),
+                    icon: h(FolderIcon, { open: workspaceOpen, selected: selection?.workspaceKey === workspaceKey }),
+                    expandable: true,
+                    expanded: workspaceOpen,
+                    onClick: () => toggle(workspaceKey),
+                    actions: batchButton({
+                      kind: 'workspace', peerId: peerKey, sourceId, workspaceKey: entry.workspaceKey,
+                      ...(tagKey ? { tagKey } : {}),
+                      label: workspace.name || workspace.title || t('workspaceUnknown'),
+                      sessionIds: nodes.filter(node => isMainSession(node.session)).map(node => node.session.id),
+                    }),
+                  }),
+                  workspaceOpen
+                    ? (displayMode
+                      ? renderDisplayWorkspace({ ...entry, tree: nodes }, workspaceKey, sessionDepth, sourceId)
+                      : renderSessionRows(nodes, workspaceKey, sessionDepth))
+                    : null)
+              }
+              const renderBranch = (branch, workspaceDepth, sessionDepth) => {
+                if (sessionFilter.exact || tags.mode === 'show') {
+                  return branch.workspaces
+                    .map(entry => renderWorkspaceRow(entry, entry.workspaceKey, workspaceDepth, sessionDepth, entry.tree, true, branch.source.id))
+                    .filter(Boolean)
+                }
+                const tagGroups = new Map()
+                const untagged = []
+                for (const entry of branch.workspaces) {
+                  const groups = groupsOf(entry.tree)
+                  const plain = groups.find(group => group.ids.length === 0)
+                  if (plain) untagged.push({ entry, nodes: plain.nodes })
+                  for (const group of groups) {
+                    if (group.ids.length === 0 || !tagVisible(group.ids)) continue
+                    const key = tagSetKey(group.ids)
+                    if (!tagGroups.has(key)) tagGroups.set(key, { ids: group.ids, workspaces: new Map() })
+                    const scopedKey = `${entry.workspaceKey}/${key}`
+                    tagGroups.get(key).workspaces.set(scopedKey, { entry, nodes: group.nodes, workspaceKey: scopedKey })
+                  }
+                }
+                const taggedRows = [...tagGroups.values()]
+                  .sort((a, b) => tagLabel(a.ids).localeCompare(tagLabel(b.ids)))
+                  .map(group => {
+                    const key = `tagset:${peerKey}:${branch.source.id}:${tagSetKey(group.ids)}`
+                    const entries = [...group.workspaces.values()]
+                    const total = entries.reduce((sum, item) => sum + item.nodes.length, 0)
+                    return h('div', { key },
+                      renderTagHeader(group.ids, total, key, workspaceDepth, {
+                        kind: 'tag', peerId: peerKey, sourceId: branch.source.id,
+                        tagKey: tagSetKey(group.ids), label: tagLabel(group.ids),
+                        sessionIds: entries.flatMap(item => item.nodes.filter(node => isMainSession(node.session)).map(node => node.session.id)),
+                      }),
+                      isOpen(key)
+                        ? entries.map(item => renderWorkspaceRow(item.entry, item.workspaceKey, workspaceDepth + 1, workspaceDepth + 2, item.nodes, false, branch.source.id, tagSetKey(group.ids))).filter(Boolean)
+                        : null)
+                  })
+                const untaggedRows = untagged
+                  .map(item => renderWorkspaceRow(item.entry, item.entry.workspaceKey, workspaceDepth, workspaceDepth + 1, item.nodes, false, branch.source.id))
+                  .filter(Boolean)
+                return [...taggedRows, ...untaggedRows]
+              }
               // /api/tree has no rate (it is derived in the panel from two
               // snapshots); join the live /api/state peer for the hover detail.
               const livePeer = livePeers.get(peerKey)
@@ -5956,44 +6518,54 @@ var qrcode = function() {
                   expandable: true,
                   expanded: peerOpen,
                   onClick: () => toggle(peerKey),
+                  actions: batchButton({
+                    kind: 'peer', peerId: peerKey, label: peer.name || peer.shortId,
+                    sessionIds: branches.flatMap(branch => mainIdsOf(branch.workspaces)),
+                  }),
                 }),
                 peer.error ? h('div', { style: { ...styles.empty, padding: '4px 20px' } }, peer.error) : null,
                 peerOpen
-                  ? (workspaces.length === 0
-                    ? h('div', { style: { ...styles.empty, padding: '4px 20px' } },
-                        !peer.workspaces?.length ? t('noWorkspaces') : t('noVisibleWorkspaces'))
-                    : workspaces.map(entry => {
-                        const workspace = entry.workspace
-                        const workspaceKey = `${peerKey}/${workspace.id}`
-                        const workspaceOpen = isOpen(workspaceKey)
-                        return h('div', { key: workspaceKey },
-                          h(TreeRow, {
-                            depth: 1,
-                            label: workspace.name || workspace.title || t('workspaceUnknown'),
-                            meta: fill(t('sessionsCount'), { n: entry.sessions.length }),
-                            detail: workspaceDetail(workspace, t),
-                            icon: h(FolderIcon, { open: workspaceOpen, selected: selection?.workspaceKey === workspaceKey }),
-                            expandable: true,
-                            expanded: workspaceOpen,
-                            onClick: () => toggle(workspaceKey),
-                          }),
-                          workspaceOpen
-                            ? renderSessionTree({
-                                rows: entry.tree,
-                                peerKey,
-                                depth: 2,
-                                expanded,
-                                setExpanded,
-                                selection,
-                                onSelect: session => setSelection({ peer: peerKey, sessionId: session.id, title: session.title, workspaceKey }),
-                                translate: t,
-                                sessionTotals,
-                                association,
-                                onTogglePick: session => togglePick(peer, session, workspaceKey),
-                                isLocal: isLocalPeer(peer),
-                              })
-                            : null)
-                      }))
+                  ? (() => {
+                      const dshBranch = branches.find(branch => branch.source.id === 'dsh')
+                      const dshWorkspaces = dshBranch?.workspaces ?? []
+                      const otherBranches = branches.filter(branch => branch.source.id !== 'dsh' && (!hideEmptyNodes || branch.workspaces.length > 0))
+                      if (dshWorkspaces.length === 0 && otherBranches.length === 0) {
+                        return h('div', { style: { ...styles.empty, padding: '4px 20px' } },
+                          !peer.workspaces?.length ? t('noWorkspaces') : t('noVisibleWorkspaces'))
+                      }
+                      return h(React.Fragment, null,
+                        dshWorkspaces.length > 0 ? renderBranch(dshBranch, 1, 2) : null,
+                        otherBranches.map(branch => {
+                          const sourceKey = `${peerKey}/source/${branch.source.id}`
+                          const sourceOpen = isOpen(sourceKey)
+                          const sourceCount = branch.workspaces.reduce((sum, entry) => sum + descendantSessions(entry.tree).length, 0)
+                          return h('div', { key: sourceKey },
+                            h(TreeRow, {
+                              depth: 1,
+                              label: fill(t('sourceZone'), { label: branch.source.label ?? branch.source.id }),
+                              labelNode: branch.source.color
+                                ? h('span', { style: tagBadgeStyle(branch.source.color) }, fill(t('sourceZone'), { label: branch.source.label ?? branch.source.id }))
+                                : undefined,
+                              meta: fill(t('sessionsCount'), { n: sourceCount }),
+                              detail: branch.source.label ?? branch.source.id,
+                              icon: h(DeviceBadge, { peer, t }),
+                              expandable: true,
+                              expanded: sourceOpen,
+                              onClick: () => toggle(sourceKey),
+                              actions: batchButton({
+                                kind: 'source', peerId: peerKey, sourceId: branch.source.id,
+                                label: fill(t('sourceZone'), { label: branch.source.label ?? branch.source.id }),
+                                sessionIds: mainIdsOf(branch.workspaces),
+                              }),
+                            }),
+                            sourceOpen
+                              ? (branch.workspaces.length === 0
+                                ? h('div', { style: { ...styles.empty, padding: '4px 20px' } }, t('noWorkspaces'))
+                                : renderBranch(branch, 2, 3))
+                              : null)
+                        })
+                      )
+                    })()
                   : null)
             }),
             offlinePeers.map(peer => h('div', { key: `offline:${peer.deviceId}`, style: { ...styles.empty, padding: '6px 10px' } },
@@ -6028,6 +6600,55 @@ var qrcode = function() {
                     className: 'am-button',
                     onClick: () => assocActions.cancel?.(),
                   }, t(association.mode === 'edit' ? 'assocCancelEdit' : 'assocCancel')))
+              : null,
+            batchTarget
+              ? ReactDOM.createPortal(
+                  h('div', { style: styles.dialogRoot, role: 'presentation' },
+                    h('div', { style: styles.dialogMask, 'aria-hidden': true, onClick: () => setBatchTarget(null) }),
+                    h('div', {
+                      style: styles.dialogCard,
+                      role: 'dialog',
+                      'aria-modal': 'true',
+                      'aria-label': fill(t('batchTitle'), { name: batchTarget.label ?? '' }),
+                      'data-shortcut-modal': 'other',
+                      onClick: event => event.stopPropagation(),
+                    },
+                      h('h2', { style: styles.dialogTitle }, fill(t('batchTitle'), { name: batchTarget.label ?? '' })),
+                      batchSessions.length === 0 ? h('p', { style: styles.hint }, t('batchNoSessions')) : null,
+                      h('div', { style: styles.dialogDetails },
+                        tags.custom.map(tag => {
+                          const state = batchTagState(tag.id)
+                          if (batchConfirm === tag.id) return h('div', { key: tag.id, className: 'am-batch-row' },
+                            h('span', { style: { ...styles.dialogBody, flex: 1 } }, t('batchDeleteHint')),
+                            h('button', { style: styles.button, className: 'am-button', onClick: () => removeCustomTag(tag.id) }, t('batchConfirmDelete')),
+                            h('button', { style: styles.button, className: 'am-button', onClick: () => setBatchConfirm(null) }, t('batchCancel')))
+                          return h('div', { key: tag.id, className: 'am-batch-row' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: state.all,
+                              disabled: batchSessions.length === 0,
+                              style: { accentColor: 'var(--dsw-alias-brand-primary)' },
+                              ref: element => { if (element) element.indeterminate = state.mixed },
+                              onChange: () => batchToggleTag(tag.id),
+                              'aria-label': tag.label,
+                            }),
+                            h('span', { style: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' } },
+                              h('span', { style: tagBadgeStyle(tag.color) }, tag.label)),
+                            h('span', { style: { color: 'var(--dsw-alias-label-secondary)', fontSize: '11px' } }, state.all ? t('batchStateAll') : state.mixed ? t('batchStateMixed') : t('batchStateNone')),
+                            h('button', {
+                              type: 'button', className: 'am-button am-batch-delete', style: { ...styles.button, padding: '0 5px' },
+                              title: t('tagDelete'), 'aria-label': t('tagDelete') + ' · ' + tag.label,
+                              onClick: () => setBatchConfirm(tag.id),
+                            }, '×'))
+                        })),
+                      h('form', { className: 'am-batch-form', onSubmit: batchAddTag },
+                        h('input', { style: styles.input, value: batchNewName, placeholder: t('tagName'), 'aria-label': t('tagName'), onChange: event => { setBatchNewName(event.target.value); setBatchError('') } }),
+                        h('input', { type: 'color', value: batchNewColor, 'aria-label': t('tagColor'), style: { width: '34px', minWidth: '34px', height: '26px', padding: '0', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '7px', background: 'var(--dsw-alias-bg-layer-1)' }, onChange: event => setBatchNewColor(event.target.value) }),
+                        h('button', { type: 'submit', className: 'am-button', style: styles.button, title: t('batchAddNew'), 'aria-label': t('batchAddNew') }, '+')),
+                      batchError ? h('p', { role: 'alert', style: styles.error }, batchError) : null,
+                      h('div', { style: styles.dialogFooter },
+                        h('button', { style: styles.button, className: 'am-button', onClick: () => setBatchTarget(null) }, t('batchClose'))))),
+                  document.body)
               : null),
           h('div', {
             style: styles.splitter,

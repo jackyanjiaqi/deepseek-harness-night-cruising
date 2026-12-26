@@ -114,10 +114,10 @@ export function registerRoutes(ctx, mesh, log, codec = null) {
             if (!peer.readable) return peer
             try {
               const catalog = await ctx.get('subaccountWorkspaces').read(peer.deviceId,'catalog',{})
-              return {...peer,workspaces:groupSessions(catalog.workspaces,catalog.sessions)}
+              return {...peer,sources:catalog.sources ?? [],workspaces:groupSessions(catalog.workspaces,catalog.sessions)}
             } catch(error) { return {...peer,error:error.message} }
           }))
-          return json(res,200,{...tree,accounts:[...(mesh.account?.status==='ready'?[main]:[]),...sub.accounts],
+          return json(res,200,{...tree,sources:mesh.data.listSessionSources?.() ?? [],accounts:[...(mesh.account?.status==='ready'?[main]:[]),...sub.accounts],
             peers:[...tree.peers,...nodes]})
         }
         // Lightweight peer snapshot for surfaces outside the panel (the
@@ -432,6 +432,7 @@ async function buildTree(mesh, log) {
       via: peer.via ?? null,
       tagless: peer.tagless === true,
       transfer: peer.transfer ?? null,
+      sources: [],
       workspaces: [],
       error: null,
       lastSeenAt: peer.lastSeenAt ?? null,
@@ -445,6 +446,7 @@ async function buildTree(mesh, log) {
         mesh.call(peer.deviceId, 'workspaces/list', {}),
         mesh.call(peer.deviceId, 'sessions/list', { limit: 500 }),
       ])
+      node.sources = sessions?.sources ?? []
       node.workspaces = groupSessions(workspaces?.workspaces ?? [], sessions?.sessions ?? [])
     } catch (error) {
       node.error = error.message
@@ -472,6 +474,7 @@ async function buildTree(mesh, log) {
         source: 'local',
         address: null,
         rttMs: 0,
+        sources: sessions?.sources ?? [],
         workspaces: groupSessions(workspaces?.workspaces ?? [], sessions?.sessions ?? []),
         error: null,
         lastSeenAt: Date.now(),

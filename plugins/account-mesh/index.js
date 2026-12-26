@@ -55,6 +55,11 @@ export function apply(ctx, config = {}) {
   // Only these four members are exposed; Mesh internals stay private.
   ctx.provide('accountMesh', {
     registerOps: (op, handler) => mesh.registerOps(op, handler),
+    // Generic read-only session source seam for sibling plugins (e.g. Codex).
+    registerSessionSource: source => mesh.registerSessionSource(source),
+    sessionSources: () => mesh.data.listSessionSources(),
+    sessionCatalog: params => mesh.data.sessionCatalog(params),
+    sessionOp: (op, params) => mesh.data.sessionOp(op, params),
     call: (peer, op, params, signal) => mesh.call(peer, op, params, signal),
     peers: () => mesh.peerViews(),
     isTrusted: deviceId => mesh.trust.isTrusted(deviceId),

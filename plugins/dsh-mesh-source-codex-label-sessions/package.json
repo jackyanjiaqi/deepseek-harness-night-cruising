@@ -1,0 +1,40 @@
+{
+  "name": "dsh-mesh-source-codex-label-sessions",
+  "version": "0.3.0-rc.3-20261226",
+  "description": "Read-only Codex local session source and source/tag presentation for the mesh workspace view",
+  "license": "MIT",
+  "author": "jackyanjiaqi",
+  "type": "module",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "codex",
+    "mesh",
+    "session-source"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./src/*": "./src/*"
+  },
+  "files": [
+    "index.js",
+    "src",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

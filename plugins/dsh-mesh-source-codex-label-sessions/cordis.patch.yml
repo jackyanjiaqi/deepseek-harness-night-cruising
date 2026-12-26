@@ -1,0 +1,5 @@
+# Bundle layer for dsh-mesh-source-codex-label-sessions: one read-only Codex session source row.
+- insert:
+    - id: mesh-source-codex-label-sessions
+      name: dsh-mesh-source-codex-label-sessions
+      config: {}

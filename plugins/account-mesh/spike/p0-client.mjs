@@ -245,6 +245,7 @@ try {
   window.localStorage.setItem(tagKey, JSON.stringify(oldTags))
   loadClient()
   const expectedTags = structuredClone(oldTags)
+  expectedTags.groups = ['custom','source','device','account','session']
   expectedTags.blocked = ['custom:t1','empty']
   expectedTags.hidden = ['online']
   expectedTags.order.device = ['phone','empty']
@@ -380,6 +381,10 @@ try {
     filterMoreOpen = false,
     autoScroll = true,
     localTest = null,
+    batchTarget = null,
+    timeBasis = 'updated',
+    dateDays = { 1: 1, 3: 3, 7: 7 },
+    timeBasisMenu = null,
   } = {}) => [
     { data: localTest ? { localTest } : null, error: null },
     tree, null, expanded, selection, transcript, null, false, view, treeWidth,
@@ -387,6 +392,7 @@ try {
     filterQuery, filterDate,
     filterMoreOpen ? 'more' : null,
     autoScroll,
+    batchTarget, null, '', '#5189c7', '', timeBasis, dateDays, timeBasisMenu,
   ]
   const presetTotals = new Map([[JSON.stringify([presetSelection.peer,'sim-session-alpha']), { totalBytes: 4096, totalItems: 4 }]])
   React.__stateQueue = panelStates({ tree: presetTree, expanded: {}, selection: presetSelection, transcript: presetTranscript, totals: presetTotals })
@@ -735,6 +741,89 @@ try {
     browseTags(['linked'],{tree:linkTree}).includes('workspace tour'))
   associationStateStore.set(savedLinks)
   workspaceTagStore.set(defaultTags)
+  {
+    const timeTree = {
+      ...presetTree,
+      peers: [{
+        ...presetTree.peers[0],
+        workspaces: [{
+          ...presetTree.peers[0].workspaces[0],
+          sessions: [{
+            id: 'sim-session-updated', title: 'Long-running session',
+            createdAt: 1700000000000, updatedAt: Date.now(), live: false, persisted: true,
+          }],
+        }],
+      }],
+    }
+    React.__stateQueue = panelStates({ tree: timeTree, filterDate: 3 })
+    const updatedView = JSON.stringify(renderElement(panelEntry.Component({})))
+    check('date filter defaults to the latest edit time', updatedView.includes('Long-running session'))
+    React.__stateQueue = panelStates({ tree: timeTree, filterDate: 3, timeBasis: 'created' })
+    const createdView = JSON.stringify(renderElement(panelEntry.Component({})))
+    check('date filter follows creation time when selected', !createdView.includes('Long-running session'))
+    React.__stateQueue = panelStates({
+      tree: timeTree, filterDate: 3, dateDays: { 1: 1, 3: 5, 7: 7 },
+      timeBasisMenu: { x: 0, y: 0, bucket: 3 },
+    })
+    const customDaysView = JSON.stringify(renderElement(panelEntry.Component({})))
+    check('custom day window label and menu options render',
+      customDaysView.includes('最近 5 天') && customDaysView.includes('天数设置') && customDaysView.includes('最近 4 天'))
+  }
+  {
+    const sourcePeer = {
+      ...presetTree.peers[0],
+      sources: [{ id: 'dsh', label: 'dsh', builtin: true }, { id: 'codex', label: 'codex' }],
+      workspaces: [{ ...presetTree.peers[0].workspaces[0], sessions: [
+        { id: 'sim-session-alpha', title: 'DSH session', source: 'dsh', createdAt: 1763000000000, live: false, persisted: true },
+        { id: 'codex:thread-1', title: 'Codex session', source: 'codex', createdAt: 1763000200000, live: false, persisted: true },
+      ] }],
+    }
+    const sourceTree = { ...presetTree, sources: [{ id: 'dsh', label: 'dsh', builtin: true }, { id: 'codex', label: 'codex' }], peers: [sourcePeer] }
+    const sourceTagId = 'custom:source-test'
+    workspaceTagStore.set({
+      ...defaultTags, mode: 'show', blocked: [],
+      custom: [{ id: sourceTagId, label: 'my-tag', color: '#5189c7' }],
+      assigned: { [JSON.stringify([sourcePeer.deviceId, 'codex:thread-1'])]: [sourceTagId] },
+    })
+    React.__stateQueue = panelStates({ tree: sourceTree })
+    const sourceView = JSON.stringify(renderElement(panelEntry.Component({})))
+    check('source metadata renders a codex zone row',
+      sourceView.includes('codex 专区') && sourceView.includes('Codex session'))
+    check('custom tag display state renders a tag-set row under the workspace',
+      sourceView.includes('my-tag') && sourceView.includes('am-batch-open'))
+    const batchTarget = { kind: 'peer', peerId: sourcePeer.deviceId, label: 'sim-remote-workspace' }
+    React.__stateQueue = panelStates({ tree: sourceTree, batchTarget })
+    const batchTree = renderElement(panelEntry.Component({}))
+    const batchText = JSON.stringify(batchTree)
+    check('batch tag editor lists the custom tag',
+      batchText.includes('批量标签') && batchText.includes('my-tag'))
+    const findCheckbox = node => {
+      if (!node || typeof node !== 'object') return null
+      if (Array.isArray(node)) {
+        for (const child of node) { const found = findCheckbox(child); if (found) return found }
+        return null
+      }
+      if (node.type === 'input' && node.props?.type === 'checkbox' && node.props?.['aria-label'] === 'my-tag') return node
+      return findCheckbox(node.children)
+    }
+    const checkbox = findCheckbox(batchTree)
+    checkbox?.props?.onChange?.()
+    const afterBatch = workspaceTagStore.getSnapshot()
+    check('batch checkbox adds the tag to every visible main session',
+      (afterBatch.assigned[JSON.stringify([sourcePeer.deviceId, 'sim-session-alpha'])] ?? []).includes(sourceTagId) &&
+      (afterBatch.assigned[JSON.stringify([sourcePeer.deviceId, 'codex:thread-1'])] ?? []).includes(sourceTagId))
+    const tagTarget = {
+      kind: 'tag', peerId: sourcePeer.deviceId, sourceId: 'codex',
+      workspaceKey: `${sourcePeer.deviceId}/codex/sim-ws`,
+      tagKey: JSON.stringify([sourceTagId]), label: 'my-tag',
+      sessionIds: ['codex:thread-1'],
+    }
+    React.__stateQueue = panelStates({ tree: sourceTree, batchTarget: tagTarget })
+    const tagBatchText = JSON.stringify(renderElement(panelEntry.Component({})))
+    check('tag row batch target resolves its visible sessions',
+      !tagBatchText.includes('当前没有可操作的可见会话') && tagBatchText.includes('my-tag'))
+    workspaceTagStore.set(defaultTags)
+  }
   check('the filter bar offers every date bucket', richText.includes('今天') && richText.includes('最近 3 天') && richText.includes('最近 7 天') && richText.includes('全部'))
   check('the filter bar carries a text query input', richText.includes('"type":"search"') && richText.includes('am-filter-input') && richText.includes('筛选会话：标题 / 会话 ID / 设备名'))
   check('an unfiltered tree shows no clear-filter action', !richText.includes('am-filter-clear'))

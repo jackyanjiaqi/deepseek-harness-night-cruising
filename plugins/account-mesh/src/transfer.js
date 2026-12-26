@@ -103,13 +103,14 @@ export class TransferManager {
    * @param {object} [options.log] plugin logger
    * @param {object} options.codec CodecController
    */
-  constructor({ ctx, config = {}, log, codec, vault = null, hostedVault = null }) {
+  constructor({ ctx, config = {}, log, codec, vault = null, hostedVault = null, sessionSources = null }) {
     this.ctx = ctx
     this.config = config
     this.log = log
     this.codec = codec
     this.vault = vault
     this.hostedVault = hostedVault
+    this.sessionSources = sessionSources
     this.sends = new Map()
     this.recvs = new Map()
     this.jsonlJobs = new Map()
@@ -165,6 +166,10 @@ export class TransferManager {
 
   /** Session cwd for the hosted-vault workspace-relative path. */
   async sessionCwd(sessionId) {
+    const source = this.sessionSources?.resolve(sessionId)
+    if (source && typeof source.cwd === 'function') {
+      try { return await source.cwd(sessionId) } catch { return null }
+    }
     try {
       const persistence = this.ctx.get('sessionPersistence')
       const snapshot = await persistence?.stat?.(sessionId, {})
@@ -179,7 +184,7 @@ export class TransferManager {
     const native = this.native()
     const sessionId = String(params?.sessionId ?? '')
     if (!sessionId) throw Object.assign(new Error('sessionId is required'), { code: 'bad-request' })
-    const raw = await this.readSessionBytes(sessionId)
+    const raw = await this.readSessionBytes(sessionId, { priority: String(params?.priority ?? 'dialog') })
     const archive = Buffer.from(await native.encodeAsync(raw, String(params?.priority ?? 'dialog')))
     const manifest = JSON.parse(native.manifest(archive))
     const transferId = crypto.randomUUID()
@@ -711,6 +716,14 @@ export class TransferManager {
   async fingerprint(sessionId) {
     const id = String(sessionId ?? '')
     if (!id) throw Object.assign(new Error('sessionId is required'), { code: 'bad-request' })
+    const source = this.sessionSources?.resolve(id)
+    if (source) {
+      if (typeof source.fingerprint === 'function') {
+        const value = await source.fingerprint(id)
+        if (value) return value
+      }
+      throw Object.assign(new Error('session source has no fingerprint'), { code: 'source-unsupported' })
+    }
     const sessions = this.ctx.get('sessions')
     const live = sessions?.get?.(id)
     if (live && typeof sessions.flush === 'function') {
@@ -737,7 +750,15 @@ export class TransferManager {
     return { bytes: 0, mtimeMs: 0, events: events.length, lastSeq: last?.seq ?? 0, live: Boolean(live) }
   }
 
-  async readSessionBytes(sessionId) {
+  async readSessionBytes(sessionId, options = {}) {
+    const source = this.sessionSources?.resolve(sessionId)
+    if (source) {
+      if (typeof source.exportBytes !== 'function') {
+        throw Object.assign(new Error('session source has no export bytes'), { code: 'source-unsupported' })
+      }
+      const bytes = await source.exportBytes(sessionId, options)
+      return Buffer.isBuffer(bytes) ? bytes : Buffer.from(String(bytes ?? ''), 'utf8')
+    }
     const sessions = this.ctx.get('sessions')
     const live = sessions?.get?.(sessionId)
     if (live && typeof sessions.flush === 'function') {

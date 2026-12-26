@@ -13,27 +13,68 @@ function blockText(block) {
 const chunkSize = 16384
 const idleMs = 15000
 
-export function hostReader(ctx) {
+export function hostReader(ctx, sessionSources = null) {
   return async (op, params) => {
     const query = ctx.get('sessionQuery')
-    if (!query) throw problem(503,'session-query-unavailable')
+    const accountMesh = ctx.get('accountMesh')
+    const readSource = async (source, name, input) => name === 'sessions/index'
+      ? await source.index(input.sessionId, {})
+      : await source.events(input.sessionId, input)
     if (op === 'catalog') {
-      const records = await query.listSessions()
-      const ids = records.map(({header}) => header.id)
-      const titles = new Map()
-      const snapshots = await query.readTitleSnapshots?.(ids)
-      for (const entry of snapshots ?? []) {
-        if (entry.status === 'fulfilled') titles.set(entry.sessionId,entry.value?.title?.title)
+      let catalog = null
+      if (accountMesh?.sessionCatalog) {
+        try { catalog = await accountMesh.sessionCatalog({}) } catch {}
+      }
+      if (!catalog) {
+        if (!query) throw problem(503,'session-query-unavailable')
+        const records = await query.listSessions()
+        const ids = records.map(({header}) => header.id)
+        const titles = new Map()
+        const snapshots = await query.readTitleSnapshots?.(ids)
+        for (const entry of snapshots ?? []) {
+          if (entry.status === 'fulfilled') titles.set(entry.sessionId,entry.value?.title?.title)
+        }
+        catalog = {
+          workspaces: (ctx.get('workspaceRegistry')?.list() ?? []).map(({id,title,path}) => ({id,title,path})),
+          sessions: records.map(({header,live}) => ({
+            id:header.id, title:titles.get(header.id), cwd:header.cwd, createdAt:header.createdAt,
+            parentSessionId:header.parentSession ?? null, origin:header.origin ?? null, live:live===true,
+            source:'dsh',
+          })),
+          sources: [{id:'dsh',label:'dsh',builtin:true}],
+        }
+      }
+      const sessions = [...(catalog.sessions ?? [])]
+      const seen = new Set(sessions.map(session => session.id))
+      if (sessionSources) {
+        for (const source of sessionSources.all()) {
+          try {
+            const listed = await source.list({})
+            for (const session of listed?.sessions ?? []) {
+              if (!session?.id || seen.has(session.id)) continue
+              seen.add(session.id)
+              sessions.push({ ...session, source: session.source ?? source.id })
+            }
+          } catch {}
+        }
+      }
+      const sources = [...(catalog.sources ?? [{id:'dsh',label:'dsh',builtin:true}])]
+      for (const source of sessionSources?.list() ?? []) {
+        if (!sources.some(entry => entry.id === source.id)) sources.push(source)
       }
       return {
-        workspaces: (ctx.get('workspaceRegistry')?.list() ?? []).map(({id,title,path}) => ({id,title,path})),
-        sessions: records.map(({header,live}) => ({
-          id:header.id, title:titles.get(header.id), cwd:header.cwd, createdAt:header.createdAt,
-          parentSessionId:header.parentSession ?? null, origin:header.origin ?? null, live:live===true,
-        })),
+        workspaces: catalog.workspaces ?? (ctx.get('workspaceRegistry')?.list() ?? []).map(({id,title,path}) => ({id,title,path})),
+        sessions,
+        sources,
       }
     }
     if (!operations.has(op) || typeof params?.sessionId !== 'string') throw problem(400,'invalid-workspace-read')
+    const source = sessionSources?.resolve(params.sessionId)
+    if (source) return await readSource(source, op, params)
+    if (accountMesh?.sessionOp) {
+      try { return await accountMesh.sessionOp(op, params) } catch {}
+    }
+    if (!query) throw problem(503,'session-query-unavailable')
     const snapshot = await query.readSession(params.sessionId)
     const {id,cwd,createdAt} = snapshot.session
     const items = []

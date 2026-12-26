@@ -106,12 +106,106 @@ export function projectEvent(event, { compact = false } = {}) {
 }
 
 export class DataPlane {
-  constructor(ctx, config, log) {
+  constructor(ctx, config, log, sessionSources = null) {
     this.ctx = ctx
     this.config = config
     this.log = log
+    this.sessionSources = sessionSources
     this.rootsCache = { at: 0, roots: [] }
     this.deniedCache = { at: 0, roots: [] }
+  }
+
+  /** Session-source metadata for the client: DSH is always present. */
+  listSessionSources() {
+    return [
+      { id: 'dsh', label: 'dsh', builtin: true },
+      ...(this.sessionSources?.list() ?? []),
+    ]
+  }
+
+  /** The sibling source owning a namespaced session id, if any. */
+  sourceFor(sessionId) {
+    return this.sessionSources?.resolve(sessionId)
+  }
+
+  /** Merge DSH sessions with every registered source's session summaries. */
+  async collectSessions({ signal } = {}) {
+    const service = this.sessionQuery()
+    const records = await service.listSessions(signal)
+    const updatedAtById = new Map()
+    try {
+      const controller = this.ctx.get('sessionController')
+      if (typeof controller?.list === 'function') {
+        const listed = await controller.list({}, signal)
+        for (const item of listed?.items ?? []) {
+          if (item?.sessionId && Number.isFinite(item.updatedAt)) updatedAtById.set(item.sessionId, item.updatedAt)
+        }
+      }
+    } catch {
+      // Latest-edit metadata is optional; createdAt remains the fallback.
+    }
+    try {
+      const persistence = this.ctx.get('sessionPersistence')
+      if (typeof persistence?.list === 'function') {
+        const snapshots = await persistence.list({ signal })
+        await Promise.all((snapshots ?? []).map(async snapshot => {
+          const file = snapshot?.location?.path
+          const id = snapshot?.header?.id
+          if (!file || !id) return
+          try {
+            const stat = await fs.promises.stat(file)
+            updatedAtById.set(id, Math.max(updatedAtById.get(id) ?? 0, Math.floor(stat.mtimeMs)))
+          } catch {
+            // Missing or unmaterialized artifacts keep the summary time.
+          }
+        }))
+      }
+    } catch {
+      // Persistence may be unavailable in tests or partial hosts.
+    }
+    let titles = new Map()
+    try {
+      const ids = records.map(record => record.header?.id).filter(Boolean)
+      const result = await service.readTitleSnapshots(ids, signal)
+      for (const entry of result ?? []) {
+        if (entry?.status === 'fulfilled' && entry.value?.title) titles.set(entry.sessionId, entry.value.title.title)
+      }
+    } catch {
+      // Titles are optional metadata; the list still serves without them.
+    }
+    const sessions = records.map(record => ({
+      id: record.header.id,
+      title: titles.get(record.header.id) ?? null,
+      cwd: record.header.cwd ?? null,
+      createdAt: record.header.createdAt ?? null,
+      updatedAt: updatedAtById.get(record.header.id) ?? record.header.createdAt ?? null,
+      live: record.live === true,
+      persisted: record.persisted === true,
+      parentSessionId: record.header.parentSession ?? null,
+      origin: record.header.origin ?? null,
+      source: 'dsh',
+    }))
+    if (this.sessionSources) {
+      for (const source of this.sessionSources.all()) {
+        try {
+          const listed = await source.list({ signal })
+          const entries = Array.isArray(listed?.sessions) ? listed.sessions : []
+          for (const entry of entries) {
+            if (!entry || typeof entry.id !== 'string' || !entry.id) continue
+            sessions.push({ ...entry, source: entry.source ?? source.id })
+          }
+        } catch (error) {
+          this.log?.warn?.(`session source ${source.id} list failed: ${error.message}`)
+        }
+      }
+    }
+    sessions.sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))
+    return sessions
+  }
+
+  async sessionCatalog({ signal } = {}) {
+    const sessions = await this.collectSessions({ signal })
+    return { sources: this.listSessionSources(), sessions }
   }
 
   sessionQuery() {
@@ -171,42 +265,22 @@ export class DataPlane {
   }
 
   async listSessions({ limit = 50, offset = 0, signal } = {}) {
-    const service = this.sessionQuery()
-    const records = await service.listSessions(signal)
-    const sorted = [...records].sort((a, b) => (b.header?.createdAt ?? 0) - (a.header?.createdAt ?? 0))
-    const page = sorted.slice(offset, offset + limit)
-    let titles = new Map()
-    try {
-      const result = await service.readTitleSnapshots(page.map(record => record.header.id), signal)
-      for (const entry of result ?? []) {
-        if (entry?.status === 'fulfilled' && entry.value?.title) titles.set(entry.sessionId, entry.value.title.title)
-      }
-    } catch {
-      // Titles are optional metadata; the list still serves without them.
-    }
+    const sessions = await this.collectSessions({ signal })
+    const page = sessions.slice(offset, offset + limit)
     return {
-      total: sorted.length,
+      total: sessions.length,
       offset,
       limit,
-      hasMore: offset + page.length < sorted.length,
-      sessions: page.map(record => ({
-        id: record.header.id,
-        title: titles.get(record.header.id) ?? null,
-        cwd: record.header.cwd ?? null,
-        createdAt: record.header.createdAt ?? null,
-        live: record.live === true,
-        persisted: record.persisted === true,
-        parentSessionId: record.header.parentSession ?? null,
-        // Child sessions (subagents, and Agent Teams teammates created by the
-        // subagent tools) carry `origin: 'subagent'`; a seeded fork has
-        // `parentSession` but no origin, so the panel can tell them apart.
-        origin: record.header.origin ?? null,
-      })),
+      hasMore: offset + page.length < sessions.length,
+      sources: this.listSessionSources(),
+      sessions: page,
     }
   }
 
   async sessionEvents({ sessionId, fromSeq = 0, limit = 100 } = {}) {
     if (typeof sessionId !== 'string' || !sessionId) throw rpcError('bad-request', 'sessionId is required')
+    const source = this.sourceFor(sessionId)
+    if (source) return await source.events(sessionId, { fromSeq, limit })
     const service = this.sessionQuery()
     const snapshot = await service.readSession(sessionId)
     const items = []
@@ -243,6 +317,8 @@ export class DataPlane {
    */
   async sessionIndex({ sessionId } = {}) {
     if (typeof sessionId !== 'string' || !sessionId) throw rpcError('bad-request', 'sessionId is required')
+    const source = this.sourceFor(sessionId)
+    if (source) return await source.index(sessionId)
     const snapshot = await this.sessionQuery().readSession(sessionId)
     const items = []
     let totalBytes = 0
@@ -305,6 +381,14 @@ export class DataPlane {
       default:
         throw rpcError('bad-request', `unknown or unsupported operation: ${op}`)
     }
+  }
+
+  /** Narrow session-only read dispatch for sibling providers (phone subaccount). */
+  async sessionOp(op, params = {}) {
+    if (!['sessions/list', 'sessions/events', 'sessions/index'].includes(op)) {
+      throw rpcError('bad-request', `unsupported session operation: ${op}`)
+    }
+    return this.runOp(op, params)
   }
 
   listWorkspaces() {
