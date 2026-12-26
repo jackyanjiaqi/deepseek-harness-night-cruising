@@ -10,19 +10,63 @@ window.__ModuleLoader__.load({
       pin: '悬浮这段回复',
       unpin: '取消悬浮',
       title: '悬浮回复',
+      qaTitle: '悬浮问答',
       close: '关闭悬浮窗口',
+      pinQuestion: '悬浮这条问答',
+      unpinQuestion: '取消悬浮问答',
       collapse: '收起窗口',
       expand: '展开窗口',
       drag: '按住标题拖动窗口',
+      copy: '复制悬浮回复',
+      commandLabel: '悬浮内容',
+      commandDescription: '把当前会话固定的悬浮内容插入输入框作为引用',
+      quoteLabel: '悬浮回复',
+      quoteTitle: '当前会话固定的回复',
+      noPinned: '当前会话没有悬浮回复',
+      quoteFailed: '无法把悬浮回复插入输入框',
+      chipLabel: '悬浮回复',
+      chipClipboard: '@悬浮回复',
+      chipInsert: '在输入框中引用悬浮回复',
+      chipRemove: '移除悬浮回复引用',
+      chipFailed: '无法插入悬浮回复引用',
+      chipMissing: '悬浮回复引用已失效',
+      chipReferenceTitle: '悬浮回复引用',
+      chipTool: '工具调用',
+      chipArgs: '参数',
+      chipSession: '会话',
+      chipMessage: '消息',
+      chipHint: '调用该工具获取悬浮回复全文',
     }
     const en = {
       pin: 'Pin this reply',
       unpin: 'Unpin this reply',
       title: 'Floating reply',
+      qaTitle: 'Floating Q&A',
       close: 'Close floating reply',
+      pinQuestion: 'Pin this Q&A',
+      unpinQuestion: 'Unpin this Q&A',
       collapse: 'Collapse window',
       expand: 'Expand window',
       drag: 'Hold the title to move the window',
+      copy: 'Copy floating reply',
+      commandLabel: 'Floating content',
+      commandDescription: 'Insert the pinned floating content into the composer as a quote',
+      quoteLabel: 'Floating reply',
+      quoteTitle: 'Reply pinned in this session',
+      noPinned: 'This session has no pinned floating reply',
+      quoteFailed: 'Could not insert the floating reply into the composer',
+      chipLabel: 'Floating reply',
+      chipClipboard: '@floating-reply',
+      chipInsert: 'Reference the floating reply in the composer',
+      chipRemove: 'Remove the floating reply reference',
+      chipFailed: 'Could not insert the floating reply reference',
+      chipMissing: 'The floating reply reference is no longer available',
+      chipReferenceTitle: 'Floating reply reference',
+      chipTool: 'Tool call',
+      chipArgs: 'Arguments',
+      chipSession: 'Session',
+      chipMessage: 'Message',
+      chipHint: 'Call this tool to read the full floating reply',
     }
 
     function loadState() {
@@ -35,7 +79,11 @@ window.__ModuleLoader__.load({
         for (const [sessionId, entry] of Object.entries(parsed)) {
           if (!entry || typeof entry !== 'object') continue
           if (typeof entry.messageId !== 'string' || typeof entry.text !== 'string' || entry.text === '') continue
-          next[sessionId] = { messageId: entry.messageId, text: entry.text }
+          next[sessionId] = {
+            messageId: entry.messageId,
+            text: entry.text,
+            ...(typeof entry.question === 'string' && entry.question !== '' ? { question: entry.question } : {}),
+          }
         }
         return next
       } catch {
@@ -62,7 +110,8 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const POSITION_KEY = 'dsh.floating-reply.position.v1'
+    const POSITION_KEY = 'dsh.floating-reply.position.v2'
+    const LEGACY_POSITION_KEY = 'dsh.floating-reply.position.v1'
     const COLLAPSED_KEY = 'dsh.floating-reply.collapsed.v1'
     function conversationBounds(panel) {
       const content = panel?.closest?.('[data-conversation-content]')
@@ -91,17 +140,26 @@ window.__ModuleLoader__.load({
       return { x: offset.x + left - rect.left, y: offset.y + top - rect.top }
     }
 
-    function loadOffset() {
+    function loadLegacyOffset() {
       try {
-        const parsed = JSON.parse(window.localStorage.getItem(POSITION_KEY) || 'null')
+        const parsed = JSON.parse(window.localStorage.getItem(LEGACY_POSITION_KEY) || 'null')
         if (!parsed || !Number.isFinite(parsed.x) || !Number.isFinite(parsed.y)) return { x: 0, y: 0 }
         return { x: parsed.x, y: parsed.y }
       } catch {
         return { x: 0, y: 0 }
       }
     }
-    function saveOffset(offset) {
-      try { window.localStorage.setItem(POSITION_KEY, JSON.stringify(offset)) } catch {
+    function loadSavedPosition() {
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(POSITION_KEY) || 'null')
+        if (!parsed || !Number.isFinite(parsed.left) || !Number.isFinite(parsed.top)) return null
+        return { left: parsed.left, top: parsed.top }
+      } catch {
+        return null
+      }
+    }
+    function savePosition(position) {
+      try { window.localStorage.setItem(POSITION_KEY, JSON.stringify(position)) } catch {
         // The window still moves in memory when storage is unavailable.
       }
     }
@@ -125,6 +183,14 @@ window.__ModuleLoader__.load({
       }
       if (closing === null || closing.finalNode.seq <= dividerSeq) return ''
       return closing.blocks.flatMap(block => block.kind === 'text' ? [block.text] : []).join('').trim()
+    }
+
+    function entryContent(entry) {
+      if (!entry || typeof entry.text !== 'string') return ''
+      if (typeof entry.question === 'string' && entry.question.trim() !== '') {
+        return entry.question + '\n\n' + entry.text
+      }
+      return entry.text
     }
     const monoFont = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
     function renderInline(text) {
@@ -229,6 +295,92 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    function contentText(content) {
+      if (!Array.isArray(content)) return ''
+      return content.flatMap(block => {
+        if (!block) return []
+        if (block.kind === 'text' && typeof block.text === 'string') return [block.text]
+        if (block.type === 'text' && typeof block.text === 'string') return [block.text]
+        return []
+      }).join('')
+    }
+
+    function userNodeFor(snapshot, messageId) {
+      if (!snapshot?.nodes || typeof snapshot.nodes.values !== 'function') return undefined
+      for (const node of snapshot.nodes.values()) {
+        if (node.kind === 'user' && node.data?.messageId === messageId) return node
+      }
+      return undefined
+    }
+
+    function questionFor(snapshot, messageId) {
+      const node = userNodeFor(snapshot, messageId)
+      if (node) return contentText(node.data.content).trim()
+      const legacy = snapshot?.legacy?.nodes ?? []
+      const user = legacy.find(entry => entry.kind === 'user' && entry.messageId === messageId)
+      return user ? contentText(user.content).trim() : ''
+    }
+
+    function answerFor(snapshot, messageId) {
+      const userNode = userNodeFor(snapshot, messageId)
+      const location = userNode?.location
+      const turn = location && (location.kind === 'turn' || location.kind === 'step') ? location.turn?.turn : undefined
+      let answer = ''
+      if (turn !== undefined && snapshot?.nodes && typeof snapshot.nodes.values === 'function') {
+        for (const node of snapshot.nodes.values()) {
+          if (node.kind !== 'turn-tail' || node.data?.turn !== turn || !node.data.closing) continue
+          const text = contentText(node.data.closing.blocks).trim()
+          if (text) answer = text
+        }
+        if (!answer) {
+          for (const node of snapshot.nodes.values()) {
+            if (node.kind !== 'assistant-step' || node.data?.turn !== turn) continue
+            const text = contentText(node.data.blocks ?? node.data.finalNode?.blocks ?? []).trim()
+            if (text) answer = text
+          }
+        }
+      }
+      if (!answer) {
+        const legacy = snapshot?.legacy?.nodes ?? []
+        let start = legacy.findIndex(entry => entry.kind === 'user' && entry.messageId === messageId)
+        if (start >= 0) {
+          for (let index = start + 1; index < legacy.length; index++) {
+            const entry = legacy[index]
+            if (entry.kind === 'user') break
+            if (entry.kind !== 'assistant') continue
+            const text = contentText(entry.blocks).trim()
+            if (text) answer = text
+          }
+        }
+      }
+      return answer.trim()
+    }
+
+
+    function QuestionPinAction({ sessionId, messageId, useChat, usePinned, toggleQuestionPin, t }) {
+      const question = useChat(snapshot => questionFor(snapshot, messageId))
+      const answer = useChat(snapshot => answerFor(snapshot, messageId))
+      const pinned = usePinned(state => state[sessionId]?.messageId === messageId && typeof state[sessionId]?.question === 'string')
+      if (!question || !answer) return null
+      const label = pinned ? t('unpinQuestion') : t('pinQuestion')
+      return h('button', {
+        type: 'button',
+        title: label,
+        'aria-label': label,
+        'aria-pressed': pinned,
+        onClick: () => toggleQuestionPin(messageId, question, answer),
+        style: {
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 'calc(28px + var(--dsh-content-font-delta, 0px))',
+          height: 'calc(28px + var(--dsh-content-font-delta, 0px))',
+          padding: '6px', border: 'none', borderRadius: 'var(--dsw-radius-sm)',
+          background: pinned ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
+          color: pinned ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-tertiary)',
+          cursor: 'pointer',
+        },
+      }, h(PinIcon))
+    }
+
     function PinAction({ sessionId, messageId, useChat, usePinned, togglePin, t }) {
       const text = useChat(snapshot => finalizedReplyText(snapshot, messageId))
       const pinned = usePinned(state => state[sessionId]?.messageId === messageId)
@@ -252,24 +404,60 @@ window.__ModuleLoader__.load({
       }, h(PinIcon))
     }
 
+    function FloatingReplyToggle({ sessionId, usePinned, useInput, toggleChip, t }) {
+      const pinned = usePinned(state => sessionId ? state[sessionId] : undefined)
+      const input = useInput(snapshot => snapshot)
+      if (!pinned || !pinned.text) return null
+      const active = (input?.occurrences ?? []).some(occurrence => occurrence.source === NS)
+      const label = active ? t('chipRemove') : t('chipInsert')
+      return h('button', {
+        type: 'button',
+        title: label,
+        'aria-label': label,
+        'aria-pressed': active,
+        className: 'fr-chip-toggle',
+        onClick: () => toggleChip(),
+        style: {
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: '28px', height: '28px', padding: '6px', border: 'none', borderRadius: 'var(--dsw-radius-sm)',
+          background: active ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
+          color: active ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-tertiary)',
+          cursor: 'pointer',
+        },
+      }, h(PinIcon))
+    }
+
     function FloatingReplyPanel({ sessionId, usePinned, unpin, t }) {
       const pinned = usePinned(state => sessionId ? state[sessionId] : undefined)
-      const [offset, setOffset] = React.useState(loadOffset)
+      const [offset, setOffset] = React.useState(() => loadSavedPosition() ? { x: 0, y: 0 } : loadLegacyOffset())
       const [collapsed, setCollapsed] = React.useState(loadCollapsed)
       const panelRef = React.useRef(null)
       const dragRef = React.useRef(null)
+      const savedPositionRef = React.useRef(loadSavedPosition())
       const offsetRef = React.useRef(offset)
       offsetRef.current = offset
-      React.useEffect(() => {
+      React.useLayoutEffect(() => {
         if (!sessionId || !pinned || !pinned.text) return
         const panel = panelRef.current
         if (!panel) return
-        const next = clampPanelOffset(panel, offsetRef.current)
-        if (next.x !== offsetRef.current.x || next.y !== offsetRef.current.y) {
-          setOffset(next)
-          saveOffset(next)
+        const bounds = conversationBounds(panel)
+        const saved = savedPositionRef.current
+        if (!saved) {
+          const rect = panel.getBoundingClientRect()
+          savedPositionRef.current = { left: rect.left - bounds.left, top: rect.top - bounds.top }
+          savePosition(savedPositionRef.current)
+          return
         }
-      }, [sessionId, pinned, collapsed, offset])
+        const rect = panel.getBoundingClientRect()
+        const next = {
+          x: offsetRef.current.x + (bounds.left + saved.left - rect.left),
+          y: offsetRef.current.y + (bounds.top + saved.top - rect.top),
+        }
+        if (next.x !== offsetRef.current.x || next.y !== offsetRef.current.y) {
+          offsetRef.current = next
+          setOffset(next)
+        }
+      }, [sessionId, pinned, collapsed])
       if (!sessionId || !pinned || !pinned.text) return null
       const startDrag = event => {
         if (event.button !== 0) return
@@ -293,10 +481,13 @@ window.__ModuleLoader__.load({
         const maxTop = Math.max(minTop, bounds.bottom - margin - drag.rect.height)
         const left = Math.max(minLeft, Math.min(maxLeft, drag.rect.left + dx))
         const top = Math.max(minTop, Math.min(maxTop, drag.rect.top + dy))
-        setOffset({
+        const nextOffset = {
           x: drag.origin.x + (left - drag.rect.left),
           y: drag.origin.y + (top - drag.rect.top),
-        })
+        }
+        offsetRef.current = nextOffset
+        setOffset(nextOffset)
+        savedPositionRef.current = { left: left - bounds.left, top: top - bounds.top }
       }
       const endDrag = event => {
         if (!dragRef.current) return
@@ -304,7 +495,7 @@ window.__ModuleLoader__.load({
         if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
           event.currentTarget.releasePointerCapture?.(event.pointerId)
         }
-        saveOffset(offsetRef.current)
+        if (savedPositionRef.current) savePosition(savedPositionRef.current)
       }
       const toggleCollapsed = () => {
         const next = !collapsed
@@ -316,11 +507,12 @@ window.__ModuleLoader__.load({
         width: '24px', height: '24px', padding: 0, border: 'none', borderRadius: '6px',
         background: 'transparent', color: 'var(--dsw-alias-label-tertiary)', cursor: 'pointer', fontSize: '15px',
       }
+      const title = pinned.question ? t('qaTitle') : t('title')
       return h('div', {
         ref: panelRef,
         className: 'fr-panel',
         role: 'region',
-        'aria-label': t('title'),
+        'aria-label': title,
         'data-floating-reply': '',
         style: {
           position: 'absolute', left: '0', bottom: 'calc(100% + 8px)', zIndex: 10,
@@ -345,7 +537,17 @@ window.__ModuleLoader__.load({
             cursor: 'grab', touchAction: 'none', userSelect: 'none',
           },
         },
-          h('strong', { style: { flex: 1, fontSize: '12px', fontWeight: 600 } }, t('title')),
+          h('strong', { style: { flex: 1, fontSize: '12px', fontWeight: 600 } }, title),
+          h('button', {
+            type: 'button', title: t('copy'), 'aria-label': t('copy'),
+            onClick: () => {
+              try { navigator.clipboard?.writeText?.(entryContent(pinned))?.catch?.(() => {}) } catch {
+                // Clipboard access may be unavailable in the embedded client.
+              }
+            },
+            onPointerDown: event => event.stopPropagation(),
+            style: headerButtonStyle,
+          }, '⧉'),
           h('button', {
             type: 'button',
             title: collapsed ? t('expand') : t('collapse'),
@@ -364,10 +566,25 @@ window.__ModuleLoader__.load({
         collapsed ? null : h('div', {
           style: {
             padding: '10px 12px', overflowY: 'auto', overscrollBehavior: 'contain',
-            wordBreak: 'break-word',
+            display: 'flex', flexDirection: 'column', wordBreak: 'break-word',
             fontSize: '13px', lineHeight: 1.55, flex: '1 1 auto', minHeight: 0,
           },
-        }, renderMarkdown(pinned.text)))
+        },
+          pinned.question
+            ? h('div', {
+                style: {
+                  alignSelf: 'flex-end', maxWidth: '100%',
+                  background: 'var(--dsw-specific-bubble)',
+                  borderRadius: 'var(--dsw-radius-xl)',
+                  padding: '10px 16px',
+                  fontSize: 'var(--dsh-content-font-size, 14px)',
+                  lineHeight: 'calc(22px + var(--dsh-content-font-delta, 0px))',
+                  color: 'var(--dsw-alias-label-primary)',
+                  whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                },
+              }, pinned.question)
+            : null,
+          h('div', { style: { marginTop: pinned.question ? '10px' : 0 } }, renderMarkdown(pinned.text))))
     }
 
     return {
@@ -376,11 +593,205 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(NS, 'zh', zh), 'floating-reply: zh dictionary')
         ctx.effect(() => ctx.locale.register(NS, 'en', en), 'floating-reply: en dictionary')
         const store = createStore(loadState())
+        const t = ctx.locale.bind(NS)
+        const floatingReply = {
+          get: sessionId => entryContent(store.getSnapshot()[sessionId]),
+          entry: sessionId => store.getSnapshot()[sessionId],
+          snapshot: () => store.getSnapshot(),
+          subscribe: listener => store.subscribe(listener),
+        }
+        ctx.provide('floatingReply', floatingReply)
+        const syncHostState = () => {
+          try {
+            void fetch('/floating-reply/api/state', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ state: store.getSnapshot() }),
+            }).catch(() => {})
+          } catch {
+            // Host sync is best-effort; the client store stays authoritative.
+          }
+        }
+        ctx.effect(() => {
+          syncHostState()
+          const unsubscribe = store.subscribe(syncHostState)
+          return () => { unsubscribe?.() }
+        }, 'floating-reply: host state sync')
+        const service = name => {
+          try {
+            return ctx.get(name) ?? null
+          } catch {
+            return null
+          }
+        }
+        const draftSnapshotOf = shell => {
+          if (!shell) return null
+          try {
+            const snapshot = shell.draftSnapshot
+            if (snapshot && typeof snapshot.text === 'string' && Array.isArray(snapshot.references)) return snapshot
+          } catch {
+            // Fall through to the published input state.
+          }
+          const state = shell.snapshot
+          if (!state || typeof state.draft !== 'string') return null
+          return {
+            text: state.draft,
+            references: (state.occurrences ?? []).map(occurrence => ({
+              source: occurrence.source,
+              ref: occurrence.ref,
+              offset: occurrence.offset,
+              length: occurrence.length,
+              label: occurrence.label,
+              ...(occurrence.appearance === undefined ? {} : { appearance: occurrence.appearance }),
+              clipboardText: occurrence.clipboardText,
+              ...(occurrence.invalid === true ? { invalid: true } : {}),
+            })),
+          }
+        }
+        const writeDraft = (shell, snapshot) => {
+          try {
+            if (typeof shell?.setDraft === 'function') {
+              shell.setDraft(snapshot)
+              return true
+            }
+            if (typeof shell?.actions?.setDraft === 'function') {
+              shell.actions.setDraft(snapshot)
+              return true
+            }
+          } catch {
+            // A frozen or disposed editor leaves the draft untouched.
+          }
+          return false
+        }
+        const withoutOwnChips = snapshot => {
+          const ours = snapshot.references.filter(reference => reference.source === NS).sort((a, b) => a.offset - b.offset)
+          if (ours.length === 0) return snapshot
+          let text = snapshot.text
+          for (const reference of [...ours].reverse()) {
+            text = text.slice(0, reference.offset) + text.slice(reference.offset + reference.length)
+          }
+          const shift = offset => {
+            let removed = 0
+            for (const reference of ours) if (reference.offset + reference.length <= offset) removed += reference.length
+            return offset - removed
+          }
+          const references = snapshot.references
+            .filter(reference => reference.source !== NS)
+            .map(reference => ({ ...reference, offset: shift(reference.offset) }))
+          const quotes = (snapshot.quotes ?? []).map(quote => ({ ...quote, offset: shift(quote.offset) }))
+          return { ...snapshot, text, references, ...(quotes.length > 0 ? { quotes } : {}) }
+        }
+        const insertPinnedReply = sessionId => {
+          const entry = store.getSnapshot()[sessionId]
+          const sessions = service('sessions')
+          const input = service('conversation')?.input
+          const scoped = sessions?.scope?.(sessionId)
+          const shell = input?.shell?.(sessionId) ?? (scoped ? input?.for?.(scoped) : null)
+          if (!entry) {
+            shell?.notify?.('info', t('noPinned'))
+            return
+          }
+          if (!shell) return
+          const content = entryContent(entry)
+          const firstLine = content.split(/\r?\n/).map(line => line.trim()).find(Boolean) ?? ''
+          const summary = {
+            label: t('quoteLabel'),
+            title: t('quoteTitle'),
+            body: firstLine.length > 120 ? firstLine.slice(0, 120) + '…' : firstLine,
+          }
+          if (!shell.insertQuote(content, summary)) shell.notify('error', t('quoteFailed'))
+          else shell.focus?.()
+        }
+        const toggleChip = sessionId => {
+          try {
+            const sessions = service('sessions')
+            const input = service('conversation')?.input
+            if (!sessions || !input) return
+            const actx = sessions.scope?.(sessionId)
+            const shell = input.shell?.(sessionId) ?? (actx ? input.for?.(actx) : null)
+            if (!actx || !shell) return
+            const snapshot = draftSnapshotOf(shell)
+            if (!snapshot) return
+            if (snapshot.references.some(reference => reference.source === NS)) {
+              if (!writeDraft(shell, withoutOwnChips(snapshot))) shell.notify?.('error', t('chipFailed'))
+              return
+            }
+            if (!store.getSnapshot()[sessionId]) return
+            const span = shell.actions?.captureInsertion?.()
+            if (!span) return
+            const reference = {
+              source: NS,
+              ref: JSON.stringify({ sessionId, messageId: store.getSnapshot()[sessionId]?.messageId ?? '' }),
+              label: t('chipLabel'),
+              clipboardText: t('chipClipboard'),
+            }
+            if (actx.bail(actx, 'slash/input-insert-reference', { reference, span }) !== true) {
+              shell.notify?.('error', t('chipFailed'))
+            }
+          } catch {
+            // Keep the composer usable if the host input API is unavailable.
+          }
+        }
+        ctx.inject(['commandUi'], scope => {
+          scope.effect(() => scope.commandUi.register({
+            name: 'floating',
+            label: () => t('commandLabel'),
+            description: () => t('commandDescription'),
+            available: () => true,
+            ui: { kind: 'action', run: session => insertPinnedReply(session.sessionId) },
+          }), 'floating-reply: /floating command')
+        })
+        ctx.inject(['inputTriggers'], scope => scope.effect(() => scope.inputTriggers.registerSource({
+          trigger: '@',
+          name: NS,
+          order: 30,
+          showGroupTitle: false,
+          candidates: async () => [],
+          onPick: () => undefined,
+          codec: {
+            clipboardText: () => t('chipClipboard'),
+            serialize: async (ref, signal) => {
+              if (signal?.aborted) throw signal.reason ?? new DOMException('aborted', 'AbortError')
+              try {
+                const parsed = JSON.parse(ref)
+                const sessionId = parsed?.sessionId
+                const entry = floatingReply.entry(sessionId)
+                const text = floatingReply.get(sessionId)
+                if (!sessionId || !entry || !text) return t('chipMissing')
+                const args = JSON.stringify({ sessionId })
+                const lines = [
+                  '> **' + t('chipReferenceTitle') + '**',
+                  '> ' + t('chipTool') + '：`floating_reply_get`',
+                  '> ' + t('chipArgs') + '：`' + args + '`',
+                  '> ' + t('chipSession') + '：`' + sessionId + '`',
+                ]
+                if (parsed?.messageId || entry.messageId) {
+                  lines.push('> ' + t('chipMessage') + '：`' + (parsed?.messageId || entry.messageId) + '`')
+                }
+                lines.push('> ' + t('chipHint'))
+                return lines.join('\n')
+              } catch {
+                return t('chipMissing')
+              }
+            },
+          },
+          openReference: () => false,
+        }), 'floating-reply: composer chip source'))
         const togglePin = (sessionId, messageId, text) => {
           const current = store.getSnapshot()
           const next = { ...current }
           if (current[sessionId]?.messageId === messageId) delete next[sessionId]
           else next[sessionId] = { messageId, text }
+          store.set(next)
+        }
+        const toggleQuestionPin = (sessionId, messageId, question, answer) => {
+          const current = store.getSnapshot()
+          const next = { ...current }
+          if (current[sessionId]?.messageId === messageId && typeof current[sessionId]?.question === 'string') {
+            delete next[sessionId]
+          } else {
+            next[sessionId] = { messageId, question, text: answer }
+          }
           store.set(next)
         }
         const unpin = sessionId => {
@@ -400,6 +811,16 @@ window.__ModuleLoader__.load({
             togglePin: (messageId, text) => togglePin(sessionId, messageId, text),
           }),
         }, PinAction))
+        ctx.slots.inject('conversation.chat.user-actions', () => ctx.slots.register({
+          name: 'conversation.chat.user-actions',
+          id: 'floating-reply.question',
+          order: 5,
+          locale: NS,
+          inject: sessionId => ({
+            hooks: { pinned: store },
+            toggleQuestionPin: (messageId, question, answer) => toggleQuestionPin(sessionId, messageId, question, answer),
+          }),
+        }, QuestionPinAction))
         ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
           name: 'conversation.input.overlay',
           id: 'floating-reply.panel',
@@ -410,6 +831,16 @@ window.__ModuleLoader__.load({
             unpin,
           }),
         }, FloatingReplyPanel))
+        ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+          name: 'conversation.input.left',
+          id: 'floating-reply.chip-toggle',
+          order: 310,
+          locale: NS,
+          inject: sessionId => ({
+            hooks: { pinned: store },
+            toggleChip: () => toggleChip(sessionId),
+          }),
+        }, FloatingReplyToggle))
       },
     }
   },

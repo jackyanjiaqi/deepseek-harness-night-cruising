@@ -16,7 +16,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "test/*.mjs"
   ],
   "dsh": {
     "bundle": {
@@ -31,5 +32,8 @@
         "@deepseek-ai/dsh-client-ui-layout"
       ]
     }
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }

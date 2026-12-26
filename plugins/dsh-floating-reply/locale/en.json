@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Floating reply",
-    "description": "Pin an assistant reply from its action row and read the full text in a simple scrollable floating window."
+      "title": "Floating reply",
+      "description": "Pin an assistant reply as Floating reply, or a question and its answer as Floating Q&A, into a scrollable window inside the conversation."
   }
 }
