@@ -14,7 +14,7 @@ export async function request(route,body,activeRevision){
       const until=new Date(data.retryAt)
       if(!Number.isNaN(until.getTime()))text+='（授权到期后可重试：'+until.toLocaleString()+'）'
     }
-    throw Error(text)
+    throw Object.assign(Error(text),{code:data.code,status:res.status})
   }
   return data
 }

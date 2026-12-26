@@ -1,0 +1,23 @@
+{
+  "type": "dir-patch",
+  "added": [
+    "apps/desktop/scripts/electron-builder-config.mjs",
+    "apps/desktop/src/browser-guests.ts",
+    "apps/desktop/src/preload-app.ts",
+    "apps/desktop/src/preload-room.ts",
+    "apps/desktop/tsdown.config.ts"
+  ],
+  "deleted": [
+    "apps/desktop/scripts/electron-builder-config.mjs",
+    "apps/desktop/src/browser-guests.ts",
+    "apps/desktop/src/preload-app.ts",
+    "apps/desktop/tsdown.config.ts"
+  ],
+  "modes": {},
+  "before": {
+    "apps/desktop/scripts/electron-builder-config.mjs": "100644 047b4cf314189a92f6b1216318abecf5e1f997e4",
+    "apps/desktop/src/browser-guests.ts": "100644 c3f0b10eea72c514d80ee19bbe199c02977198ee",
+    "apps/desktop/src/preload-app.ts": "100644 89f2b18c162bda793694bdebf230d1e0089fb2cc",
+    "apps/desktop/tsdown.config.ts": "100644 ddf9c2d6db33e22d7a5922c322b12ff08ff23e0f"
+  }
+}

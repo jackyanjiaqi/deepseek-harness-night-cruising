@@ -1,6 +1,6 @@
 {
   "name": "deepseek-harness-night-cruising",
-  "version": "0.3.0-rc.3-20261222v4",
+  "version": "0.3.0-rc.3-20261224",
   "private": false,
   "submodule-paths": {
     "deepseek-harness": [
@@ -60,7 +60,7 @@
     "tsx": "^4.23.16"
   },
   "builtDependencies": {
-    "release": "0.3.0-rc.3-20261222v4",
+    "release": "0.3.0-rc.3-20261224",
     "platform": "darwin",
     "arch": "arm64",
     "electronVersion": "44.11.5",

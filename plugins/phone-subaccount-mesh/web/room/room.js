@@ -1,6 +1,7 @@
 const {seal,unseal}=window.ticketRoomWire
 const $=id=>document.getElementById(id)
-const platform=document.querySelector('meta[name=room-platform]').content
+const guest=parent===window&&location.hostname==='nc-game.invalid'
+const platform=guest?'*':document.querySelector('meta[name=room-platform]').content
 let preview=false
 let service,hello,key,seq,joined=false,chain=Promise.resolve(),pc,dc,pending,boardVersion
 async function api(path,body){
@@ -16,7 +17,7 @@ function show(data){
     const b=document.createElement('button');b.textContent=String(card);b.onclick=()=>command({action:'play',card,version:boardVersion}).catch(report);return b
   }))
   $('empty').hidden=data.chats.length>0
-  $('chat').replaceChildren(...data.chats.map(m=>{const li=document.createElement('li');li.textContent=m.name+' · '+m.message;return li}))
+  $('chat').replaceChildren(...data.chats.map(m=>{const li=document.createElement('li');if(m.system)li.className='system';li.textContent=m.name+' · '+m.message;return li}))
   $('rtc').hidden=!data.rtc || !window.RTCPeerConnection || !!pc
   if(data.error)$('status').textContent=data.error
 }
@@ -28,7 +29,7 @@ function resetRTC(){
 }
 function command(value,forceHTTPS=false){
   if(preview){
-    if(value.action==='play')parent.postMessage({type:'trial-play',card:value.card,version:value.version},platform)
+    if(value.action==='play')parent.postMessage({type:'owner-play',card:value.card,version:value.version},platform)
     return Promise.resolve()
   }
   const run=chain.then(async()=>{
@@ -47,12 +48,10 @@ function command(value,forceHTTPS=false){
   chain=run.catch(()=>{});return run
 }
 addEventListener('message',e=>{
-  if(e.source===parent && e.origin===platform && ['trial-state','live-state'].includes(e.data?.type) && !joined){
+  if(e.source===parent && (guest||e.origin===platform) && e.data?.type==='live-state' && !joined){
     preview=true;show(e.data.state);$('inside').hidden=false;$('send').hidden=true;$('rtc').hidden=true
-    const live=e.data.type==='live-state'
-    $('title').textContent=live?'正式牌桌':'本机试玩';$('carrier').textContent=live?'房主预览':'独立测试局'
-    document.querySelector('header>span').textContent=live?'房主预览':'本机试玩'
-    if(live)for(const button of $('cards').children)button.disabled=true
+    $('title').textContent='本场牌桌';$('carrier').textContent='房主'
+    document.querySelector('header>span').textContent='房主'
     return
   }
   if(joined || e.source!==parent || e.origin!==platform || e.data?.type!=='room-session')return
@@ -98,4 +97,4 @@ $('rtc').onclick=async()=>{
     await command({action:'read'})
   }catch(e){resetRTC();report(e)}
 }
-if(parent!==window)parent.postMessage({type:'room-ready'},platform)
+if(guest||parent!==window)parent.postMessage({type:'room-ready'},platform)

@@ -40,7 +40,7 @@ test('engine sidecar has no DOM dependency, restores committed simulation and re
   assert.equal(resume.tick,1)
 })
 test('live authorization expires closed and a forced full snapshot does not resend the avatar',async t=>{
-  const room={epoch:1,client:{presence:true}}
+  const room={epoch:1,client:{presence:true},presence(){},connected(){},chatPage(){return {events:[],through:'0'}}}
   room.client.room=room
   const idView={score:123}
   const hub=new LiveHub(room,{live:{occupied:[],capacity:1,async update(players){

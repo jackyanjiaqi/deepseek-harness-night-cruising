@@ -7,7 +7,7 @@ function engine({executable,args=[],capacity,stepHz=30,autoReady=false,cwd=proce
   return {capacity,stepHz,autoReady,create(restored){
     const child=spawn(executable,args,{cwd,shell:false,stdio:['pipe','pipe','inherit'],
       env:{PATH:process.env.PATH,LANG:process.env.LANG,...env}})
-    let seq=0,pending,stopped=false,saved=restored,views={},events=[],inputs=[]
+    let seq=0,pending,stopped=false,saved=restored,views={},actions=[],events=[],inputs=[]
     function stop(reason){
       if(stopped)return
       stopped=true
@@ -48,8 +48,9 @@ function engine({executable,args=[],capacity,stepHz=30,autoReady=false,cwd=proce
       async flush(context){
         const r=await exchange('advance',{...context,events,inputs})
         if(r.tick!==context.tick||!r.views||typeof r.views!=='object')throw Error('Engine state mismatch')
-        saved=r.state;views=r.views;events=[];inputs=[]
+        actions=Array.isArray(r.actions)?r.actions:[];saved=r.state;views=r.views;events=[];inputs=[]
       },
+      interacted(id){return actions.includes(id)},
       view(id){
         if(!Object.hasOwn(views,id))throw Error('Missing seat view')
         return views[id]

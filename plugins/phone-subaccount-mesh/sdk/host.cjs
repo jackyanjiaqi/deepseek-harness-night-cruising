@@ -100,7 +100,8 @@ function createRoom(adapter,options={}){
     const views=players.map(({id})=>({id,view:seats.get(id).ready?game.view(id,common):null}))
     // Publish only after the authoritative state is durable.
     save()
-    return {match,tick,roster,views}
+    const actions=players.filter(p=>game.interacted?.(p.id)===true).map(p=>p.id)
+    return {match,tick,roster,views,actions}
   }
   return {
     capacity,
@@ -134,24 +135,6 @@ async function serve(adapter,root=process.cwd(),gameManifest){
   }
   const room=createRoom(adapter,config)
   await room.init
-  // The owner's local trial gets a separate adapter instance without durable state or a seat.
-  let trial,expiry
-  function discard(){
-    clearTimeout(expiry)
-    trial?.room.close()
-    trial=null
-  }
-  async function preview({reset,id,ready,input}){
-    if(reset){
-      discard()
-      trial={id:randomUUID(),room:createRoom(adapter)}
-    }else if(!trial||id!==trial.id)throw Error('Trial ended')
-    clearTimeout(expiry)
-    expiry=setTimeout(discard,15000).unref()
-    const current=trial
-    const state=await current.room.update([{id:'trial',name:'房主试玩',ready:ready===true,input}])
-    return {id:current.id,tick:state.tick,match:state.match,view:state.views[0].view,roster:state.roster}
-  }
   const server=http.createServer(async(req,res)=>{
     const send=(code,value)=>{res.writeHead(code,{'cache-control':'no-store'});res.end(Buffer.isBuffer(value)?value:JSON.stringify(value))}
     if(req.headers.authorization!=='Bearer '+config.token)return send(403,{})
@@ -159,11 +142,10 @@ async function serve(adapter,root=process.cwd(),gameManifest){
       const url=decodeURI(req.url)
       if(req.method==='GET'&&url==='/ready')return send(200,{protocol,ready:true,capacity:room.capacity,occupied:room.occupied()})
       if(req.method==='GET'&&assets.has(url))return send(200,assets.get(url))
-      if(req.method!=='POST'||!['/live','/action','/trial'].includes(url))return send(404,{})
+      if(req.method!=='POST'||!['/live','/action'].includes(url))return send(404,{})
       let body=''
       for await(const bytes of req){body+=bytes;if(body.length>1048576)return send(413,{})}
       const msg=JSON.parse(body)
-      if(url==='/trial')return send(200,await preview(msg))
       if(url==='/live')return send(200,await room.update(msg.players))
       if(msg.input!=='ready')return send(400,{})
       return send(200,{game:{readyActions:(msg.game?.readyActions||0)+1}})
@@ -172,7 +154,7 @@ async function serve(adapter,root=process.cwd(),gameManifest){
       if(!res.headersSent)send(500,{})
     }
   })
-  server.on('close',()=>{discard();room.close()})
+  server.on('close',()=>room.close())
   server.listen(port,host)
   return server
 }

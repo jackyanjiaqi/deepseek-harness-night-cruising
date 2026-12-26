@@ -1,6 +1,6 @@
 {
   "name": "@night-cruising/room-sdk",
-  "version": "0.1.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "main": "./host.cjs",
@@ -20,6 +20,9 @@
     "install.mjs",
     "check-engine.mjs",
     "example-engine.py",
+    "API.md",
+    "ACCEPTANCE.md",
+    "ACCEPTANCE.csv",
     "PROTOCOL.md",
     "ENGINES.md",
     "README.md"

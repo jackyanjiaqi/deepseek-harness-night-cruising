@@ -1,3 +1,4 @@
+import {history,publicEvent} from './room-history.js'
 import {LiveHub} from '../sdk/hub.js'
 import {launch,readProfile,storeProfile} from './game-source.js'
 import https from 'node:https'
@@ -27,7 +28,7 @@ export class GameRoom {
     return {activityId:this.activityId,version:this.version,roomId:this.roomId,origin:this.origin,epoch:this.epoch,
       bind:this.probeDeployment?.bind,listenPort:this.probeDeployment?.listenPort,certHash:this.identity?.certHash,
       buildDigest:this.buildDigest,manifestDigest:this.manifestDigest,game:this.source?.game,profileName:this.profile?.name,table:{...this.table},
-      chats:this.chats.slice(-30),officialReview:this.officialReview}
+      chats:!this.source&&this.log?this.cardChat({start:0}).slice(-30):this.chats.slice(-30),historyError:!!this.log?.gaps.has(this.activityId),officialReview:this.officialReview}
   }
   checkpointPath(){
     const dir=join(this.client.config.dataDir,'room-state')
@@ -88,7 +89,14 @@ export class GameRoom {
   startTimers(){
     if(this.closed || this.stopping)return
     this.heartbeat=setInterval(()=>{this.heartbeatOnce().catch(()=>{})},10000).unref()
-    this.timer=setInterval(()=>{for(const [k,s] of this.sessions)if(s.until<=Date.now()){s.link?.close();this.sessions.delete(k)}},15000).unref()
+    this.timer=setInterval(()=>{
+      for(const [k,s] of this.sessions){
+        if(s.until<=Date.now()||(!s.live&&s.seatId&&Date.now()-s.last>20000)){
+          this.presence(s,'suspended','disconnected')
+          s.link?.close();this.sessions.delete(k)
+        }
+      }
+    },5000).unref()
   }
   async start(advertised,options={}){
     if(!this.alive())throw problem(409,'room-offline')
@@ -171,6 +179,11 @@ export class GameRoom {
     this.version=version
     this.epoch=epoch
     Object.assign(this.table,table)
+    this.log=history(this.client)
+    this.log.open(this,!!saved)
+    this.lastChatSeq=String(this.log.tail(this.activityId))
+    this.chats=this.log.read(this.activityId,Math.max(0,this.log.tail(this.activityId)-80),80)
+      .filter(e=>e.type==='chat.message').map(e=>({id:e.eventId,name:e.actor.displayName,message:e.data.text}))
     if(this.source?.live)this.live=new LiveHub(this,this.source)
     this.startTimers()
     await this.saveCheckpoint()
@@ -186,8 +199,13 @@ export class GameRoom {
     const epoch=this.epoch
     try{await this.source?.check()}catch{await this.client.closeRoom('host-interrupted',this);return}
     try{
-      const heartbeat=await this.client.api('/host/rooms/heartbeat',{epoch})
+      let active=[]
+      try{active=this.log?.members(this.activityId).filter(m=>m.status!=='left')||[]}
+      catch{this.log?.gaps.set(this.activityId,new Date().toISOString())}
+      const heartbeat=await this.client.api('/host/rooms/heartbeat',{epoch,visits:active.map(m=>m.visitId)})
       if(!this.alive() || this.client.room!==this || this.epoch!==epoch)return
+      const closed=new Set(heartbeat.closedVisits)
+      for(const m of active)if(closed.has(m.visitId))this.presence(m,'left','confirmed')
       this.officialReview=heartbeat.officialReview
     }catch(e){
       if(e.code==='room-reconnected' && !this.closed && this.client.room===this &&
@@ -197,7 +215,8 @@ export class GameRoom {
   }
   async suspendListener(){
     this.suspended=true
-    for(const session of this.sessions.values())session.link?.close()
+    this.log.add(this,'room.migrating',{})
+    for(const session of this.sessions.values()){this.presence(session,'suspended','migrating');session.link?.close()}
     this.sessions.clear()
     if(this.server.listening)await new Promise(resolve=>{this.server.close(resolve);this.server.closeAllConnections()})
   }
@@ -215,6 +234,7 @@ export class GameRoom {
     this.closed=true
     this.stopping=(async()=>{
       clearInterval(this.timer);clearInterval(this.heartbeat);this.timer=null;this.heartbeat=null
+      for(const s of this.sessions.values())this.presence(s,'suspended','host')
       this.live?.close()
       await this.closeServer()
       await this.source?.release()
@@ -224,9 +244,52 @@ export class GameRoom {
     })()
     return this.stopping
   }
-  chat(name,message){
-    if(typeof message!=='string'||!message.trim()||message.length>1000)throw problem(400,'invalid-message')
-    this.chats.push({name,message:message.trim()});if(this.chats.length>80)this.chats.shift()
+  presence(s,status,reason){
+    try{this.log?.member(this,s,status,reason)}catch{ /* A storage error must never prevent revocation. */ }
+  }
+  connected(s){
+    if(!s.seatId||s.online)return
+    s.online=true
+    this.presence(s,'online')
+  }
+  chatPage(s,after){
+    const start=Math.max(s.start||0,Number.isSafeInteger(+after)?+after:0)
+    const events=this.log.read(this.activityId,start,24)
+    return {events:events.map(e=>publicEvent(e,s)).filter(Boolean),through:events.at(-1)?.seq||String(start)}
+  }
+  cardChat(s){
+    const types={'member.online':'上线','member.suspended':'掉线暂离','member.resumed':'原席恢复','member.left':'正式离场'}
+    return this.log.read(this.activityId,Math.max(s.start,this.log.tail(this.activityId)-80),80)
+      .filter(e=>e.type==='chat.message'||types[e.type])
+      .map(e=>e.data.member?{system:true,name:'系统',message:e.data.member.displayName+' · '+types[e.type]}:
+        {name:e.actor.displayName,message:e.data.text})
+  }
+  chat(s,{message,clientMessageId,challenge,mode}){
+    const before=this.lastChatSeq
+    const e=this.log.send(this,s,message,clientMessageId)
+    if(!this.chats.some(c=>c.id===e.eventId)){
+      this.chats.push({id:e.eventId,name:e.actor.displayName,message:e.data.text})
+      if(this.chats.length>80)this.chats.shift()
+    }
+    const receipt={clientMessageId,messageId:e.data.messageId,eventId:e.eventId,status:'accepted'}
+    if(challenge&&s&&this.lastChatSeq!==before&&['builtin','custom'].includes(mode)&&e.epoch===this.epoch&&e.visitId===s.visitId){
+      const proof={activityId:this.activityId,epoch:this.epoch,visitId:s.visitId,seatId:s.seatId,
+        buildDigest:this.buildDigest,challenge,mode,messageId:e.data.messageId,eventId:e.eventId,
+        contentDigest:sha(e.data.text),gameAction:s.live?.played===true}
+      receipt.proof=proof
+      receipt.roomSig=this.identity.sign('room/chat/v1',proof)
+    }
+    return receipt
+  }
+  async ownerAction(body){
+    const {version,input,operationId}=body
+    if(this.live||version!==this.table.version)throw problem(409,'room-table-changed')
+    const move={version,input,operationId,epoch:this.epoch,activityId:this.activityId}
+    if(this.source)move.result=await this.source.step(structuredClone(this.table),input)
+    if(!this.alive()||this.suspended||this.client.room!==this)throw problem(409,'room-reconnected')
+    const {table,played}=await this.client.api('/host/rooms/owner-action',{move,sig:this.identity.sign('room/owner-action/v1',move)})
+    if(table.version>this.table.version){Object.assign(this.table,table);await this.saveCheckpoint()}
+    return {table:this.table,played}
   }
   async hello({contract,clientPub}){
     let ticket
@@ -266,6 +329,14 @@ export class GameRoom {
       }else if(!s.pass)throw problem(403,'ticket-required')
       const pass=entering?value.pass:s.pass
       if(this.closed || this.suspended || !this.client.presence)throw problem(409,'room-offline')
+      if(value.action==='leave'){
+        const exit=verifyPlatformRecord(value.exit,this.client.config.pin,'dsh-room-exit','room/left')
+        if(exit.visitId!==s.visitId||exit.seat!==s.seatId||exit.activityId!==this.activityId||exit.ticketId!==s.ticketId)
+          throw problem(403,'room-seat-unavailable')
+        this.presence(s,'left','left')
+        s.until=0
+        return seal(s.key,f.nonce,f.seq,'room',{left:true})
+      }
       const check={pass,action:value.action==='play'?'play':action,...(s.visitId?{visitId:s.visitId}:{}),
         ...(value.action==='play'?{move:{card:value.card,version:value.version}}:{})}
       const validate=body=>this.client.api('/host/rooms/check',{...body,roomSig:this.identity.sign('room/check/v1',body)})
@@ -280,11 +351,23 @@ export class GameRoom {
         if(version===table.version){
           const result=await this.source.step(table,input)
           ;({table,played}=await validate({...check,action:'interact',move:{version,operationId,input,deviceSig,result}}))
-          if(played&&s.live&&input==='ready')s.live.ready=true
+          if(played&&s.live&&input==='ready'){
+            s.live.ready=true
+            this.log.add(this,'member.ready',{member:{seatId:s.seatId,displayName:s.name}},undefined,s.visitId,'ready/'+s.visitId)
+          }
         }
       }
       if(this.closed || this.suspended || !this.client.presence)throw problem(409,'room-offline')
-      if(entering){s.pass=pass;s.visitId=visitId;s.until=pass.exp*1000;this.live?.admit(s,validated,validate)}
+      s.last=Date.now()
+      if(entering){
+        for(const [nonce,old] of this.sessions)if(old!==s&&old.seatId===validated.seat){
+          if(old.visitId!==visitId)this.presence(old,'left','new-visit')
+          old.until=0;this.sessions.delete(nonce)
+        }
+        Object.assign(s,{pass,visitId,name,seatId:validated.seat,until:pass.exp*1000,start:this.log.firstForVisit(this.activityId,validated.seat,visitId)})
+        if(this.live)this.live.admit(s,validated,validate)
+        else this.connected(s)
+      }
       if(table && table.version>this.table.version){Object.assign(this.table,table);await this.saveCheckpoint()}
       if(value.action==='preload-key')return seal(s.key,f.nonce,f.seq,'room',{key:this.cacheKey.toString('base64url')})
       if(value.action==='asset'){
@@ -293,7 +376,8 @@ export class GameRoom {
         return seal(s.key,f.nonce,f.seq,'room',{path:value.path,bytes:asset.toString('base64')})
       }
       let error
-      if(value.action==='chat')this.chat(name,value.message)
+      let receipt
+      if(value.action==='chat')receipt=this.chat(s,value)
       else if(value.action==='play' && !played)error='请按从小到大的顺序出牌，查看最新桌面后再试。'
       else if(value.action==='signal'){
         if(carrier!=='https'||!rtcAvailable)throw problem(409,'webrtc-unavailable')
@@ -311,7 +395,7 @@ export class GameRoom {
         }
         if(!this.live)for(const packet of value.packets||[])s.link.apply(packet)
       }else if(!['enter','read','chat','play','interact'].includes(value.action))throw problem(400,'invalid-action')
-      return seal(s.key,f.nonce,f.seq,'room',{...(entering?{manifest:this.manifest,visitId:s.visitId}:{}),...(this.live?{live:true,played}:{}),name,carrier,chats:this.chats,game:this.table.game,cards:this.table.cards,version:this.table.version,
+      return seal(s.key,f.nonce,f.seq,'room',{...(entering?{manifest:this.manifest,visitId:s.visitId,chatVerified:validated.chatVerified}:{}),...(this.live?{live:true,played}:{}),name,carrier,chats:this.source?[]:this.cardChat(s),...(!this.live&&this.source?{...this.chatPage(s,value.after),receipt}:{}),game:this.table.game,cards:this.table.cards,version:this.table.version,
         rtc:rtcAvailable,signals:value.action==='signal'?s.signals.splice(0):[],error})
     }finally{s.busy=false}
   }

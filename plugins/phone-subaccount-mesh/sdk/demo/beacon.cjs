@@ -8,7 +8,7 @@ let lights
 createInterface({input:process.stdin}).on('line',line=>{
   const {v,seq,op,tick,state,roster,inputs}=JSON.parse(line)
   if(v!==1)throw Error('Unsupported engine protocol')
-  const views=new Map()
+  const views=new Map(),actions=[]
   if(op==='init'){
     lights=new Map(state?.lights)
   }else if(op==='advance'){
@@ -17,10 +17,10 @@ createInterface({input:process.stdin}).on('line',line=>{
       const current=lights.get(id)??0
       // A held or repeated sample must light only one beacon per click.
       const sample=inputs.find(input=>input.id===id)?.sample
-      if(sample?.next===current+1)lights.set(id,current+1)
+      if(sample?.next===current+1){lights.set(id,current+1);actions.push(id)}
     }
     const total=[...lights.values()].reduce((sum,count)=>sum+count,0)
     for(const {id} of active)views.set(id,{mine:lights.get(id)??0,total})
   }else throw Error('Unknown engine operation')
-  process.stdout.write(JSON.stringify({v,seq,tick,state:{lights:[...lights]},views:Object.fromEntries(views)})+'\n')
+  process.stdout.write(JSON.stringify({v,seq,tick,actions,state:{lights:[...lights]},views:Object.fromEntries(views)})+'\n')
 })

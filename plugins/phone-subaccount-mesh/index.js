@@ -11,15 +11,20 @@ import { discoverSite, readSettings, siteDispatcher, siteProfile, siteSettings, 
 import { RememberedSessions, exchange, unlockDevice } from './src/remembered.js'
 import {gameCommand} from './src/game-source.js'
 import {localOwner} from './src/script-plan.js'
-import {CardTable} from './src/card-game.js'
+import {history,registerRoomTools} from './src/room-history.js'
 import { NetworkClient } from './src/network.js'
 
 export const name = 'phone-subaccount-mesh'
 export const inject = []
 const prefix = '/phone-subaccount-mesh'
+const panelPolicy="default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
+// Electron 44 injects exactly ":host { display: flex; }" in the webview shadow root.
+// Permit only that style in the ticket panel. The isolated game has its own nonce policy.
+export const ticketPanelPolicy=panelPolicy+"; style-src 'self' 'sha256-XNfYdUW7S7AWSxlvq47SGsGIxvvzKwvUGdsFQQ/zXf4='"
+
 export const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/game-config.js',['game-config.js','text/javascript']],
   ['/launch-guide.js',['launch-guide.js','text/javascript']],['/launch-guide.css',['launch-guide.css','text/css']],
-  ['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/ticket-status.js',['ticket-status.js','text/javascript']],['/style.css',['style.css','text/css']]])
+  ['/room-guest.js',['room-guest.js','text/javascript']],['/room-panel.js',['room-panel.js','text/javascript']],['/tickets.js',['tickets.js','text/javascript']],['/panel.js',['panel.js','text/javascript']],['/ticket-status.js',['ticket-status.js','text/javascript']],['/style.css',['style.css','text/css']]])
 
 async function readJson(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw problem(415,'json-required')
@@ -333,7 +338,18 @@ export class Runtime {
       if(body.epoch!==room.epoch || body.activityId!==room.activityId)throw problem(409,'room-reconnected')
       return client.closeRoom('host-interrupted')
     }
-    if(method==='POST' && ['/api/room-chat','/api/pretest-offers','/api/trial'].includes(route)){
+    if(method==='POST'&&route==='/api/room-history'){
+      if(body.devicePub!==client.id.devicePub||body.activeRevision!==this.config.revision)throw problem(409,'settings-changed')
+      const db=history(client)
+      if(body.tool==='list')return {items:db.list()}
+      if(body.tool==='revoke'){db.revoke();return {ok:true}}
+      if(body.tool==='grant'){
+        if(!db.list().some(x=>x.activityId===body.activityId))throw problem(403,'forbidden')
+        return db.grant(body.activityId,body.scopes)
+      }
+      return db.query(body.tool,body)
+    }
+    if(method==='POST' && ['/api/room-chat','/api/pretest-offers','/api/room-view','/api/owner-action'].includes(route)){
       const room=client.room
       if(!room?.epoch || room.closed || body.epoch!==room.epoch || body.activityId!==room.activityId || body.devicePub!==client.id.devicePub)throw problem(409,'room-reconnected')
       if(route==='/api/pretest-offers'&&room.source?.game.protocol==='nc-realtime/v1'){
@@ -342,32 +358,22 @@ export class Runtime {
         // Bind to the validated device, activity and epoch above. The owner submits business terms only.
         return client.offerPretest({...body,buildDigest:room.buildDigest,manifestDigest:room.manifestDigest})
       }
-      if(route==='/api/trial'){
-        if(room.source?.live){
-          const {reset,id,ready,input}=body
-          return room.source.live.trial({reset,id,ready,input})
-        }
-        if(room.source){
-          if(body.reset || !room.trial)room.trial={version:0,game:{}}
-          const prior=room.trial
-          if(body.version===prior.version){
-            const game=await room.source.step(prior,body.input)
-            if(prior===room.trial)room.trial={version:prior.version+1,game}
-          }
-          return room.trial
-        }
-        if(body.reset || !room.trial)room.trial=new CardTable()
-        if(body.card!==undefined)room.trial.play(body.card,body.version)
-        return {cards:room.trial.cards,version:room.trial.version}
+      if(room.suspended)throw problem(409,'room-reconnected')
+      if(route==='/api/owner-action')return room.ownerAction(body)
+      if(route==='/api/room-view'){
+        if(typeof body.launchId!=='string'||!body.launchId)throw problem(400,'invalid-request')
+        const active=room.live?.ownerState(body)
+        const start=body.after??Math.max(0,room.log.tail(room.activityId)-30)
+        const page=room.chatPage({owner:true},start)
+        const members=body.after==null||page.events.some(e=>e.type.startsWith('member.'))?
+          room.log.members(room.activityId).map(({displayName,status,seatId})=>({displayName,status,seatId})):undefined
+        return {...active,...page,members,table:room.table,historyError:room.log.gaps.has(room.activityId)}
       }
+      if(route==='/api/room-chat')return {receipt:room.chat(null,body)}
     }
     if (route==='/api/room-open' && method==='POST'){
       if(body.profileId && (!client.presence||body.devicePub!==client.id.devicePub))throw problem(409,'room-reconnected')
       return client.openRoom(body.roomId,body.origin?.trim(),body)
-    }
-    if (route==='/api/room-chat' && method==='POST'){
-      if(!client.room?.epoch)throw problem(409,'room-offline')
-      client.room.chat(client.id.displayName||client.id.subId,body.message);return {ok:true}
     }
     if (route === '/api/pretest-offers' && method === 'POST') return client.offerPretest(body)
     if (route === '/api/connect' && method === 'POST') return client.connect(body.peerId)
@@ -386,6 +392,7 @@ export class Runtime {
 
 export function apply(ctx,options={}) {
   const runtime = new Runtime({...options,readWorkspace:hostReader(ctx)})
+  ctx.inject(['tools'],child=>child.effect(()=>registerRoomTools(child,runtime)))
   ctx.provide('subaccountWorkspaces',workspaceProvider(runtime))
   // Narrow extension point for sibling plugins to serve inbound command types.
   ctx.provide('phoneMeshCommands', { register: (type, handler, devicePub) => runtime.registerCommand(type, handler, devicePub) })
@@ -397,16 +404,20 @@ export function apply(ctx,options={}) {
     child.effect(()=>child.webServer.register({kind:'prefix',path:prefix,auth:'required',handler:async(req,res,peer)=>{
       res.setHeader('Cache-Control','no-store')
       res.setHeader('X-Content-Type-Options','nosniff')
-      res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'")
+      res.setHeader('Content-Security-Policy',panelPolicy)
       const json = (status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value))}
       try {
         if (peer?.principal?.kind !== 'owner') throw problem(403,'owner-required')
         const url = new URL(req.url,'http://localhost')
         if (url.pathname === prefix) {res.writeHead(302,{Location:prefix+'/'});res.end();return}
         const route = url.pathname.slice(prefix.length)
-        if((route.startsWith('/api/game/')||route==='/api/room-open')&&!localOwner(req,peer))throw problem(403,'local-owner-required')
-        if(req.method==='GET' && route==='/preview'){
+        if((route.startsWith('/api/game/')||['/api/room-open','/api/owner-action','/api/room-view','/api/room-history','/api/room-chat'].includes(route))&&!localOwner(req,peer))throw problem(403,'local-owner-required')
+        if(route==='/preview'){
+          const frame=req.method==='GET'&&req.headers['sec-fetch-dest']==='iframe'&&
+            (!req.headers['sec-fetch-site']||req.headers['sec-fetch-site']==='same-origin')
+          if(!frame&&!localOwner(req,peer))throw problem(403,'local-owner-required')
           const room=runtime.clients.get(url.searchParams.get('account'))?.room
+          if(!room?.client.presence||room.closed||room.suspended)throw problem(409,'room-offline')
           if(!room?.epoch || room.epoch!==url.searchParams.get('epoch'))throw problem(409,'room-reconnected')
           const nonce=randomUUID()
           res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-pointer-lock`)
@@ -418,6 +429,7 @@ export function apply(ctx,options={}) {
         if(req.method === 'GET' && assets.has(route)){
           const [asset,type] = assets.get(route)
           const file=route==='/' && url.searchParams.get('view')==='tickets'?'tickets.html':asset
+          if(file==='tickets.html')res.setHeader('Content-Security-Policy',ticketPanelPolicy)
           res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
           res.end(readFileSync(new URL('./web/'+file,import.meta.url)));return
         }

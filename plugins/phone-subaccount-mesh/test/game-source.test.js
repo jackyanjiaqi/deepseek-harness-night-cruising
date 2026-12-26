@@ -212,14 +212,15 @@ test('the shipped SDK file row is a complete, playable standalone room and never
   const active=await launch(p.raw,p.revision)
   t.after(()=>active.release())
   assert.deepEqual([...active.files.keys()].sort(),['/','/demo/index.html','/player.js'])
-  const trial=await active.live.trial({reset:true,ready:true,input:{next:1}})
-  assert.deepEqual(trial.view,{mine:1,total:1})
+  assert.equal(active.live.trial,undefined)
+  const owner={id:'owner',name:'房主',ready:true,input:{next:1}}
+  assert.deepEqual((await active.live.update([owner])).views[0].view,{mine:1,total:1})
   const c={id:'c',name:'C',ready:true},d={id:'d',name:'D',ready:true}
-  assert.equal((await active.live.update([c,d])).views[0].view.total,0)
+  assert.equal((await active.live.update([c,d])).views[0].view.total,1)
   const players=[{...c,input:{next:1}},d]
   await active.live.update(players)
   const result=await active.live.update(players)
-  assert.deepEqual(result.views.map(v=>v.view),[{mine:1,total:1},{mine:0,total:1}])
+  assert.deepEqual(result.views.map(v=>v.view),[{mine:1,total:2},{mine:0,total:2}])
 })
 
 test('missing or incomplete engine projects stop at scan and never fall back to nc-web/v1',async t=>{

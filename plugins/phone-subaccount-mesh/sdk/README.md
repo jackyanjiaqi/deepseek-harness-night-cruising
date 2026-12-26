@@ -2,9 +2,14 @@
 
 如果你在替主播改造已有游戏，先找到**谁决定游戏结果**，再决定从哪里接入。命中、分数、碰撞、回合、胜负在房主的权威模拟中计算。输入设备、渲染器和游戏引擎都可以替换。DSH 与平台处理身份、验票、访问授权和故障换线。
 
-本目录是 0.1 开发版。服务端可接 Node 模块或独立进程。玩家端已实现 Web 播放器。原生端口约定、各引擎适配建议和已验证范围见 [协议](PROTOCOL.md)。原生游戏客户端仍需要对应的受信播放器或启动器。
+本目录是 0.3.0 开发版。服务端可接 Node 模块或独立进程。玩家端已实现 Web 播放器。原生端口约定、各引擎适配建议和已验证范围见 [协议](PROTOCOL.md)。原生游戏客户端仍需要对应的受信播放器或启动器。
 
 先读 [二阶段入口与各引擎启动方式](ENGINES.md)。本 SDK 和钢潮前线 v4 属于官方子账号签票第三阶段。
+
+## 送审前先核对两份清单
+
+- **游戏作者和接入 Agent** 用 [SDK 能力与 API 清单](API.md)逐项标明接入位置、SDK 代接项、运行阶段和诊断证据。
+- **官方验收 Agent** 用 [签票房间验收与打回清单](ACCEPTANCE.md)执行，复制[逐项记录表](ACCEPTANCE.csv)填写结果。任一适用项未接入、在游戏期间无法唤醒或实际无效都应打回。环境阻塞时暂停放行。官方 O 另行核对平台证据并作决定。
 
 ## 必接能力 · 房间公共聊天室
 
@@ -23,9 +28,58 @@
 
 房主可授权监控 Agent [读取历史并跟踪后续事件](PROTOCOL.md#agent-监控与验收)。自绘客户端只接收本场允许公开的内容。房主归档及其查询权限不交给游戏。详见[聊天室日志与房主历史](PROTOCOL.md#聊天室日志与房主历史)。
 
-**交付状态。** 这是三期接入要求。当前 0.1.1 已有房主面板消息和房间聊天处理。通用内置组件、自绘接口、启动探测与宿主测试入口、包含成员事件的持久历史、Agent 读取及官方聊天验签尚待实现。下文代码演示玩法接入，未覆盖聊天室。开发者请用[聊天室协议与验收规则](PROTOCOL.md#房间公共聊天室)核对接入范围，勿自行拼接未发布的接口或另建聊天服务代替房间链路。
+**当前实现与前提。** Web 端使用匹配的签票插件、账号中心和已执行 028、029 迁移的数据库。三期实时游戏在发布配置的 `ncRoom.chat` 或 `nc-room.json` 的 `chat` 里选择 `{"mode":"builtin","presentation":"bubble"}` 或 `{"mode":"custom"}`。内置模式在页面就绪时挂载，也可以在游戏入口调用下面的第一种写法。独立进程只处理权威状态，聊天由受信宿主与 Web 客户端传递。
+
+```js
+// 方案 A，挂载一次，返回的句柄能 open、collapse、dispose
+const panel = NCRoom.chat.mount({presentation: 'bubble'})
+```
+
+```js
+// 方案 B，参见 demo/index.html。view 是游戏自己的 UI，使用文本节点展示昵称与正文。
+const chat = NCRoom.chat
+const state = chat.snapshot()
+state.events.forEach(e => view.append(e))
+const stop = chat.follow({after: state.cursor}, e => {
+  if (e.type === 'chat.message') view.message(e.actor.displayName, e.data.text, e.eventId)
+  else view.notice(e.type, e.data.member?.displayName, e.eventId)
+}, status => view.status(status))
+view.onRead(() => chat.markRead({through: chat.snapshot().cursor}))
+view.onSend(async draft => {
+  // 重试沿用本条草稿的 id，编辑正文时换新 id。收到广播后按 eventId 合并。
+  try { view.confirm(await chat.send({clientMessageId: draft.id, text: draft.text})) }
+  catch (err) { view.unconfirmed(err.code) }
+})
+view.onExitRoom(stop)
+```
+
+在游戏启动时接入，切换场景不要中断订阅。`member.online`、`member.ready`、`member.suspended`、`member.resumed`、`member.left` 分别展示上线、已准备、掉线暂离、原席恢复、正式离场。房间换线和恢复也作为系统通知。不要从消息正文猜测系统身份。二期 `nc-web/v1` 可直接用 `window.ncGame.chat`，参见 `examples/star/play/star.js`。二期无需安装实时游戏 SDK。
 
 第一次试用可直接在 DSH 工作区右键 [nc-room.cjs](nc-room.cjs) 选择「房间启动」。随包的[灯塔接力示例](ENGINES.md#用随包示例验证独立进程)带有完整清单、独立引擎进程和试玩页面，免安装、无需 npm。接入自己的游戏时，安装器仅复制运行库和所选启动器，项目清单和游戏内容由开发者维护。
+
+## 必接能力 · Web 游戏全屏
+
+全屏填满当前宿主窗口或手机可用视口。窗口和设备方向变化时，游戏根节点应跟随父容器，用 `ResizeObserver` 更新画布分辨率。不要另开窗口、跳转到游戏地址或调用浏览器原生全屏替代本接口。让游戏本身保持单屏，消息列表可独立滚动。
+
+内置聊天室展开后，工具栏已有「全屏」「退出全屏」。自绘聊天室必须放置可见的双向切换按钮。二期页面用 `window.ncGame.fullscreen`，三期 Web 适配器使用同一桥接对象。
+
+```js
+const display = window.NCRoom.fullscreen
+const button = document.querySelector('#screen')
+const unsubscribe = display.onChange(active => {
+  button.textContent = active ? '退出全屏' : '全屏'
+  button.setAttribute('aria-pressed', String(active))
+})
+button.onclick = async () => {
+  try { await display.toggle() }
+  catch { view.notice('请在房间连接正常后重试全屏切换') }
+}
+// 真正离开游戏时调用 unsubscribe()
+```
+
+`active` 是宿主已确认的状态。`enter()`、`exit()`、`toggle()` 在真实按钮事件中调用，返回 Promise，成功时得到实际状态。`onChange` 注册时立即回调。切换尚未完成时不要重复提交。外层紧急退出、Esc、手机返回和掉线也会同步状态。进入和退出均不重启游戏、不重复核销、不传递新凭据。
+
+**官方验签**　使用 O 的审核票进入新发布的 Web 房间。通过游戏内的工具栏进入全屏，缩放窗口，仍能聊天。再通过同一游戏工具栏退出，等待「全屏验签通过」。只进入、用宿主退出、改 CSS 或只从 B 端操作均无法完成此项。三期还须完成两次聊天验签和一次有效游戏操作。详见[全屏协议](PROTOCOL.md#web-全屏与访问控制)。
 
 ## 1. 选择接法
 
@@ -78,7 +132,7 @@ serve(require('./match.cjs')).catch(error=>{
 
 ## 3. 写权威游戏钩子
 
-下面的例子只演示左右移动。玩家只能提交方向，房主服务决定移动速度、时间和最终坐标。游戏自行决定大厅、分局、角色权限和进度管理。同一活动共用一个权威服务和一份进度，SDK 不应在房主打开游戏时再次调用 `create`。当前 0.1.1 仍有旧试玩分支，待移除。无需游戏方为旧行为增加存档或进程。
+下面的例子只演示左右移动。玩家只能提交方向，房主服务决定移动速度、时间和最终坐标。游戏自行决定大厅、分局、角色权限和进度管理。同一活动共用一个权威服务和一份进度，SDK 不应在房主打开游戏时再次调用 `create`。房主参与时引擎使用 `owner` 标识，不产生官方或玩家的入场证据。
 
 ```js
 // server/match.cjs
@@ -86,7 +140,7 @@ module.exports={
   capacity:8, stepHz:30,
   create(saved){
     const positions=saved?.positions ?? new Map()
-    const directions=new Map()
+    const directions=new Map(), moved=new Set()
     return {
       ready(id){ if(!positions.has(id)) positions.set(id,0) },
       suspend(id){ directions.delete(id) },
@@ -95,9 +149,12 @@ module.exports={
         directions.set(id,d===1||d===-1?d:0)
       },
       step(dt){
-        for(const [id,d] of directions)
+        for(const [id,d] of directions){
           positions.set(id,positions.get(id)+d*dt*4)
+          if(d) moved.add(id)
+        }
       },
+      interacted(id){ return moved.delete(id) },
       view(id){ return {x:positions.get(id)} },
       save(){ return {positions} }
     }
@@ -156,6 +213,6 @@ setInterval(()=>room.input({direction}),50)
 
 ## 6. 交付给主播之前
 
-记录每个客户端选用的聊天方式和实际验证结果。请官方审核员以本人的持票身份在正式房间发送一条临时测试消息，确认自己和房主都收到房间服务返回的同一条消息。进入对局后再发一条不同的消息。没有开始页的游戏可在两个不同的运行时点测试。仅看到本地气泡不能判定验签通过。聊天室未交付的版本将此项标为待实现，游戏可玩性另验。
+记录每个客户端选用的聊天方式和实际验证结果。请官方审核员以本人的持票身份在正式房间发送一条临时测试消息，确认自己和房主都收到房间服务返回的同一条消息。进入对局后再发一条不同的消息。没有开始页的游戏可在两个不同的运行时点测试。仅看到本地气泡不能判定验签通过。游戏有效操作由 Node 玩法的 `interacted(id)` 或独立引擎 `advance` 返回的 `actions: [id]` 确认。只准备、重复发同一句或由 B 操作均不能替代 O 的第二次验签。
 
 验证游客直连被拒、两席独立控制、头像缺省、断线清空按键、恢复旧角色、原活动故障换线、旧设备失权、损坏存档拒绝恢复。核对房主和持票者在同一活动中看到相同的已提交变化，房主不能代替官方产生审核证据。将结果和未测环境交代清楚。未获授权不要替主播开放公网、发票、审核或修改已发布活动。

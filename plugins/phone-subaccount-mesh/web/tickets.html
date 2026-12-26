@@ -14,7 +14,7 @@
       <h1>子账号签票<span id="version" class="version" hidden></span></h1>
       <p class="platform" id="platform" role="status"></p>
     </div>
-    <nav aria-label="页面导航"><button id="ticket-settings" type="button">前往设备管理</button> <button id="panel-back" type="button">返回</button></nav>
+    <nav aria-label="页面导航"><button type="button" id="show-history">聊天室历史</button> <button id="ticket-settings" type="button">前往设备管理</button> <button id="panel-back" type="button">返回</button></nav>
   </header>
   <section aria-labelledby="issuer-heading">
     <h2 id="issuer-heading">签发身份</h2>
@@ -71,8 +71,8 @@
 </section>
       <div class="fields"><form id="open-room" class="inline-form"><label>房间 ID<input name="roomId" required pattern="[A-Za-z0-9_\-]+" maxlength="100"></label><label>对外 HTTPS 地址（可选）<input name="origin" type="url" placeholder="https://房主地址:9443"></label><label>发布方式<select name="mode"><option value="restore">启动或恢复原房间</option><option value="new">另开独立活动</option><option value="move">申请故障换线</option></select></label><label><input type="checkbox" name="rotateCredential">更新房间凭据</label><label>换线原因<input name="reason" maxlength="500"></label><button class="primary">保存并发布</button></form>
       <div id="live-room" hidden><p><a id="room-url" target="_blank" rel="noopener noreferrer"></a></p><p id="room-listener" class="hint"></p><details><summary>部署摘要</summary><pre id="room-digests"></pre></details><p id="room-pin" class="hint"></p>
-      <button id="use-room">用本场证书和摘要签票</button> <button id="change-line">申请故障换线</button> <button id="close-room">中断直播</button><p id="table-state"></p><details id="game-log" hidden><summary>本机服务日志</summary><pre id="game-log-output"></pre></details><button id="trial">本机试玩</button><iframe id="live-frame" title="正式牌桌" sandbox="allow-scripts allow-pointer-lock"></iframe>
-      <ul id="room-chats" class="entries"></ul><form id="room-chat" class="inline-form"><label class="growing">房主消息<input name="message" maxlength="1000" required></label><button>发送到房间</button></form></div>
+      <button id="use-room">用本场证书和摘要签票</button> <button id="change-line">申请故障换线</button> <button id="close-room">中断直播</button><p id="table-state"></p><details id="game-log" hidden><summary>本机服务日志</summary><pre id="game-log-output"></pre></details><div class="room-bar"><span id="chat-mode" role="status"></span><button id="chat-test" type="button" hidden>聊天测试</button></div><div id="room-stage"><div id="room-surface"></div><button hidden id="room-exit-full" type="button" aria-label="退出游戏全屏">退出全屏</button></div>
+      <h3>房间动态</h3><p id="live-members" class="hint"></p><ul id="room-chats" class="room-stream"></ul></div>
       <p class="hint">留空仅本机访问。跨设备测试请填写玩家能访问的房主地址和端口，使用与账号后台不同的主机名。房间仅在持票设备通过验证并核销后下发网页和游戏资源。直接打开地址会收到 403。</p></div></section>
     <details id="issue-ticket" class="card ticket" hidden>
       <summary>签发门票</summary>
@@ -97,6 +97,28 @@
     </details>
   </div>
 </main>
+<dialog id="chat-test-dialog" class="room-dialog">
+  <form method="dialog" class="room-bar"><h2>聊天测试</h2><button>关闭</button></form>
+  <p id="test-title"></p><p class="hint">游戏未接入聊天室。测试发言会发送给本场所有人，并写入房主历史。</p>
+  <ul id="chat-live" class="room-stream"></ul>
+  <form id="room-chat" class="inline-form"><label class="growing">房主消息<input name="message" maxlength="1000" required></label><button>发送到房间</button></form>
+  <p id="chat-result" role="status"></p>
+</dialog>
+<dialog id="room-archive" class="room-dialog">
+  <form method="dialog" class="room-bar"><h2>聊天室历史</h2><button>关闭</button></form>
+  <label>活动<select id="archive-id"></select></label>
+  <p class="hint" id="archive-members"></p>
+  <div class="archive-fields">
+    <label>成员<select id="archive-seat"><option value="">全部成员</option></select></label>
+    <label>事件<select id="archive-type"><option value="">全部事件</option><option value="chat.message">公共发言</option><option value="member.online">上线</option><option value="member.ready">准备</option><option value="member.suspended">暂离</option><option value="member.resumed">恢复</option><option value="member.left">离场</option><option value="room.restored">换线恢复</option></select></label>
+    <label>起始时间<input id="archive-from" type="datetime-local"></label>
+    <label>截止时间<input id="archive-until" type="datetime-local"></label>
+  </div>
+  <div class="room-bar"><button id="archive-query">查询</button><span id="archive-status" role="status"></span><button id="archive-next" hidden>下一页</button></div>
+  <ul id="archive-events" class="room-stream"></ul>
+  <details><summary>Agent 监控授权</summary><p class="hint">本次登录期间，允许宿主的 Agent 只读查询选中活动。取消全部勾选并保存即可撤销。</p>
+  <div class="room-bar"><label><input type="checkbox" name="scope" value="room.events.read">事件</label><label><input type="checkbox" name="scope" value="room.chat.read">公共正文（需要事件权限）</label><label><input type="checkbox" name="scope" value="room.presence.read">成员状态</label><button id="grant-monitor">保存授权</button></div></details>
+</dialog>
 <script type="module" src="./tickets.js"></script>
 </body>
 </html>

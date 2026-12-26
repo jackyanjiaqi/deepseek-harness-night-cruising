@@ -24,6 +24,7 @@
     }else if(m.t==='latency')emit('latency',m.ms)
   })
   window.NCRoom=Object.freeze({
+    chat:bridge.chat,fullscreen:bridge.fullscreen,
     on(type,fn){
       if(!listeners.has(type))listeners.set(type,new Set())
       listeners.get(type).add(fn)

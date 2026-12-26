@@ -1,3 +1,4 @@
+window.ncGame?.chat?.mount({presentation:'bubble'})
 const render=n=>{
   document.querySelector('#sky').textContent='✦ '.repeat(n%12)+'✧ '.repeat(12-n%12)
   document.querySelector('#score').textContent='已点亮 '+n+' 颗'

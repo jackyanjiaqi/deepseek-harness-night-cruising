@@ -1,3 +1,4 @@
+import {roomPanel} from './room-panel.js'
 import {configureGame} from './game-config.js'
 import {el, fields, feedback, request, messages, bindAction, pollPanel} from './panel.js'
 import {queryText,retryOutcome} from './ticket-status.js'
@@ -14,18 +15,19 @@ el('ticket-settings').onclick=()=>{
 }
 el('panel-back').onclick=back
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!el('game-guide').open){event.preventDefault();back()}
+  if(!event.defaultPrevented&&event.key==='Escape'&&!document.querySelector('dialog[open]')){event.preventDefault();back()}
 })
 
 let site,issuer
 const account=()=>issuer?.subId
 const api=(route,body)=>request(route,body,site?.activeRevision)
 const offerForm=el('pretest')
-let grantId,draftEpoch,currentRoom,subjectKey='',supportsDirectTickets=false,trialContext
+let grantId,draftEpoch,currentRoom,subjectKey='',supportsDirectTickets=false
 const drafts=new Map(),requests=new Map(),profiles=new Map()
 function context(){
   return {account:account(),devicePub:issuer?.devicePub,epoch:currentRoom?.epoch,activityId:currentRoom?.activityId}
 }
+const panel=roomPanel(api,context,()=>currentRoom)
 const launcher=configureGame(api,context)
 el('game-log').ontoggle=async()=>{
   const current=context()
@@ -53,7 +55,7 @@ function loadDraft(key){
   if(draft?.result)feedback('issue-result',draft.result)
   if(draft?.code){el('ticket-code').value=draft.code;el('ticket-code-output').hidden=false}
   offerForm.inert=requests.has(key);offerForm.querySelector('button').disabled=requests.has(key)
-  resetPreview(null)
+  panel.clear()
 }
 function showDelivery(){
   const delivery=offerForm.elements.delivery.value
@@ -88,10 +90,6 @@ function issueSummary(){
   const f=offerForm.elements
   el('issue-summary').textContent=[issuer?.displayName||account(),site?.platform,
     f.delivery.value==='private-pretest'?(f.holderSubId.value||'请选择受邀玩家'):f.delivery.value==='free-board'?'公开布告板':'凭码领取'].filter(Boolean).join(' · ')
-}
-function updateLiveFrame(){
-  const frame=el('live-frame')
-  if(!trialContext && frame.contentWindow && currentRoom)frame.contentWindow.postMessage({type:'live-state',state:{...currentRoom.table,chats:currentRoom.chats,rtc:false}},'*')
 }
 function clearTicketOutput(){
   el('ticket-code-output').hidden=true
@@ -155,11 +153,16 @@ async function refresh(){
     card.append(name+(same?' · '+item.subId.slice(-5):''),' · '+(item.online?'在线':'待重连'),
       info?(info.canIssueTickets?' · 可签票':' · 无签票权'):'',item.room?' · '+item.room.roomId:'',item===a?' · 当前身份':'')
     card.setAttribute('aria-pressed',String(item===a))
-    card.onclick=()=>{
+    card.onclick=async()=>{
       if(item===a)return
-      sessionStorage.setItem(accountKey,item.subId)
       flow.inert=true
-      refresh().catch(e=>feedback('result',e.message,true))
+      try{
+        if(a?.online)await api('room-history',{...context(),tool:'revoke'})
+        if(issuer?.subId!==a?.subId)return
+        panel.clear()
+        sessionStorage.setItem(accountKey,item.subId)
+        await refresh()
+      }catch(e){flow.inert=false;feedback('result',e.message,true)}
     }
     return card
   }))
@@ -172,23 +175,14 @@ async function refresh(){
   el('open-room').hidden=!!currentRoom && el('open-room').dataset.moving!==currentRoom.epoch
   el('live-room').hidden=!currentRoom
   if(currentRoom){
-    if(currentRoom.game&&!trialContext)el('live-frame').title='正式游戏'
-    const source='./preview?'+new URLSearchParams({account:a.subId,epoch:currentRoom.epoch})
-    if(trialContext && trialContext.epoch!==currentRoom.epoch)resetPreview(null)
-    if(el('live-frame').getAttribute('src')!==source)el('live-frame').src=source
-    else updateLiveFrame()
+    panel.update()
     el('room-url').href=currentRoom.origin;el('room-url').textContent=currentRoom.origin
     el('table-state').textContent=currentRoom.game?[currentRoom.profileName,currentRoom.game.entry,currentRoom.game.page,'版本 '+currentRoom.table.version,'场次 '+currentRoom.epoch].join(' · '):'正式牌桌 · 第 '+currentRoom.table.version+' 手 · '+(currentRoom.table.cards.join('、')||'已结束')
     el('room-listener').textContent='监听地址 '+(currentRoom.bind||'')+' · 端口 '+(currentRoom.listenPort||'')+' · 票面版本 '+currentRoom.version
     el('room-digests').textContent='构建 SHA-256 · '+currentRoom.buildDigest+'\n资源清单 SHA-256 · '+currentRoom.manifestDigest
     el('room-pin').textContent='证书 SHA-256 · '+currentRoom.certHash
     if(sdkRoom())el('room-digests').textContent+='\n'+el('room-pin').textContent
-    el('room-chats').replaceChildren(...currentRoom.chats.map(m=>{const li=document.createElement('li');li.textContent=m.name+' · '+m.message;return li}))
-  }
-  if(!currentRoom){
-    if(trialContext)resetPreview(null)
-    el('live-frame').removeAttribute('src')
-  }
+  }else panel.clear()
   issueSummary()
   flow.inert=false
   if(!a?.online)return
@@ -224,7 +218,7 @@ el('change-line').onclick=()=>{
   f.elements.mode.value='move';f.elements.roomId.value=currentRoom.roomId;f.elements.origin.focus()
 }
 bind('close-room','click',async()=>{if(!confirm('中断直播将使持票玩家暂时离线，平台可据此核对履约信用。继续？'))return;await api('room-close',context());return '房间已中断，可按原配置恢复'})
-bind('room-chat','submit',async()=>{const where=context(),message=el('room-chat').elements.message.value;await api('room-chat',{...where,message});if(where.account===account()&&where.epoch===currentRoom?.epoch&&el('room-chat').elements.message.value===message)el('room-chat').reset()})
+
 el('use-room').onclick=()=>{
   if(!currentRoom)return
   if(requests.has(subjectKey))return
@@ -295,72 +289,6 @@ el('query-issue').onclick=async()=>{
     feedback('issue-result',queryText(found))
   }catch(error){if(key===subjectKey)feedback('issue-result',error.message,true)}
 }
-// The frame receives only its own trial view. It never receives an authenticated request port.
-let trialPort
-function realtimeTrial(frame,where,port){
-  if(!port||trialPort)return
-  trialPort=port
-  let ready=false,input,id,sampled=0,roster
-  const active=()=>trialPort===port&&trialContext===where&&where.account===account()&&where.epoch===currentRoom?.epoch
-  port.onmessage=({data})=>{
-    if(!active())return
-    if(data?.input==='ready')ready=true
-    if(data?.sample){input=data.sample;sampled=performance.now()}
-  }
-  async function poll(){
-    if(!active())return
-    try{
-      const state=await api('trial',{...where,reset:!id,id,ready,input:performance.now()-sampled<250?input:null})
-      if(!active())return
-      if(!id){
-        id=state.id
-        frame.contentWindow.postMessage({type:'trial-state',state:{live:true,version:0,game:{}}},'*')
-        port.postMessage({t:'status',phase:'connected'})
-      }
-      const next=JSON.stringify(state.roster)
-      if(next!==roster){
-        roster=next
-        port.postMessage({t:'roster',id:'trial',players:state.roster})
-      }
-      if(state.view)port.postMessage({t:'state',view:state.view,match:state.match,tick:state.tick,full:true})
-      setTimeout(poll,50)
-    }catch(err){
-      if(active())feedback('result','独立试玩已停止。'+err.message,true)
-    }
-  }
-  void poll()
-}
-function resetPreview(where){
-  trialPort?.close();trialPort=null
-  trialContext=where
-  const old=el('live-frame'),fresh=old.cloneNode(false)
-  fresh.removeAttribute('src')
-  fresh.title=currentRoom?.game?(where?'独立游戏试玩':'正式游戏'):(where?'独立纸牌试玩':'正式牌桌')
-  old.replaceWith(fresh)
-  el('trial').textContent=where?(currentRoom?.game?'返回正式游戏':'返回正式牌桌'):'本机试玩'
-  return fresh
-}
-el('trial').onclick=()=>{
-  const where=context(),frame=resetPreview(trialContext?null:where)
-  frame.src='./preview?'+new URLSearchParams({account:where.account,epoch:where.epoch})
-  frame.scrollIntoView({block:'center'})
-}
-addEventListener('message',async e=>{
-  const frame=el('live-frame'),where=trialContext
-  if(!currentRoom || e.source!==frame.contentWindow || e.origin!=='null')return
-  if(!where){if(e.data?.type==='room-ready')updateLiveFrame();return}
-  if(where.epoch!==currentRoom.epoch || where.account!==account())return
-  if(currentRoom.game?.protocol==='nc-realtime/v1'){
-    if(e.data?.type==='nc-controls')realtimeTrial(frame,where,e.ports[0])
-    return
-  }
-  if(!['room-ready','trial-play'].includes(e.data?.type))return
-  try{
-    const state=await api('trial',{...where,...(e.data.type==='room-ready'?{reset:true}:{card:e.data.card,input:e.data.input,version:e.data.version})})
-    if(trialContext===where)frame.contentWindow.postMessage({type:'trial-state',state:{...state,chats:[],rtc:false}},'*')
-  }catch(err){if(trialContext===where)feedback('result',err.message,true)}
-})
-
 addEventListener('storage',event=>{
   if(site && event.storageArea===sessionStorage && event.key==='phone-subaccount/selected/'+site.platform){
     el('ticket-workflow').inert=true

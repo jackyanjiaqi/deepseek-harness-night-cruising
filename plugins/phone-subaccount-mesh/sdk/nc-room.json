@@ -1,5 +1,6 @@
 {
   "protocol": "nc-realtime/v1",
+  "chat": {"mode":"custom"},
   "engine": {
     "executable": "demo/beacon.cjs",
     "args": ["--nc-stdio"],

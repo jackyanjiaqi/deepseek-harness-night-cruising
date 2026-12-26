@@ -9,6 +9,7 @@ import { encodedKey, problem, proof, request } from './identity.js'
 import { checkPresence, frameCrypto, hello } from './channel.js'
 import { DirectLink, rtcAvailable } from './rtc.js'
 
+import {closeHistory} from './room-history.js'
 export class NetworkClient {
   constructor(config, identity) {
     this.config = config
@@ -215,6 +216,7 @@ export class NetworkClient {
     this.stopped=true
     clearTimeout(this.expiryTimer)
     this.cleanup()
+    closeHistory(this)
     this.ws?.close()
   }
   async logout() { this.close(); await this.api('/auth/logout',{}) }

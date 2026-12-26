@@ -47,6 +47,7 @@ export class LiveHub{
   }
   drop(p,reason){
     if(!p||this.peers.get(p.id)!==p)return
+    if(reason!=='replaced')this.room.presence(p.s,reason==='revoked'?'left':'suspended',reason)
     this.peers.delete(p.id)
     p.s.until=0
     if(p.s.link?.ready)this.send(p,{t:'pause',reason})
@@ -71,6 +72,13 @@ export class LiveHub{
             p.force=true
             if(msg.initial&&!p.initialized){p.initialized=true;p.roster=null;p.images.clear()}
           }
+          if(msg.t==='chat'){
+            if(!p.s.online||!this.room.alive()||this.room.suspended||!this.room.client.presence||p.s.until<=Date.now())return
+            try{
+              const receipt=this.room.chat(p.s,msg)
+              this.send(p,{t:'chat-receipt',receipt})
+            }catch(err){this.send(p,{t:'chat-error',id:msg.clientMessageId,code:err.code||'storage-unavailable'})}
+          }
           if(msg.t==='ping')this.send(p,{t:'pong',at:msg.at})
           if(msg.t==='input'&&Number.isSafeInteger(msg.seq)&&msg.seq>p.seq&&++p.inputs<=12){
             p.input=msg.input;p.seq=msg.seq;p.lastInput=Date.now()
@@ -91,9 +99,23 @@ export class LiveHub{
       p.expires=proof.accessUntil
       p.checkAt=Date.now()+2500
     }catch(error){
-      if([401,403,409].includes(error.status))this.drop(p,'reauth')
+      if([401,403,409].includes(error.status))this.drop(p,['room-ticket-unavailable','room-seat-unavailable','activity-unavailable'].includes(error.code)?'revoked':'reauth')
       else p.checkAt=Date.now()+750
     }finally{p.checking=false}
+  }
+  ownerState({launchId,ready,input}){
+    const now=Date.now()
+    if(ready){
+      if(!this.occupied.has('owner')&&new Set([...this.occupied,...this.pending]).size>=this.source.live.capacity)
+        throw problem(409,'room-full')
+      this.occupied.add('owner')
+      this.owner={launchId,seen:now}
+    }
+    if(this.owner?.launchId===launchId){
+      this.owner.seen=now
+      this.owner.input=input
+    }
+    return this.owner?.launchId===launchId?this.owner.frame||{}:{}
   }
   async pump(){
     const room=this.room,now=Date.now()
@@ -105,9 +127,18 @@ export class LiveHub{
       }
       if(!p.checking && now>=p.checkAt)void this.check(p)
       if(!p.s.link?.ready)continue
+      this.room.connected(p.s)
+      try{
+        if(p.s.link.channel.bufferedAmount()<131072&&(p.gap||p.after!==this.room.lastChatSeq)){
+          const page=this.room.chatPage(p.s,p.after)
+          if((p.gap||page.through!==p.after)&&this.send(p,{t:'chat-events',...page})){p.after=page.through;p.gap=false}
+        }
+      }catch{if(!p.gap)p.gap=this.send(p,{t:'chat-gap'})}
       p.inputs=0
       players.push({id:p.id,name:p.name,ready:p.ready,input:now-p.lastInput<250?p.input:null})
     }
+    const owner=this.owner
+    if(owner&&now-owner.seen<2500)players.push({id:'owner',name:room.client.id.displayName||'房主',ready:true,input:now-owner.seen<250?owner.input:null})
     if(!players.length&&!this.hadPlayers)return
     this.hadPlayers=players.length>0
     this.busy=true
@@ -116,7 +147,12 @@ export class LiveHub{
       if(room.closed||room.suspended||room.client.room!==room)return
       const score=json(state.roster)
       for(const {id,view} of state.views){
+        if(id==='owner'){
+          if(this.owner===owner)owner.frame={roster:state.roster,view,tick:state.tick,match:state.match}
+          continue
+        }
         const p=this.peers.get(id)
+        if(p&&view&&state.actions?.includes(id))p.played=true
         if(!p?.s.link?.ready||p.expires<=Date.now())continue
         if(p.s.link.channel.bufferedAmount()>131072){p.force=true;continue}
         if(p.roster!==score){

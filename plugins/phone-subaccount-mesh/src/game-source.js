@@ -139,7 +139,9 @@ async function sdkProfile(info,task){
     for(const file of assets)await engineFile(info.dir,file,'engine-asset-missing')
     for(const file of config.sources)await engineFile(info.dir,file,'engine-source-missing')
   }
-  return {page:config.page,resources:config.resources,sources:[...new Set([...required,...config.sources])],protocol:realtime,
+  const chat=config.chat
+  if(chat&&(!['builtin','custom'].includes(chat.mode)||!['bubble','window'].includes(chat.presentation??'bubble')))fail('invalid-resource')
+  return {...(chat?{chat:{mode:chat.mode,presentation:chat.presentation??'bubble'}}:{}),page:config.page,resources:config.resources,sources:[...new Set([...required,...config.sources])],protocol:realtime,
     ...(engine?{engineCommand:[engine.executable,...engine.args??[]].map(displayCommand),capacity:engine.capacity,stepHz:engine.stepHz??30}:{})}
 }
 
@@ -158,6 +160,7 @@ export async function plan(raw){
   if(!/\.html?$/i.test(page)||resources.length>128||resources.some(r=>!resource.test(safe(r))))fail('invalid-resource')
   const entry=safe(relative(root,file))
   const spec={entry,page,resources,protocol:sdk?realtime:adapter,kind:service?'service':'static'}
+  if(sdk?.chat)spec.chat=sdk.chat
   if(!service)spec.assetRoot=relative(root,dir)||'.'
   if(service){
     const port=Number(raw.port)
@@ -193,7 +196,7 @@ export async function plan(raw){
     const bytes=await readFile(await within(dir,path))
     hashes[path]=sha(bytes)
   }
-  const game={kind:spec.kind,protocol:spec.protocol,page,entry,mappingDigest:digest(spec)}
+  const game={fullscreen:'v1',...(sdk?{chat:'v1'}:{}),kind:spec.kind,protocol:spec.protocol,page,entry,mappingDigest:digest(spec)}
   const buildDigest=digest({game,hashes,script:info.digest,runtime:service?process.versions.node:null})
   const preview=service?mapping(info,spec):null
   const revision=digest([root,buildDigest])
@@ -270,12 +273,11 @@ async function service(plan,temp,context){
       await wait(60)
     }
     const ready=await check()
-    for(const path of new Set(['',p.ready,...p.resources,'action',...(p.protocol===realtime?['live','trial']:[])])){
-      const r=await request(p,ca,null,path,['action','live','trial'].includes(path)?{}:undefined)
+    for(const path of new Set(['',p.ready,...p.resources,'action',...(p.protocol===realtime?['live']:[])])){
+      const r=await request(p,ca,null,path,['action','live'].includes(path)?{}:undefined)
       if(![401,403].includes(r.status))fail('unprotected-origin')
     }
     const live=p.protocol===realtime?{capacity:ready.capacity,occupied:ready.occupied,
-      async trial(body){return parse(await fetch('trial',body))},
       async update(players){
         const state=parse(await fetch('live',{players}))
         this.occupied=state.roster.map(p=>p.id)
@@ -288,31 +290,53 @@ async function service(plan,temp,context){
 }
 
 // The sandbox receives only public game state. Credentials and signing stay in the parent.
-function bootstrap(){
+import {createChat} from './chat-client.js'
+function bootstrap(createChat,config){
   let table,gesture=false,mode='live'
   const channel=new MessageChannel()
   const send=channel.port1.postMessage.bind(channel.port1)
   parent.postMessage({type:'nc-controls'},'*',[channel.port2])
   window.addEventListener('message',e=>{
-    if(e.source!==parent||!['live-state','trial-state','player-state'].includes(e.data?.type))return
+    if(e.source!==parent||!['live-state','player-state'].includes(e.data?.type))return
     table=e.data.state;mode=e.data.type
     dispatchEvent(new CustomEvent('nc-state',{detail:table}))
   })
-  window.addEventListener('click',e=>{gesture=e.isTrusted;setTimeout(()=>{gesture=false},0)},true)
+  let click
+  window.addEventListener('click',e=>{
+    click=e.isTrusted?e:undefined
+    gesture=e.isTrusted
+    setTimeout(()=>{if(click===e){gesture=false;click=undefined}},0)
+  },true)
   const listeners=new Set()
   channel.port1.onmessage=({data})=>{for(const fn of listeners)fn(data)}
-  window.ncGame={
-    subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
-    input(sample){if(mode==='player-state'||(mode==='trial-state'&&table?.live))send({sample})},
+  const subscribe=fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
+  // Browser activation outlives a click. Require a fresh gesture for each transition.
+  const chat=createChat(send,subscribe,document.currentScript.nonce,()=>{
+    if(!gesture||!click?.eventPhase)return false
+    gesture=false
+    return true
+  })
+  const fullscreen=chat.fullscreen
+  window.addEventListener('keydown',e=>{
+    if(e.isTrusted&&e.key==='Escape'){
+      if(fullscreen.active){e.preventDefault();e.stopImmediatePropagation()}
+      send({exitFullscreen:true})
+    }
+  },true)
+  window.ncGame={chat,fullscreen,subscribe,
+    input(sample){if(mode==='player-state'||mode==='live-state')send({sample})},
     requestFull(){send({pull:true})},
     play(input){
-      if(!gesture||!table||!['trial-state','player-state'].includes(mode)||typeof input!=='string'||!input||input.length>256)return
+      if(!gesture||!table||!['live-state','player-state'].includes(mode)||typeof input!=='string'||!input||input.length>256)return
       gesture=false
-      if(mode==='trial-state'&&!table.live)parent.postMessage({type:'trial-play',input,version:table.version},'*')
-      else send({input,version:table.version})
+      send({input,version:table.version})
     }
   }
-  addEventListener('DOMContentLoaded',()=>parent.postMessage({type:'room-ready'},'*'))
+  addEventListener('DOMContentLoaded',()=>{
+    if(config?.mode==='builtin')chat.mount(config)
+    parent.postMessage({type:'room-ready'},'*')
+    send({initialized:true})
+  })
 }
 function bundle(p,files){
   const html=files.get('/'+p.page).toString()
@@ -329,7 +353,8 @@ function bundle(p,files){
   }
   const attr=' nonce="__NC_NONCE__"'
   const csp="default-src 'none'; script-src 'nonce-__NC_NONCE__'; style-src 'nonce-__NC_NONCE__'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
-  const head='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><script'+attr+'>('+bootstrap.toString()+')()</script>'
+  const viewport='<style'+attr+'>html,body{box-sizing:border-box;width:100%;height:100%;min-height:0!important;min-width:0!important;margin:0;overflow:hidden!important;overscroll-behavior:none}</style>'
+  const head='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+viewport+'<script'+attr+'>('+bootstrap.toString()+')('+createChat.toString()+','+JSON.stringify(p.chat||null)+')</script>'
   const body=html.replace(/<script\b([^>]*)>/gi,(_,attrs)=>{
     const path=attrs.match(/\bsrc\s*=\s*['"]([^'"]+)['"]/i)?.[1]
     return '<script'+attr+(!path?attrs:attrs.replace(path,'data:text/javascript;base64,'+get(path,/\.m?js$/i).toString('base64'))) +'>'
