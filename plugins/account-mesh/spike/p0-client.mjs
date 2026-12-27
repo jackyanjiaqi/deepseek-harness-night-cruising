@@ -349,7 +349,7 @@ try {
         seq: 2,
         time: 1763000002000,
         role: 'assistant',
-        text: '## Plan\n\nI will **list** the workspace and read `notes.txt`.',
+        text: '## Plan\n\nI will **list** the workspace and read `notes.txt`.\n\n| Name | State | Note |\n| :--- | :---: | ---: |\n| `notes.txt` | **ready** | `a|b` |\n| a \\| b | 2 | 3 |',
         reasoning: 'The user wants a workspace tour.',
         toolCalls: ['mesh_workspace_list'],
       },
@@ -404,6 +404,18 @@ try {
   check('rich panel renders the conversation and trajectory tabs', richText.includes('对话') && richText.includes('轨迹'))
   check('rich panel renders a right-aligned user bubble', richText.includes('justifyContent') && richText.includes('Please inspect the remote workspace.'))
   check('rich panel renders assistant markdown', richText.includes('"type":"h2"') && richText.includes('"type":"strong"') && richText.includes('"type":"code"') && richText.includes('notes.txt'))
+  check('rich panel renders markdown tables with alignment and inline content',
+    richText.includes('"type":"table"') &&
+    richText.includes('"type":"thead"') &&
+    richText.includes('"type":"tbody"') &&
+    richText.includes('"type":"th"') &&
+    richText.includes('"type":"td"') &&
+    richText.includes('"textAlign":"left"') &&
+    richText.includes('"textAlign":"center"') &&
+    richText.includes('"textAlign":"right"') &&
+    richText.includes('"children":[["a | b"]]') &&
+    richText.includes('"children":["a|b"]') &&
+    !richText.includes(':---'))
   check('rich panel collapses thinking and points to the trajectory', richText.includes('思考过程') && richText.includes('可在轨迹中查看'))
   check('rich panel renders the resizable splitter', richText.includes('am-splitter') && richText.includes('am-splitter-line') && richText.includes('separator'))
   check('rich panel carries tree hover styles', richText.includes('am-tree-row:hover') && richText.includes('am-button:hover'))
@@ -435,6 +447,7 @@ try {
   check('tree copy button stays hidden until hover or focus', richText.includes('.am-tree-actions') && richText.includes('pointer-events: none') && richText.includes('focus-within .am-tree-actions'))
   check('tree copy button keeps its accessible label', richText.includes('"aria-label":"复制会话 ID: sim-session-alpha"'))
   check('panel head marks itself for the darwin clearance rule', richText.includes('am-panel-head') && richText.includes('html[data-platform=\\"darwin\\"] .am-panel-head') && richText.includes('--dsh-frame-top-clearance') && richText.includes('--dsh-frame-leading-clearance'))
+  check('panel head owns the darwin window drag region', richText.includes('"className":"am-panel-head","data-window-drag":""'))
 
   // Filtering and ordering: empty untitled zero-byte sessions, workspaces whose
   // every session was filtered, offline peers last, and peers with nothing to

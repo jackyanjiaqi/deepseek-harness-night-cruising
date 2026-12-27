@@ -223,6 +223,12 @@ rc.13 的保险柜密钥只存在于进程内，重启后只能重拉全量。�
 - **生效方式**：`client.js` 是直服源码（`clientModules` 的 `clientPath`），`client-hmr` 按 bundle 统计轮询，编辑后**刷新页面**生效；
   版本号在 Host 模块导入时读取（`index.js` 顶层 `readVersion()`），HMR 不监视包内 `package.json`，故新版本需**把 `account-mesh` 行关闭再开启**（HMR 重激活）或**重启 DSH**。
 
+### 会话界面表格与窗口拖拽（0.3.0-rc.3）
+
+- **Markdown 表格**：对话与轨迹中的助手文本支持 GFM 表格（表头、分隔行、左/中/右对齐、行内粗体/代码/链接、`\|` 转义与行内代码中的管道）；表格外层横向滚动，窄屏不撑破对话区。`renderMarkdown` 能识别与段落相邻且无空行的表格，表格行遇到空行或其他块级语法结束。
+- **macOS 窗口拖拽**：远端工作区面板头 `.am-panel-head` 标记 `data-window-drag`，由 ui-web 的唯一 drag 规则转换为窗口拖拽区；头部按钮由 base.css 自动排除，顶部/左侧红绿灯 clearance 规则保持不变。
+- **自测**：`spike/p0-client.mjs` 覆盖表格渲染（含对齐、转义管道、行内代码管道）与面板头拖拽标记。
+
 ## 本机会话、本机标签与关联本机会话（0.3.0-rc.3）
 
 - **本机会话正式化**：Host 始终把当前 DSH 实例的会话作为本地对端（`deviceId: 'local-test'`、`source: 'local'`、`deviceType: 'local'`、显示名「本机会话」）加入远端工作区树，不再只在测试模式且无真实对端时出现；`/api/tree`、`/api/peers`、`/api/transcript` 均可读取本机会话，与真实远端对端并存。

@@ -1250,6 +1250,10 @@ window.__ModuleLoader__.load({
       mdList: { margin: '0 0 10px', paddingLeft: '24px', fontSize: contentFont, lineHeight: contentLineTall },
       mdQuote: { margin: '0 0 10px', paddingLeft: '12px', borderLeft: '2px solid var(--dsw-alias-border-l2)', color: 'var(--dsw-alias-label-secondary)', fontSize: contentFont, lineHeight: contentLineTall },
       mdRule: { border: 'none', borderTop: '1px solid var(--dsw-alias-border-l2)', margin: '12px 0' },
+      mdTableWrap: { margin: '0 0 10px', maxWidth: '100%', overflowX: 'auto' },
+      mdTable: { borderCollapse: 'collapse', borderSpacing: 0, width: 'auto', maxWidth: '100%', fontSize: contentFont, lineHeight: contentLine },
+      mdTableCell: { border: '1px solid var(--dsw-alias-border-l2)', padding: '5px 10px', textAlign: 'left', verticalAlign: 'top', overflowWrap: 'anywhere' },
+      mdTableHeadCell: { background: 'var(--dsw-alias-bg-layer-2)', fontWeight: 600 },
       codeBlock: { margin: '0 0 10px', padding: '10px 12px', background: 'var(--dsw-alias-bg-layer-2)', borderRadius: 'var(--dsw-radius-md, 6px)', overflow: 'auto', fontSize: 'var(--dsh-code-font-size, 11px)', lineHeight: 'calc(18px + var(--dsh-code-font-delta, 0px))' },
       inlineCode: { fontFamily: monoStyle.fontFamily, fontSize: 'calc(var(--dsh-code-font-size, 11px) + 1px)', background: 'var(--dsw-alias-bg-layer-2)', padding: '0 4px', borderRadius: '4px' },
       link: { color: 'var(--dsw-alias-brand-primary)' },
@@ -4306,7 +4310,99 @@ var qrcode = function() {
         /^\s*\d+\.\s+/.test(line) || /^\s*>\s?/.test(line) || /^\s*---+\s*$/.test(line)
     }
 
-    /** Minimal markdown renderer for assistant text: headings, lists, code, quotes, links. */
+    /** Split one markdown table row into cells, honoring escaped pipes and inline code. */
+    function splitTableRow(line) {
+      const source = String(line ?? '').trim()
+      const cells = []
+      let current = ''
+      let codeRun = 0
+      let trailingPipe = false
+      let sawPipe = false
+      for (let index = 0; index < source.length; index += 1) {
+        const char = source[index]
+        if (char === '\\' && codeRun === 0 && index + 1 < source.length) {
+          const next = source[index + 1]
+          if (next === '|') {
+            current += '|'
+            index += 1
+            trailingPipe = false
+            continue
+          }
+          if (next === '\\') {
+            current += '\\\\'
+            index += 1
+            trailingPipe = false
+            continue
+          }
+        }
+        if (char === '`') {
+          let run = 1
+          while (source[index + run] === '`') run += 1
+          if (codeRun === 0) codeRun = run
+          else if (codeRun === run) codeRun = 0
+          current += source.slice(index, index + run)
+          index += run - 1
+          trailingPipe = false
+          continue
+        }
+        if (char === '|' && codeRun === 0) {
+          cells.push(current)
+          current = ''
+          sawPipe = true
+          trailingPipe = true
+          continue
+        }
+        current += char
+        trailingPipe = false
+      }
+      cells.push(current)
+      if (cells.length > 1 && cells[0].trim() === '') cells.shift()
+      if (trailingPipe && cells.length > 0 && cells[cells.length - 1].trim() === '') cells.pop()
+      return { cells: cells.map(cell => cell.trim()), sawPipe }
+    }
+
+    /** Recognize a GFM table header at `index`; null when the line does not start one. */
+    function tableStartAt(lines, index) {
+      if (index + 1 >= lines.length) return null
+      const header = splitTableRow(lines[index])
+      if (!header.sawPipe || header.cells.length === 0) return null
+      const delimiter = splitTableRow(lines[index + 1])
+      if (!delimiter.sawPipe || delimiter.cells.length !== header.cells.length) return null
+      if (!delimiter.cells.every(cell => /^:?-+:?$/.test(cell))) return null
+      return {
+        header: header.cells,
+        aligns: delimiter.cells.map(cell => {
+          const left = cell.startsWith(':')
+          const right = cell.endsWith(':')
+          return left && right ? 'center' : right ? 'right' : left ? 'left' : null
+        }),
+      }
+    }
+
+    /** Render one GFM table: header row, aligned columns, and any body rows. */
+    function renderTable(spec, bodyLines, key) {
+      const cellStyle = (column, head) => ({
+        ...styles.mdTableCell,
+        ...(head ? styles.mdTableHeadCell : null),
+        ...(spec.aligns[column] ? { textAlign: spec.aligns[column] } : null),
+      })
+      const rows = [
+        h('tr', { key: 'head' }, spec.header.map((cell, column) => h('th', { key: `th-${column}`, style: cellStyle(column, true) }, inlineNodes(cell)))),
+      ]
+      bodyLines.forEach((line, rowIndex) => {
+        const cells = splitTableRow(line).cells
+        rows.push(h('tr', { key: `row-${rowIndex}` }, spec.header.map((_, column) => h('td', {
+          key: `td-${column}`,
+          style: cellStyle(column, false),
+        }, inlineNodes(cells[column] ?? '')))))
+      })
+      return h('div', { key, style: styles.mdTableWrap, className: 'am-md-table-wrap' },
+        h('table', { style: styles.mdTable, className: 'am-md-table' },
+          h('thead', null, rows[0]),
+          rows.length > 1 ? h('tbody', null, rows.slice(1)) : null))
+    }
+
+    /** Minimal markdown renderer for assistant text: headings, lists, code, quotes, links, tables. */
     function renderMarkdown(text) {
       const lines = String(text ?? '').split('\n')
       const blocks = []
@@ -4367,8 +4463,21 @@ var qrcode = function() {
           index += 1
           continue
         }
+        const table = tableStartAt(lines, index)
+        if (table) {
+          const body = []
+          let cursor = index + 2
+          while (cursor < lines.length && lines[cursor].trim() && !isBlockStart(lines[cursor])) {
+            if (!splitTableRow(lines[cursor]).sawPipe) break
+            body.push(lines[cursor])
+            cursor += 1
+          }
+          blocks.push(renderTable(table, body, `table-${blocks.length}`))
+          index = cursor
+          continue
+        }
         const paragraph = []
-        while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index])) {
+        while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index]) && !tableStartAt(lines, index)) {
           paragraph.push(lines[index])
           index += 1
         }
@@ -6223,7 +6332,7 @@ var qrcode = function() {
 
       return h('section', { style: styles.panel },
         h('style', null, PANEL_CSS),
-        h('div', { style: styles.panelHead, className: 'am-panel-head' },
+        h('div', { style: styles.panelHead, className: 'am-panel-head', 'data-window-drag': '' },
           h('span', { style: { ...styles.title, margin: 0 } }, t('panelTitle')),
           h(Chip, { tone: 'off' }, t('readOnlyTag')),
           h('span', { style: styles.treeMeta }, fill(t('devicesCount'), { n: shownPeers.length })),
