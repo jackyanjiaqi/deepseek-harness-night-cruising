@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "远端 oMLX",
+    "description": "选择子账号 P2P 网络中的远端 DSH 共享的 omlx 服务，经仅回环的 Responses API 桥提供给本机 Codex CLI 使用；不设置模型请求超时或输出上限。"
+  },
+  "title": "远端 oMLX"
+}

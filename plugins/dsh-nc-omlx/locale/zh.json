@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "oMLX 共享",
+    "description": "通过子账号 P2P 加密链路，把本机 omlx 的 Responses API 共享给显式允许的对端设备；omlx 管理接口与 API key 不离开本机。"
+  },
+  "title": "oMLX 共享"
+}

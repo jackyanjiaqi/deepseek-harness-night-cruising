@@ -1,0 +1,5 @@
+# Bundle layer for dsh-mesh-omlx: remote omlx selection and loopback bridge.
+- insert:
+    - id: mesh-omlx
+      name: dsh-mesh-omlx
+      config: {}

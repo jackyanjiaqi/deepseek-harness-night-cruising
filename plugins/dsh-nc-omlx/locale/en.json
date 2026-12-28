@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "oMLX sharing",
+    "description": "Share the local omlx Responses API with explicitly allowed peer devices over the subaccount P2P encrypted link; management APIs and the omlx API key never leave this machine."
+  },
+  "title": "oMLX sharing"
+}

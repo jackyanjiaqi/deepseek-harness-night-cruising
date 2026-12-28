@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Remote oMLX",
+    "description": "Select an omlx service shared by a remote DSH over the subaccount P2P mesh and expose it to local Codex CLI through a loopback-only Responses API bridge; no model request timeout or output limit is added."
+  },
+  "title": "Remote oMLX"
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Codex CLI",
+    "description": "Discover Codex CLI in DSH, choose local or remote oMLX models, run codex exec tasks and stream output; no model request timeout, output cap or budget gate is added."
+  },
+  "title": "Codex CLI"
+}

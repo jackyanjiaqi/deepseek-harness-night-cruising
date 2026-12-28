@@ -39,6 +39,12 @@ export class RememberedSessions {
     }finally{der.fill(0);key.fill(0)}
   }
   forget(id){this.db.prepare('DELETE FROM remembered_login WHERE subId=? AND refreshToken=?').run(id.subId,id.refreshToken)}
+  // WS renew rotates only the refresh token; refreshExpiresAt (the wrapping
+  // key input) is unchanged, so the sealed device key stays usable.
+  updateRefresh(subId,refreshToken,refreshExpiresAt){
+    this.db.prepare('UPDATE remembered_login SET refreshToken=?,refreshExpiresAt=? WHERE subId=?')
+      .run(refreshToken,refreshExpiresAt,subId)
+  }
   close(){this.db.close()}
 }
 

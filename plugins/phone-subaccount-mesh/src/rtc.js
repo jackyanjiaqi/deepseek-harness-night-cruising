@@ -17,6 +17,8 @@ export async function drainTestLinks() {
   native?.cleanup()
 }
 
+import { problem } from './identity.js'
+
 export class DirectLink {
   constructor(id,iceServers,signal,receive,label='subaccount-v1') {
     this.label=label
@@ -26,6 +28,12 @@ export class DirectLink {
     this.pc.onDataChannel(channel => this.attach(channel))
     this.receive = receive
     this.candidates = []
+    this.closed = false
+    this.openState = Promise.withResolvers()
+    this.openState.promise.catch(()=>{})
+    this.lowWatermark = 64 * 1024
+    this.onClose = null
+    this.drainWaiters = []
   }
   attach(channel) {
     const finished = Promise.withResolvers()
@@ -39,6 +47,9 @@ export class DirectLink {
     this.channel = channel
     channel.onMessage(msg => { if (typeof msg === 'string') this.receive(msg) })
     channel.onError(()=>this.close())
+    channel.onOpen(()=>this.openState.resolve())
+    channel.onBufferedAmountLow(()=>this.settleDrain())
+    if (channel.isOpen()) this.openState.resolve()
   }
   offer() { this.attach(this.pc.createDataChannel(this.label)) }
   apply(packet) {
@@ -52,9 +63,49 @@ export class DirectLink {
     }
   }
   get ready() { return !this.closed && this.channel?.isOpen() }
+  async waitOpen(signal) {
+    if (signal?.aborted) throw problem(499,'cancelled')
+    if (!signal) return await this.openState.promise
+    return await new Promise((resolve,reject)=>{
+      const onAbort = () => reject(problem(499,'cancelled'))
+      signal.addEventListener('abort', onAbort, { once: true })
+      this.openState.promise.then(
+        value => { signal.removeEventListener('abort', onAbort); resolve(value) },
+        error => { signal.removeEventListener('abort', onAbort); reject(error) },
+      )
+    })
+  }
+  settleDrain() {
+    for (const waiter of this.drainWaiters.splice(0)) waiter.resolve()
+  }
+  async send(text, signal) {
+    if (signal?.aborted) throw problem(499,'cancelled')
+    if (!this.channel?.isOpen()) return false
+    const channel = this.channel
+    while (channel.bufferedAmount() > this.lowWatermark) {
+      if (this.closed) return false
+      if (signal?.aborted) throw problem(499,'cancelled')
+      await new Promise((resolve,reject)=>{
+        const waiter = { resolve: null, reject: null }
+        const onAbort = () => {
+          this.drainWaiters = this.drainWaiters.filter(w => w !== waiter)
+          reject(problem(499,'cancelled'))
+        }
+        signal?.addEventListener('abort', onAbort, { once: true })
+        waiter.resolve = () => { signal?.removeEventListener('abort', onAbort); resolve() }
+        waiter.reject = error => { signal?.removeEventListener('abort', onAbort); reject(error) }
+        this.drainWaiters.push(waiter)
+      })
+    }
+    if (signal?.aborted) throw problem(499,'cancelled')
+    return channel.sendMessage(text)
+  }
   close() {
     if (this.closed) return
     this.closed = true
+    this.onClose?.()
+    this.openState.reject(problem(503,'link-closed'))
+    for (const waiter of this.drainWaiters.splice(0)) waiter.reject(problem(503,'link-closed'))
     if (this.channel) this.channel.close()
     this.pc.close()
   }

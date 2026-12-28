@@ -1,0 +1,8 @@
+# Bundle layer for dsh-nc-omlx: provider-side sharing of the local omlx service.
+# Sharing is always off at startup and must be enabled by a local owner.
+- insert:
+    - id: nc-omlx
+      name: dsh-nc-omlx
+      config:
+        share: false
+        shareSubId: null

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Codex CLI",
+    "description": "在 DSH 中发现 Codex CLI、选择本地或远端 oMLX 模型、运行 codex exec 任务并流式查看输出；不设置模型请求超时、输出上限或预算门控。"
+  },
+  "title": "Codex CLI"
+}

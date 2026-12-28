@@ -1,0 +1,7 @@
+# Bundle layer for dsh-codex-cli: Codex CLI discovery, app-server front end and exec runner.
+- insert:
+    - id: codex-cli
+      name: dsh-codex-cli
+      config:
+        codexBin: null
+        defaultSandbox: read-only

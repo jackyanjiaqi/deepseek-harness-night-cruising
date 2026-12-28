@@ -63,6 +63,7 @@ function showSettings(settings,id=settings.activeId) {
   editProfile(id)
   el('site-fields').disabled=false
   el('sign-in').disabled=!settings.activeId
+  el('sign-up').disabled=!settings.activeId
 }
 profileSelect.onchange=()=>editProfile(profileSelect.value)
 function syncOrigin(){
@@ -293,6 +294,13 @@ async function refresh(){
 }
 const bind=(id,event,work)=>bindAction(id,event,work,refresh,()=>subjectKey)
 bind('login','submit',async()=>{const form=el('login');const a=await api('login',fields(form));form.reset();return a.online?'设备登录成功':'已记住账号，可点击重连'})
+bind('register','submit',async()=>{
+  const form=el('register'),values=fields(form)
+  await request('register',values)
+  const a=await api('login',{email:values.email,password:values.password})
+  form.reset()
+  return a.online?'注册成功，已登录此设备':'注册成功，已记住账号，可点击重连'
+})
 el('account').onchange=()=>{
   sessionStorage.setItem(accountKey,account())
   el('network').inert=true

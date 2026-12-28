@@ -6,7 +6,7 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { DomainStore } from './src/domain.js'
 import { SubjectTable } from './src/subjects.js'
-import { digest, platformOrigin, problem, signIn, checkAccessToken } from './src/identity.js'
+import { digest, platformOrigin, problem, request, signIn, checkAccessToken } from './src/identity.js'
 import manifest from './package.json' with {type:'json'}
 import { discoverSite, readSettings, siteDispatcher, siteProfile, siteSettings, writeSettings } from './src/settings.js'
 import { RememberedSessions, exchange, unlockDevice } from './src/remembered.js'
@@ -46,6 +46,9 @@ export class Runtime {
     this.clients = new Map()
     // C7 (rev10): remote-command registrations are isolated per site public key.
     this.commandOpsByPub = new Map()
+    this.serviceRegistrations = new Map() // key -> { service, subId, disposers: Map<client, dispose> }
+    this.renewTimers = new Map()
+    this.events = new Map()
     this.pending = new Set()
     this.unverified=new Map()
     this.root = path.join(process.env.DSH_HOME || path.join(os.homedir(),'.dsh'),'phone-subaccount-mesh')
@@ -111,14 +114,86 @@ export class Runtime {
       for (const client of this.clients.values()) if (key === '*' || client.id.devicePub === key) client.unregisterCommand(type)
     }
   }
+  registerService(service, { subId } = {}) {
+    if (!service || typeof service.id !== 'string' || !service.id || service.id.length > 64 ||
+        typeof service.handle !== 'function' || typeof service.authorize !== 'function') {
+      throw problem(400, 'invalid-service')
+    }
+    for (const existing of this.serviceRegistrations.values()) {
+      if (existing.service.id !== service.id) continue
+      // Same id: wildcard with anything, or equal/crossing specified subIds,
+      // would overwrite another registration on the same client.
+      if (!existing.subId || !subId || existing.subId === subId) throw problem(409, 'service-registration-conflict')
+    }
+    const key = service.id + ':' + (subId ?? '*')
+    const registration = { service, subId, disposers: new Map() }
+    this.serviceRegistrations.set(key, registration)
+    try {
+      for (const client of this.clients.values()) {
+        if (subId && client.id.subId !== subId) continue
+        registration.disposers.set(client, client.services.register(service))
+      }
+    } catch (error) {
+      for (const dispose of registration.disposers.values()) dispose()
+      registration.disposers.clear()
+      if (this.serviceRegistrations.get(key) === registration) this.serviceRegistrations.delete(key)
+      throw error
+    }
+    this.emit('service', { type: 'registered', serviceId: service.id, subId: subId ?? null })
+    return () => {
+      if (this.serviceRegistrations.get(key) !== registration) return
+      this.serviceRegistrations.delete(key)
+      for (const dispose of registration.disposers.values()) dispose()
+      registration.disposers.clear()
+      this.emit('service', { type: 'unregistered', serviceId: service.id, subId: subId ?? null })
+    }
+  }
+  applyServicesToClient(client) {
+    for (const registration of this.serviceRegistrations.values()) {
+      if (registration.subId && registration.subId !== client.id.subId) continue
+      if (registration.disposers.has(client)) continue
+      registration.disposers.set(client, client.services.register(registration.service))
+    }
+  }
+  emit(event, value) {
+    for (const listener of this.events.get(event) ?? []) {
+      try { listener(value) } catch {}
+    }
+  }
+  on(event, listener) {
+    if (typeof listener !== 'function') throw problem(400, 'invalid-listener')
+    const list = this.events.get(event) ?? []
+    list.push(listener)
+    this.events.set(event, list)
+    return () => {
+      const current = this.events.get(event) ?? []
+      const index = current.indexOf(listener)
+      if (index >= 0) current.splice(index, 1)
+    }
+  }
   track(client) {
     const id=client.id
     this.clients.set(id.subId,client)
     for (const [key, ops] of this.commandOpsByPub) if (key === '*' || key === id.devicePub) for (const [type, handler] of ops) client.registerCommand(type, handler)
+    this.applyServicesToClient(client)
+    client.onEvent = (event, value) => this.emit(event, value)
+    client.onRenewed = () => {
+      client.renewBackoff = 0
+      this.config?.sessions.updateRefresh?.(client.id.subId, client.id.refreshToken, client.id.refreshExpiresAt)
+      this.scheduleRenewal(client)
+      this.rescheduleExpiry(client)
+    }
+    client.onClosed = event => this.handleClientClosed(client, event)
+    this.scheduleRenewal(client)
+    this.rescheduleExpiry(client)
+  }
+  rescheduleExpiry(client) {
+    const id = client.id
     clearTimeout(client.expiryTimer)
     const expire=()=>{
       if(this.clients.get(id.subId)!==client)return
       const left=id.expiresAt-Date.now()
+      if(!Number.isFinite(left))return
       if(left<=0){
         this.clients.delete(id.subId)
         client.close()
@@ -129,10 +204,122 @@ export class Runtime {
     }
     expire()
   }
+  scheduleRenewal(client) {
+    clearTimeout(this.renewTimers.get(client))
+    this.renewTimers.delete(client)
+    const left = client.id.expiresAt - Date.now()
+    if (!client.id.refreshToken || !client.sessionRenew || !Number.isFinite(left) || left <= 0) return
+    const lead = Math.min(5 * 60_000, Math.max(30_000, Math.floor(left / 4)))
+    const timer = setTimeout(() => { void this.renewClient(client) }, Math.max(1_000, left - lead)).unref()
+    this.renewTimers.set(client, timer)
+  }
+  async renewClient(client) {
+    if (this.clients.get(client.id.subId) !== client || !client.presence) return
+    try {
+      await client.renewSession()
+    } catch (error) {
+      if (this.clients.get(client.id.subId) !== client) return
+      if (error?.status === 401 || error?.status === 403) { this.forget(client); return }
+      if (error?.code === 'renew-unsupported') return
+      // Authentication maintenance backoff only; never cancels model streams.
+      const attempt = Math.min(client.renewBackoff ?? 0, 4)
+      client.renewBackoff = attempt + 1
+      const timer = setTimeout(() => { void this.renewClient(client) }, Math.min(300_000, 30_000 * 2 ** attempt)).unref()
+      this.renewTimers.set(client, timer)
+    }
+  }
   forget(client) {
+    clearTimeout(this.renewTimers.get(client))
+    this.renewTimers.delete(client)
+    clearTimeout(client.reconnectTimer)
+    client.reconnectTimer = null
     client.config.sessions.forget(client.id)
     this.clients.delete(client.id.subId)
     client.close()
+  }
+  handleClientClosed(client) {
+    if (this.disposed || client.stopped || this.clients.get(client.id.subId) !== client) return
+    const attempt = client.reconnectBackoff ?? 0
+    client.reconnectBackoff = attempt + 1
+    const delay = Math.min(60_000, 1_000 * 2 ** Math.min(attempt, 6))
+    clearTimeout(client.reconnectTimer)
+    client.reconnectTimer = setTimeout(() => { void this.autoReconnect(client) }, delay).unref()
+  }
+  async autoReconnect(client) {
+    if (this.disposed || client.stopped || this.clients.get(client.id.subId) !== client) return
+    try {
+      await this.reconnect(client)
+      client.reconnectBackoff = 0
+    } catch (error) {
+      if (this.clients.get(client.id.subId) !== client) return
+      if (error?.status === 401 || error?.status === 403) { this.forget(client); return }
+      this.handleClientClosed(client)
+    }
+  }
+  findClient(peerId) {
+    for (const client of this.clients.values()) {
+      if (!client.presence) continue
+      if (client.id.subId === String(peerId).split('/')[0] || client.links.has(peerId) || client.peerCache.has(peerId)) return client
+    }
+    return [...this.clients.values()].find(client => client.presence) ?? null
+  }
+  async peers() {
+    const result = []
+    for (const client of this.clients.values()) {
+      if (!client.presence) continue
+      for (const peer of await client.peers().catch(() => [])) {
+        result.push({ ...peer, carrier: client.linkState(peer.peerId) })
+      }
+    }
+    return result
+  }
+  async connect(peerId, options = {}) {
+    const client = this.findClient(peerId)
+    if (!client) throw problem(503, 'mesh-offline')
+    try {
+      await client.connect(peerId)
+      return await client.waitDirect(peerId, options)
+    } catch (error) {
+      // Only a direct-link failure can fall back. Lost authorization or an
+      // offline peer also precludes relay, even if ICE was already pending.
+      if (!['webrtc-unavailable', 'link-closed'].includes(error?.code) ||
+          !client.presence || !client.peerCache.has(peerId)) throw error
+      client.linkStates.set(peerId, 'relay')
+      client.emit('link', { peerId, state: 'relay' })
+      return { peerId, transport: 'relay' }
+    }
+  }
+  linkState(peerId) {
+    return this.findClient(peerId)?.linkState(peerId) ?? 'offline'
+  }
+  async describe(peerId, options) {
+    const client = this.findClient(peerId)
+    if (!client) throw problem(503, 'mesh-offline')
+    return await client.services.describe(peerId, options)
+  }
+  async open(peerId, serviceId, request) {
+    const client = this.findClient(peerId)
+    if (!client) throw problem(503, 'mesh-offline')
+    return await client.services.open(peerId, serviceId, request)
+  }
+  closePeer(peerId, error) {
+    for (const client of this.clients.values()) client.services.closePeer(peerId, error)
+  }
+  closeService(serviceId, error, scope = 'incoming') {
+    for (const client of this.clients.values()) client.services.closeService(serviceId, error, true, scope)
+  }
+  closeSubId(subId, error) {
+    for (const client of this.clients.values()) client.services.closeSubId(subId, error)
+  }
+  async register(body) {
+    if (!this.config) throw problem(409, 'site-not-configured')
+    const email = body?.email?.trim?.().toLowerCase()
+    const password = body?.password
+    const displayName = body?.displayName?.trim?.()
+    if (!email || typeof password !== 'string' || [...password].length < 12 || !displayName || displayName.length > 120) {
+      throw problem(400, 'invalid-registration')
+    }
+    return await request(this.config, '/auth/email/register', { email, password, displayName })
   }
   settingsState() {
     return {...this.config?.settings,...this.sites,revision:this.revision,activeRevision:this.config?.revision ?? null,error:this.settingsError}
@@ -249,6 +436,8 @@ export class Runtime {
     catch(err){if(err.status!==401 && err.status!==403)throw err}
   }
   async reconnect(client) {
+    clearTimeout(client.reconnectTimer)
+    client.reconnectTimer = null
     if(client.presence)return client.state()
     const {id}=client, key='reconnect/'+id.subId
     if(this.pending.has(key))throw problem(409,'reconnect-in-progress')
@@ -274,6 +463,8 @@ export class Runtime {
       client.stopped=false
       await client.start()
       if(this.clients.get(id.subId)!==client || this.disposed)throw problem(409,'account-changed')
+      this.scheduleRenewal(client)
+      this.rescheduleExpiry(client)
       return client.state()
     }catch(err){
       if(!this.disposed && this.clients.get(id.subId)===client && (err.status===401 || err.status===403)){
@@ -298,6 +489,7 @@ export class Runtime {
     if (route === '/api/config' && method === 'GET') return this.settingsState()
     if (route === '/api/config' && method === 'POST') return this.configureSite(body)
     if (!this.config) throw problem(503,'platform-unconfigured')
+    if (route === '/api/register' && method === 'POST') return this.register(body)
     const expected = method === 'GET' ? query.get('activeRevision') : body.activeRevision
     if (expected != null && expected !== this.config.revision) throw problem(409,'settings-changed')
     if (route === '/api/login' && method === 'POST') return this.login(body)
@@ -384,6 +576,11 @@ export class Runtime {
   dispose() {
     if(this.disposed)return
     this.disposed = true
+    for (const timer of this.renewTimers.values()) clearTimeout(timer)
+    this.renewTimers.clear()
+    for (const client of this.clients.values()) clearTimeout(client.reconnectTimer)
+    this.serviceRegistrations.clear()
+    this.events.clear()
     this.unverified.clear()
     for (const client of this.clients.values()) client.close()
     this.clients.clear()
@@ -403,6 +600,19 @@ export function apply(ctx,options={}) {
   })
   // Narrow extension point for sibling plugins to serve inbound command types.
   ctx.provide('phoneMeshCommands', { register: (type, handler, devicePub) => runtime.registerCommand(type, handler, devicePub) })
+  // Generic service-stream seam for sibling plugins (omlx provider / remote bridge).
+  ctx.provide('phoneMeshServices', {
+    register: (service, options) => runtime.registerService(service, options),
+    peers: () => runtime.peers(),
+    connect: (peerId, options) => runtime.connect(peerId, options),
+    linkState: peerId => runtime.linkState(peerId),
+    describe: (peerId, options) => runtime.describe(peerId, options),
+    open: (peerId, serviceId, request) => runtime.open(peerId, serviceId, request),
+    closePeer: (peerId, error) => runtime.closePeer(peerId, error),
+    closeService: (serviceId, error, scope) => runtime.closeService(serviceId, error, scope),
+    closeSubId: (subId, error) => runtime.closeSubId(subId, error),
+    on: (event, listener) => runtime.on(event, listener),
+  })
   ctx.effect(()=>()=>runtime.dispose())
   // 0.2.3-alpha.1 removed connection.requestRejection; webServer admission
   // (auth:'required', the default) rejects anonymous requests and hands the
