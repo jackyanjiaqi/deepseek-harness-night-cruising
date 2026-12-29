@@ -1,8 +1,10 @@
 import {createPublicKey, randomUUID, X509Certificate} from 'node:crypto'
 import {mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {Agent} from 'undici'
 import {encodedKey, platformOrigin, problem, request} from './identity.js'
+import {siteDispatcher} from './site-tls.js'
+
+export {siteDispatcher}
 
 function certificate(input) {
   if (!/^-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/.test(input)) throw Error('invalid-certificate')
@@ -42,10 +44,6 @@ function endpointSettings(input) {
 export function siteSettings(input) {
   const {platformOrigin,tlsCertificate}=endpointSettings(input)
   return {platformOrigin,registrationPublicKey:signingKey(input.registrationPublicKey),tlsCertificate}
-}
-
-export function siteDispatcher(tlsCertificate) {
-  return tlsCertificate ? new Agent({connect:{ca:tlsCertificate,rejectUnauthorized:true}}) : undefined
 }
 
 export async function discoverSite(input) {

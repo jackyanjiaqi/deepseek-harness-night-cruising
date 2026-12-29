@@ -1,6 +1,6 @@
 {
   "name": "deepseek-harness-night-cruising",
-  "version": "0.3.0-rc.3-20261224",
+  "version": "0.3.0-rc.3-20261229v1",
   "private": false,
   "submodule-paths": {
     "deepseek-harness": [
@@ -60,15 +60,14 @@
     "tsx": "^4.23.16"
   },
   "builtDependencies": {
-    "release": "0.3.0-rc.3-20261224",
+    "release": "0.3.0-rc.3-20261229v1",
     "platform": "darwin",
     "arch": "arm64",
     "electronVersion": "44.11.5",
     "nodeModules": "./node_modules",
-    "upstreamNodeModules": "../deepseek-harness/node_modules",
-    "workspaceStore": "~/Library/pnpm/store/v11",
+    "workspaceStore": "./.build/pnpm-store",
     "virtualStore": "./node_modules/.cache/desktop/.pnpm",
-    "electronDist": "./node_modules/electron/dist",
+    "electronDist": "./node_modules/.cache/desktop/.pnpm/@/electron/44.11.5/c4ecda4a55475533bb4b54e04f1306bb9384f743badbd4d284bde66adaa20bbf/node_modules/electron/dist",
     "electronCache": "./.build/electron/44.11.5",
     "runtimeStore": "./.build/pnpm-store",
     "registryCache": "./.build/pnpm-cache",

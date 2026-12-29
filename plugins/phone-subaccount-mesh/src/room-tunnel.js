@@ -1,6 +1,7 @@
 import {connect} from 'node:net'
 import {WebSocket,createWebSocketStream} from 'ws'
 import {pipeline} from 'node:stream'
+import {siteWebSocketOptions} from './site-tls.js'
 
 // Pair only with the HTTPS server owned by the active game. The platform cannot
 // supply a host, port, key or file path, and the inner TLS stream remains intact.
@@ -14,8 +15,8 @@ export function attachTunnel(client,frame){
   if(url.protocol==='https:')url.protocol='wss:'
   else if(url.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))url.protocol='ws:'
   else return
-  const remote=new WebSocket(url,{ca:client.config.settings?.tlsCertificate||undefined,
-    rejectUnauthorized:true,perMessageDeflate:false,maxPayload:128*1024,handshakeTimeout:5000})
+  const remote=new WebSocket(url,{...siteWebSocketOptions(client.config.settings?.tlsCertificate),
+    perMessageDeflate:false,maxPayload:128*1024,handshakeTimeout:5000})
   const active=()=>room===client.room && !room.closed && !room.suspended && room.epoch===frame.epoch &&
     room.server.address()?.port===endpoint.port
   let stream
