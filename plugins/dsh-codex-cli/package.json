@@ -38,6 +38,9 @@
     "node": ">=22.19.0",
     "dsh": "^0.3.0-rc.3"
   },
+  "dependencies": {
+    "@openai/codex": "0.180.0-alpha.5.1"
+  },
   "scripts": {
     "test": "node --test test/*.test.js"
   }

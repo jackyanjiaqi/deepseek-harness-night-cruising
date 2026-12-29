@@ -75,6 +75,10 @@ function fakeCodexCli(overrides = {}) {
         outcome: Promise.resolve({ exitCode: 0, signal: null, ok: true, code: null, sawAgentMessage: true }),
       }
     },
+    async candidates() { return [] },
+    selection() { return null },
+    configCodex: null,
+    async selectCodex(codexBin) { calls.push(['selectCodex', codexBin]); return codexBin },
     async cancel() { calls.push(['cancel']); return { ok: true, target: 'exec' } },
     async startThread(input) { calls.push(['startThread', input]); return { id: 'thread-1', ...input } },
     async startTurn(threadId, text) { calls.push(['startTurn', threadId, text]); return { turn: { id: 'turn-1' } } },

@@ -2,6 +2,10 @@
 // argument construction. No application-level model timeout, output cap,
 // retry budget or request-count gate is added here.
 import { mkdir } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { discoverCodexCandidates } from './candidates.js'
 import { chooseTemplate, providerToml, readCodexModels, writeCatalog } from './catalog.js'
 
 export const MIN_CODEX_VERSION = [0, 180, 0]
@@ -98,59 +102,144 @@ export async function buildProviderArgs({ ctx, codex, remote, dataDir, model, te
   return { args, provider: providerId, token: bridge.token, catalog }
 }
 
-export function createRunner({ ctx, dataDir, config = {}, getRemote, emit }) {
+function versionRank(raw) {
+  const version = parseCodexVersion(raw)
+  return version ? version.major * 1_000_000 + version.minor * 1_000 + version.patch : -1
+}
+
+export function createRunner({ ctx, dataDir, config = {}, getRemote, emit, discover = discoverCodexCandidates }) {
   const baseEnv = config.codexHome ? { CODEX_HOME: config.codexHome } : undefined
   const tasks = new Set()
   let disposed = false
+  const selectionFile = path.join(dataDir, 'codex.json')
+  const versionCache = new Map()
+  let candidatesCache = null
+  const CANDIDATES_TTL_MS = 30_000
+  function readSelection() {
+    try {
+      const value = JSON.parse(readFileSync(selectionFile, 'utf8'))
+      return typeof value?.codexBin === 'string' && value.codexBin ? value.codexBin : null
+    } catch { return null }
+  }
+  function writeSelection(codexBin) {
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 })
+    const temp = selectionFile + '.' + randomUUID()
+    try {
+      writeFileSync(temp, JSON.stringify({ codexBin: codexBin ?? null }) + '\n', { mode: 0o600, flag: 'wx' })
+      renameSync(temp, selectionFile)
+    } finally { rmSync(temp, { force: true }) }
+  }
+  async function probeVersion(codex) {
+    if (versionCache.has(codex)) return versionCache.get(codex)
+    let result
+    try {
+      await mkdir(dataDir, { recursive: true, mode: 0o700 })
+      const handle = ctx.subprocess.spawn({
+        argv: [codex, '--version'], cwd: dataDir,
+        stdio: { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' },
+        graceMs: 5000,
+        ...(baseEnv ? { env: baseEnv } : {}),
+      })
+      const [stdout] = await Promise.all([collect(handle.stdout), collect(handle.stderr)])
+      let outcome
+      try { outcome = await handle.done } catch (error) {
+        throw Object.assign(new Error('codex version check failed'), { code: 'codex-version-unknown', cause: error })
+      }
+      if (outcome.exitCode !== 0) throw Object.assign(new Error('codex version check failed'), { code: 'codex-version-unknown' })
+      const version = parseCodexVersion(stdout)
+      if (!version) throw Object.assign(new Error('codex version unknown'), { code: 'codex-version-unknown' })
+      if (!isSupportedCodexVersion(version)) throw Object.assign(new Error('codex version unsupported: ' + version.raw), { code: 'codex-version-unsupported', version: version.raw })
+      result = { ok: true, raw: version.raw, version }
+    } catch (error) {
+      result = { ok: false, code: error.code ?? 'codex-version-unknown', error }
+    }
+    versionCache.set(codex, result)
+    return result
+  }
   const runner = {
     template: null,
     templateCodex: null,
     versionInfo: null,
     get active() { return [...tasks].at(-1) ?? null },
     onStderr: null,
-    async resolveCodex() {
-      if (config.codexBin) return config.codexBin
+    async candidates({ refresh = false } = {}) {
+      if (refresh) versionCache.clear()
+      if (!refresh && candidatesCache && Date.now() - candidatesCache.at < CANDIDATES_TTL_MS) return candidatesCache.list
+      const entries = []
+      const add = (codex, source, label) => { if (typeof codex === 'string' && codex) entries.push({ path: codex, source, label }) }
+      if (config.codexBin) add(config.codexBin, 'config', '配置 codexBin')
+      const selected = readSelection()
+      if (selected) add(selected, 'selected', '手动选择')
       try {
         const executable = await ctx.subprocess.resolveExecutable('codex')
-        if (!executable) throw Object.assign(new Error('codex not found'), { code: 'codex-not-found' })
-        return executable
+        if (executable) add(executable, 'path', 'PATH')
+      } catch {}
+      for (const candidate of discover()) add(candidate.path, candidate.source, candidate.label)
+      const seen = new Set()
+      const list = []
+      for (const entry of entries) {
+        const resolved = path.resolve(entry.path)
+        const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved
+        if (seen.has(key)) continue
+        seen.add(key)
+        const probed = await probeVersion(entry.path)
+        list.push({
+          ...entry,
+          version: probed.ok ? probed.raw : null,
+          supported: probed.ok,
+          error: probed.ok ? null : probed.code,
+        })
+      }
+      candidatesCache = { at: Date.now(), list }
+      return list
+    },
+    selection() { return readSelection() },
+    async selectCodex(codexBin) {
+      if (codexBin === null || codexBin === undefined || codexBin === '') {
+        writeSelection(null)
+        this.versionInfo = null
+        candidatesCache = null
+        return null
+      }
+      if (typeof codexBin !== 'string' || !codexBin) throw Object.assign(new Error('invalid-codex'), { status: 400, code: 'invalid-codex' })
+      if (!existsSync(codexBin)) throw Object.assign(new Error('codex-not-found'), { status: 400, code: 'codex-not-found' })
+      writeSelection(codexBin)
+      versionCache.delete(codexBin)
+      candidatesCache = null
+      this.versionInfo = null
+      return codexBin
+    },
+    async resolveCodex() {
+      if (config.codexBin) return config.codexBin
+      const selected = readSelection()
+      if (selected) return selected
+      try {
+        const executable = await ctx.subprocess.resolveExecutable('codex')
+        if (executable) return executable
       } catch (error) {
         if (error?.code && !['SUBPROCESS_EXECUTABLE_NOT_FOUND', 'ENOENT'].includes(error.code)) throw error
-        throw Object.assign(new Error('codex not found'), { code: 'codex-not-found', cause: error })
       }
+      const candidates = await this.candidates()
+      const usable = candidates.filter(candidate => candidate.supported)
+      if (usable.length) {
+        const ranked = [...usable].sort((left, right) => versionRank(right.version) - versionRank(left.version))
+        return ranked[0].path
+      }
+      if (candidates.length) return candidates[0].path
+      throw Object.assign(new Error('codex not found'), { code: 'codex-not-found' })
     },
     async checkVersion(codex) {
       if (this.versionInfo?.codex === codex) {
         if (this.versionInfo.error) throw this.versionInfo.error
         return this.versionInfo
       }
-      try {
-        await mkdir(dataDir, { recursive: true, mode: 0o700 })
-        const handle = ctx.subprocess.spawn({
-          argv: [codex, '--version'], cwd: dataDir,
-          stdio: { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' },
-          graceMs: 5000,
-          ...(baseEnv ? { env: baseEnv } : {}),
-        })
-        const [stdout] = await Promise.all([collect(handle.stdout), collect(handle.stderr)])
-        let outcome
-        try { outcome = await handle.done } catch (error) {
-          throw Object.assign(new Error('codex version check failed'), { code: 'codex-version-unknown', cause: error })
-        }
-        if (outcome.exitCode !== 0) {
-          throw Object.assign(new Error('codex version check failed'), { code: 'codex-version-unknown' })
-        }
-        const version = parseCodexVersion(stdout)
-        if (!version) throw Object.assign(new Error('codex version unknown'), { code: 'codex-version-unknown' })
-        if (!isSupportedCodexVersion(version)) {
-          throw Object.assign(new Error('codex version unsupported: ' + version.raw), { code: 'codex-version-unsupported', version: version.raw })
-        }
-        this.versionInfo = { codex, version, raw: version.raw }
-        return this.versionInfo
-      } catch (error) {
-        this.versionInfo = { codex, error }
-        throw error
+      const probed = await probeVersion(codex)
+      if (!probed.ok) {
+        this.versionInfo = { codex, error: probed.error }
+        throw probed.error
       }
+      this.versionInfo = { codex, version: probed.version, raw: probed.raw }
+      return this.versionInfo
     },
     async readTemplate(codex) {
       const key = codex + '|' + (this.versionInfo?.raw ?? '')

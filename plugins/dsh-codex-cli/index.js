@@ -66,7 +66,15 @@ export function createCodexCliRoutes({ codexCli, getRemote }) {
     if (req.method === 'GET') {
       try {
         if (route === '/api/state' || route === '/') {
-          return json(res, 200, { ok: true, status: await codexCli.status(), remote: getRemote()?.status?.() ?? null })
+          const refresh = url.searchParams.get('refresh') === '1'
+          return json(res, 200, {
+            ok: true,
+            status: await codexCli.status(),
+            remote: getRemote()?.status?.() ?? null,
+            candidates: await codexCli.candidates({ refresh }),
+            selection: codexCli.selection(),
+            configCodex: codexCli.configCodex ?? null,
+          })
         }
         if (route === '/api/models') {
           return json(res, 200, { ok: true, models: await codexCli.models({ remote: url.searchParams.get('remote') === '1' }) })
@@ -125,6 +133,17 @@ export function createCodexCliRoutes({ codexCli, getRemote }) {
     }
     try {
       const body = await readJson(req)
+      if (route === '/api/cli') {
+        const selected = body.auto === true ? null : body.codexBin
+        if (selected !== null && (typeof selected !== 'string' || !selected)) throw problem(400, 'invalid-codex')
+        await codexCli.selectCodex(selected)
+        return json(res, 200, {
+          ok: true,
+          status: await codexCli.status(),
+          candidates: await codexCli.candidates({ refresh: true }),
+          selection: codexCli.selection(),
+        })
+      }
       if (route === '/api/cancel') return json(res, 200, { ok: true, result: await codexCli.cancel() })
       if (route === '/api/thread/start') {
         const thread = await codexCli.startThread({
@@ -266,6 +285,10 @@ export function apply(ctx, config = {}) {
       } catch (error) { info.error = error.code ?? 'codex-unavailable' }
       return info
     },
+    async candidates(options) { return await runner.candidates(options) },
+    selection() { return runner.selection() },
+    async selectCodex(codexBin) { return await runner.selectCodex(codexBin) },
+    configCodex: config.codexBin ?? null,
     async models({ remote: useRemote = false } = {}) {
       if (useRemote) return remote ? remote.models() : []
       return await runner.localModels()

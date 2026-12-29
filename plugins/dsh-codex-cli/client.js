@@ -20,6 +20,7 @@ window.__ModuleLoader__.load({
         source: '模型来源', local: '本地 Codex', remoteSource: '远端 oMLX', model: '模型', cwd: '工作目录',
         sandbox: '沙箱', prompt: '任务内容', output: '输出', running: '运行中…', noModels: '没有可选模型',
         unknown: '元数据未知', idle: '空闲', done: '完成', failed: '失败', cancelled: '已取消', tokenHint: '桥 token 只在 Host 与 Codex 子进程之间传递，不会显示或写入浏览器。',
+        cli: 'Codex CLI 程序', cliAuto: '自动（按版本选择）', cliUnsupported: '版本不支持', cliHint: '自动搜索 VS Code 扩展、Codex 客户端、插件依赖与独立安装；按版本手动选择后立即生效。', cliConfigHint: '配置 codexBin 已固定该程序；要改回自动选择请删除 profile 中的 codexBin。',
       },
       en: {
         direct: 'direct', relay: 'relay', punching: 'punching', offline: 'offline', online: 'online',
@@ -28,7 +29,8 @@ window.__ModuleLoader__.load({
         title: 'Codex CLI', loading: 'Loading…', refresh: 'Refresh', run: 'Run task', cancel: 'Cancel',
         codex: 'Codex', version: 'Version', remote: 'Remote oMLX', available: 'connected', unavailable: 'not connected',
         source: 'Model source', local: 'Local Codex', remoteSource: 'Remote oMLX', model: 'Model', cwd: 'Working directory',
-        sandbox: 'Sandbox', prompt: 'Task prompt', output: 'Output', running: 'Running…', noModels: 'No models available',
+        sandbox: 'Sandbox', prompt: 'Task prompt', output: 'Output', running: 'Running…',
+        cli: 'Codex CLI program', cliAuto: 'Auto (by version)', cliUnsupported: 'unsupported version', cliHint: 'Searches VS Code extensions, the Codex client, plugin dependencies and standalone installs; pick one by version and it applies immediately.', cliConfigHint: 'codexBin in the profile fixes this program; remove it there to return to automatic selection.', noModels: 'No models available',
         unknown: 'metadata unknown', idle: 'idle', done: 'done', failed: 'failed', cancelled: 'cancelled', tokenHint: 'The bridge token travels only between the Host and the Codex child process; it is never shown or stored in the browser.',
       },
     }
@@ -90,10 +92,10 @@ window.__ModuleLoader__.load({
           const [events, setEvents] = useState([])
           const abortRef = useRef(null)
           const stateRequest = useRef(0)
-          const load = useCallback(async (refreshLink = false) => {
+          const load = useCallback(async (refreshLink = false, refreshCandidates = false) => {
             const revision = ++stateRequest.current
             try {
-              const response = await fetch(API + '/state', { credentials: 'same-origin' })
+              const response = await fetch(API + '/state' + (refreshCandidates ? '?refresh=1' : ''), { credentials: 'same-origin' })
               const value = await response.json()
               if (!response.ok || value.ok === false) throw Object.assign(Error(value.code ?? 'failed'), { code: value.code })
               if (revision !== stateRequest.current) return
@@ -150,6 +152,19 @@ window.__ModuleLoader__.load({
               void load(true)
             }
           }
+          const selectCli = async value => {
+            setError('')
+            try {
+              const response = await fetch(API + '/cli', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(value ? { codexBin: value } : { auto: true }),
+              })
+              const result = await response.json().catch(() => ({}))
+              if (!response.ok || result.ok === false) throw Object.assign(Error(result.code ?? 'failed'), { code: result.code })
+              await load()
+            } catch (e) { setError(e.message ?? 'failed') }
+          }
           const cancel = () => {
             // The Host ties disconnect to this run, including its setup phase.
             // A global /cancel could interrupt a turn owned by a different tab.
@@ -165,10 +180,17 @@ window.__ModuleLoader__.load({
           return h('section', { 'data-plugin': 'codex-cli', style: { display: 'grid', gap: '0.65rem', gridTemplateColumns: 'minmax(0, 1fr)', overflowWrap: 'anywhere' } },
             h('h2', null, t('title')),
             h('p', null, t('codex') + ': ' + (status.codex ?? '—') + ' · ' + t('version') + ': ' + (status.version ?? status.error ?? '—')),
+            h('label', field, t('cli') + ' ',
+              h('select', { style: control, value: state.selection ?? '', disabled: running || Boolean(state.configCodex), onChange: e => selectCli(e.target.value) },
+                h('option', { value: '' }, t('cliAuto')),
+                (state.candidates ?? []).map(candidate => h('option', { key: candidate.path, value: candidate.path },
+                  (candidate.label ?? candidate.source) + ' · ' + (candidate.version ?? candidate.error ?? '?') +
+                  (candidate.supported ? '' : ' · ' + t('cliUnsupported')) + ' · ' + candidate.path)))),
+            h('p', null, state.configCodex ? t('cliConfigHint') : t('cliHint')),
             h('p', null, t('remote') + ': ' + (state.remote?.selected ? state.remote.selected + ' · ' + carrierLabel : t('unavailable'))),
             h('p', null, t('tokenHint')),
             h('div', null,
-              h('button', { type: 'button', disabled: running, onClick: () => load() }, t('refresh'))),
+              h('button', { type: 'button', disabled: running, onClick: () => load(false, true) }, t('refresh'))),
             h('label', field, t('source') + ' ',
               h('select', { style: control, value: source, disabled: running, onChange: e => { setModels([]); setModel(''); setSource(e.target.value) } },
                 h('option', { value: 'remote' }, t('remoteSource')),

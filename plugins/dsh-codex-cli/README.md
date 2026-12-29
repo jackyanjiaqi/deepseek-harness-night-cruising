@@ -4,9 +4,13 @@ Codex CLI front end for DSH.
 
 ## Responsibilities
 
-- Discovers Codex via `config.codexBin` or `ctx.subprocess.resolveExecutable('codex')` and checks
-  `codex --version` (supported base version 0.180.0 or newer; unsupported/unknown versions fail
-  loudly instead of silently using an incompatible catalog).
+- Discovers Codex in this order: `config.codexBin`, the user's saved manual selection, `PATH`
+  (`ctx.subprocess.resolveExecutable('codex')`), then automatic candidates from the VS Code
+  ChatGPT/Codex extension, the Codex desktop client, the plugin's own `@openai/codex` dependency and
+  common standalone install paths. Every candidate is probed with `codex --version`; the Codex panel
+  lists them with versions and lets the owner pick one (saved in `<dataDir>/codex.json`). Without a
+  selection the newest supported candidate is used. Supported base version is 0.180.0 or newer;
+  unsupported/unknown versions fail loudly instead of silently using an incompatible catalog.
 - Generates a `model_catalog_json` by cloning a model template from the installed Codex build
   (`codex debug models`). Models with unknown context metadata are omitted rather than invented.
 - Runs `codex exec --json` with the prompt on stdin (no argv length limit), streams JSONL events,

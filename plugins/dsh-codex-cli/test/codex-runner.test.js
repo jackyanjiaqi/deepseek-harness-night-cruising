@@ -202,7 +202,7 @@ test('a missing Codex executable is reported as codex-not-found', async t => {
       spawn() { throw new Error('should not spawn') },
     },
   }
-  const runner = createRunner({ ctx, dataDir: dir, config: {}, getRemote: () => null })
+  const runner = createRunner({ ctx, dataDir: dir, config: {}, getRemote: () => null, discover: () => [] })
   await assert.rejects(runner.resolveCodex(), { code: 'codex-not-found' })
 })
 
