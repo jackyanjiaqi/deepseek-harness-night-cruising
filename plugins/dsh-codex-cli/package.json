@@ -1,6 +1,6 @@
 {
   "name": "dsh-codex-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Codex CLI front end for DSH: version check, app-server JSON-RPC, exec task runner, model catalog and UI",
   "license": "MIT",

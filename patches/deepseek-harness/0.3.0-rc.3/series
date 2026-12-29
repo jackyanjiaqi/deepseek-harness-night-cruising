@@ -20,3 +20,4 @@
 019-workspace-game-launch.patch
 020-shared-pnpm-cache.patch
 021-room-game-webview.dir.patch
+022-oar-installation-probe.patch

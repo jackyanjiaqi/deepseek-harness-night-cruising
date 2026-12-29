@@ -1,0 +1,14 @@
+diff --git a/packages/experimental/subagent-oar/src/run.ts b/packages/experimental/subagent-oar/src/run.ts
+--- a/packages/experimental/subagent-oar/src/run.ts
++++ b/packages/experimental/subagent-oar/src/run.ts
+@@ -298,7 +298,9 @@
+ 
+   let installation: InstallationSnapshot | undefined
+   try {
+-    installation = await spec.runtime.installation?.({ env: oarEnvironment(spec.env) })
++    // OAR 0.67 also permits a zero-argument probe. Keep the overlay for environment-aware runtimes.
++    const runtime: { installation?: (options: { env: ReturnType<typeof oarEnvironment> }) => Promise<InstallationSnapshot> } = spec.runtime
++    installation = await runtime.installation?.({ env: oarEnvironment(spec.env) })
+   } catch (error: unknown) {
+     const failure = stageFailure('installation', 'unknown', { cause: error })
+     reportFailure(spec, failure)
