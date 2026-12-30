@@ -92,6 +92,12 @@ export function createCodexCliRoutes({ codexCli, getRemote }) {
       const controller = new AbortController()
       const { signal } = controller
       let task
+      const pendingStderr = []
+      let streaming = false
+      const queueStderr = text => {
+        if (!streaming) { pendingStderr.push(text); return }
+        if (!signal.aborted && !res.writableEnded) res.write(JSON.stringify({ type: 'stderr', text }) + '\n')
+      }
       const onClose = () => {
         if (res.writableEnded) return
         controller.abort()
@@ -105,11 +111,17 @@ export function createCodexCliRoutes({ codexCli, getRemote }) {
         task = await codexCli.runTask({
           cwd: body.cwd, model: body.model, prompt: body.prompt,
           sandbox: body.sandbox ?? 'read-only', provider: body.provider,
-          skipGitRepoCheck: body.skipGitRepoCheck === true, signal,
+          skipGitRepoCheck: body.skipGitRepoCheck !== false, signal,
+          onStderr: queueStderr,
         })
         if (signal.aborted) return task.cancel?.()
         res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' })
         res.flushHeaders?.()
+        streaming = true
+        for (const text of pendingStderr.splice(0)) {
+          if (signal.aborted) return
+          res.write(JSON.stringify({ type: 'stderr', text }) + '\n')
+        }
         for await (const event of task.events) {
           if (signal.aborted) return
           if (!res.write(JSON.stringify({ type: 'event', event }) + '\n')) {

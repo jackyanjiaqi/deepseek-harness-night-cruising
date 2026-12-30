@@ -48,7 +48,8 @@ window.__ModuleLoader__.load({
         let message
         try { message = JSON.parse(line) } catch { throw Error('invalid-task-stream') }
         if (message?.type === 'error') throw Error(message.code ?? 'run-failed')
-        if (message?.type === 'event' && typeof message.event?.type === 'string') onEvent(message.event)
+        if (message?.type === 'stderr' && typeof message.text === 'string') onEvent({ type: 'stderr', text: message.text })
+        else if (message?.type === 'event' && typeof message.event?.type === 'string') onEvent(message.event)
         else if (message?.type === 'outcome' && typeof message.outcome?.ok === 'boolean') outcome = message.outcome
         else throw Error('invalid-task-stream')
       }
@@ -217,7 +218,9 @@ window.__ModuleLoader__.load({
             h('div', { role: 'log', 'aria-label': t('output'), style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } },
               events.map((event, index) => event.type === 'item.completed' && event.item?.type === 'agent_message' && typeof event.item.text === 'string'
                 ? h('p', { key: index }, event.item.text)
-                : h('div', { key: index }, h('code', null, JSON.stringify(event))))),
+                : event.type === 'stderr' && typeof event.text === 'string'
+                  ? h('pre', { key: index, style: { margin: 0, opacity: 0.75, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, event.text)
+                  : h('div', { key: index }, h('code', null, JSON.stringify(event))))),
           )
         }
         ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({

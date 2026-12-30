@@ -117,3 +117,9 @@ test('cancel aborts only the panel’s run request without posting a global canc
   assert.deepEqual(requests.map(req => req.url), ['/codex-cli/api/run'])
   assert.equal(panel().status, 'cancelled')
 })
+
+test('stderr lines are shown in output without invalidating the stream', async () => {
+  const result = await run('{"type":"stderr","text":"diagnostic\\n"}\n', success + '\n')
+  assert.equal(result.status, 'done')
+  assert.match(result.log, /diagnostic/)
+})

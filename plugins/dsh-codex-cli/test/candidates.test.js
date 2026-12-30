@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -54,4 +54,27 @@ test('manual CLI selection persists and takes precedence over automatic discover
   await runner.selectCodex(null)
   assert.equal(runner.selection(), null)
   assert.equal(await runner.resolveCodex(), codex)
+})
+
+test('discovers the plugin dependency through pnpm virtual-store symlinks', { skip: !posix }, t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'codex-discovery-pnpm-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const home = path.join(root, 'home')
+  const pluginRoot = path.join(root, 'plugin')
+  const store = path.join(pluginRoot, 'node_modules', '.pnpm')
+  const metaDir = path.join(store, '@openai+codex@0.180.0', 'node_modules', '@openai', 'codex')
+  const platformDir = path.join(store, '@openai+codex-darwin-arm64@0.180.0', 'node_modules', '@openai', 'codex')
+  mkdirSync(metaDir, { recursive: true })
+  writeFileSync(path.join(metaDir, 'package.json'), '{"name":"@openai/codex","version":"0.180.0"}')
+  const binary = executable(path.join(platformDir, 'vendor', 'aarch64-apple-darwin', 'bin', 'codex'))
+  writeFileSync(path.join(platformDir, 'package.json'), '{"name":"@openai/codex-darwin-arm64","version":"0.180.0"}')
+  mkdirSync(path.join(pluginRoot, 'node_modules', '@openai'), { recursive: true })
+  symlinkSync(metaDir, path.join(pluginRoot, 'node_modules', '@openai', 'codex'), 'dir')
+  symlinkSync(platformDir, path.join(store, '@openai+codex@0.180.0', 'node_modules', '@openai', 'codex-darwin-arm64'), 'dir')
+  writeFileSync(path.join(pluginRoot, 'package.json'), '{"name":"dsh-codex-cli","version":"0.1.0"}')
+  const found = discoverCodexCandidates({
+    home, platform: 'darwin', arch: 'arm64', env: {}, applications: [], pluginRoot,
+  })
+  const sources = Object.fromEntries(found.map(candidate => [realpathSync(candidate.path), candidate.source]))
+  assert.equal(sources[realpathSync(binary)], 'node-modules')
 })

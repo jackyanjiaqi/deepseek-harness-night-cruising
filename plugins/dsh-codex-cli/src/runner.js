@@ -284,7 +284,7 @@ export function createRunner({ ctx, dataDir, config = {}, getRemote, emit, disco
         throw error
       }
     },
-    async startExec({ cwd, model, prompt, sandbox = 'read-only', provider, skipGitRepoCheck = false }, signal) {
+    async startExec({ cwd, model, prompt, sandbox = 'read-only', provider, skipGitRepoCheck = true, onStderr }, signal) {
       signal.throwIfAborted()
       if (!['read-only', 'workspace-write', 'danger-full-access'].includes(sandbox)) {
         throw Object.assign(new Error('invalid sandbox'), { code: 'invalid-sandbox', status: 400 })
@@ -337,7 +337,13 @@ export function createRunner({ ctx, dataDir, config = {}, getRemote, emit, disco
       signal.addEventListener('abort', terminate, { once: true })
       if (handle.stderr) {
         void (async () => {
-          try { for await (const chunk of handle.stderr) this.onStderr?.(Buffer.from(chunk).toString()) } catch {}
+          try {
+            for await (const chunk of handle.stderr) {
+              const text = Buffer.from(chunk).toString()
+              this.onStderr?.(text)
+              onStderr?.(text)
+            }
+          } catch {}
         })()
       }
       const queue = new EventQueue()

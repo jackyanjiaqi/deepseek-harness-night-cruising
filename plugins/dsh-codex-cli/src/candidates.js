@@ -27,6 +27,12 @@ function mtime(file) {
   try { return statSync(file).mtimeMs } catch { return 0 }
 }
 
+function directoryEntry(parent, entry) {
+  if (entry.isDirectory()) return true
+  if (!entry.isSymbolicLink()) return false
+  try { return statSync(path.join(parent, entry.name)).isDirectory() } catch { return false }
+}
+
 function archMatches(name, arch) {
   const lower = name.toLowerCase()
   if ((lower.includes('arm64') || lower.includes('aarch64')) && arch !== 'arm64') return false
@@ -145,7 +151,7 @@ function nodeModuleCandidates({ root, platform, arch, out }) {
     const scope = path.dirname(dir)
     try {
       for (const entry of readdirSync(scope, { withFileTypes: true })) {
-        if (entry.isDirectory() && /^codex(?:-|$)/.test(entry.name)) dirs.add(path.join(scope, entry.name))
+        if (directoryEntry(scope, entry) && /^codex(?:-|$)/.test(entry.name)) dirs.add(path.join(scope, entry.name))
       }
     } catch {}
   }
@@ -159,7 +165,7 @@ function nodeModuleCandidates({ root, platform, arch, out }) {
 function scanNodeModules(scope, platform) {
   const found = []
   let entries = []
-  try { entries = readdirSync(scope, { withFileTypes: true }).filter(entry => entry.isDirectory() && /^codex(?:-|$)/.test(entry.name)).map(entry => path.join(scope, entry.name)) } catch { return found }
+  try { entries = readdirSync(scope, { withFileTypes: true }).filter(entry => directoryEntry(scope, entry) && /^codex(?:-|$)/.test(entry.name)).map(entry => path.join(scope, entry.name)) } catch { return found }
   for (const dir of entries) found.push(...vendorBinaries(dir, platform))
   return found
 }

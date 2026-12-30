@@ -53,6 +53,7 @@ test('remote run injects provider/catalog/token via -c/env and streams events', 
   assert.ok(args.includes('model_provider="dsh_omlx"'))
   assert.ok(args.some(value => value.startsWith('model_catalog_json=')))
   assert.ok(args.includes('approval_policy="never"'))
+  assert.ok(args.includes('--skip-git-repo-check'))
   assert.ok(args.includes('-m'))
   assert.ok(args.includes('m1'))
   assert.ok(args.includes('-s'))
@@ -97,6 +98,15 @@ test('local provider runs without remoteOmlx or remote selection', async t => {
   const noRemote = await runner.run({ cwd: codexHome, model: 'local-model', prompt: 'hi' })
   assert.equal(noRemote.provider, 'local')
   await drain(noRemote)
+})
+
+test('skipGitRepoCheck false omits --skip-git-repo-check', async t => {
+  const { runner, codexHome, state } = setup(t, { remote: null })
+  const task = await runner.run({ cwd: codexHome, model: 'local-model', prompt: 'hi', provider: 'local', skipGitRepoCheck: false })
+  const { outcome } = await drain(task)
+  assert.equal(outcome.ok, true)
+  const exec = state().find(record => record.type === 'exec')
+  assert.equal(exec.args.includes('--skip-git-repo-check'), false)
 })
 
 test('remote provider fails when no remoteOmlx service is available', async t => {

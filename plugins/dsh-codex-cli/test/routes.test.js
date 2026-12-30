@@ -225,3 +225,25 @@ test('a browser closing during Codex preparation aborts the pending run and canc
   assert.equal(res.headersSent, false)
   assert.equal(res.listenerCount('close'), 0)
 })
+
+test('run streams task stderr as separate NDJSON messages', async () => {
+  const codexCli = fakeCodexCli({
+    async runTask(input) {
+      input.onStderr?.('early\n')
+      const events = (async function* () {
+        input.onStderr?.('late\n')
+        yield { type: 'thread.started' }
+      })()
+      return { provider: 'local', events, cancel() {}, outcome: Promise.resolve({ ok: true }) }
+    },
+  })
+  const handler = createCodexCliRoutes({ codexCli, getRemote: remoteStatus })
+  const run = await call(handler, {
+    method: 'POST', url: '/codex-cli/api/run',
+    headers: { 'content-type': 'application/json', origin: 'http://127.0.0.1:3080', 'sec-fetch-site': 'same-origin' },
+    body: { cwd: '/tmp', model: 'm', prompt: 'x', sandbox: 'read-only', provider: 'local' },
+  })
+  const lines = run.text.trim().split('\n').map(line => JSON.parse(line))
+  assert.deepEqual(lines.filter(line => line.type === 'stderr').map(line => line.text), ['early\n', 'late\n'])
+  assert.equal(lines.at(-1).type, 'outcome')
+})
